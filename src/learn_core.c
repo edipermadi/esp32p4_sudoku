@@ -64,8 +64,10 @@ static const learn_lesson_t LESSONS[] = {
     {"Count Circles", "A digit in a circle is how many circles hold it: count each digit's circles, those left and those full.", VAR_CIRCLES, TECH_CIRCLES, true},
     {"Even-Odd cells", "A shaded cell is even, a ringed one odd: that alone can leave a digit one place.", VAR_EVENODD, TECH_NONE, false},
     {"Prime cells", "A shaded cell is a prime (2 3 5 7), a ringed one isn't: that alone can leave a digit one place.", VAR_PRIME, TECH_NONE, false},
+    {"High-Low cells", "A shaded cell is low (1-4), a ringed one high (6-9): a 5 never sits on a mark.", VAR_HILO, TECH_NONE, false},
     {"Consecutive bars", "A bar: the two cells differ by 1. No bar: they don't. Both narrow down a cell's digits.", VAR_CONSEC, TECH_CONSEC, false},
     {"Kropki dots", "White dot: 1 apart; black dot: one is double the other; no dot: neither.", VAR_KROPKI, TECH_EDGE, false},
+    {"Difference dots", "A dot's number is how far apart its two digits are; a plain dot is 1, and no dot: not 1 apart.", VAR_DIFF, TECH_EDGE, false},
     {"XV marks", "V: the two add up to 5; X: to 10; no mark: to neither.", VAR_XV, TECH_EDGE, false},
     {"Greater-Than signs", "The signs inside a box chain up: a cell lies between the cells it's bigger and smaller than.", VAR_GT, TECH_EDGE, false},
     {"Quadruple circles", "A circle's digits must be among its four cells: where else they can go narrows them down.", VAR_QUAD, TECH_QUAD, false},
@@ -89,6 +91,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Nabner line", "No two digits on a brown line are the same or 1 apart: each digit rules out its neighbours.", VAR_NABNER, TECH_LINE, false},
     {"Lockout line", "The diamonds are 4+ apart, the digits between outside their range: never a 5 between.", VAR_LOCKOUT, TECH_LINE, false},
     {"Average line", "The circle is the average of the line's other digits: they add up to it times their count.", VAR_AVG, TECH_LINE, false},
+    {"Kropki line", "Neighbours on a magenta line are 1 apart or one is double the other: 5 and 7 can't sit side by side.", VAR_KLINE, TECH_LINE, false},
     {"Sequence line", "A line's digits go up or down by one step: two digits on it fix the step, and every other cell.", VAR_SEQ, TECH_LINE, false},
     {"Pill Arrow", "The pill's two cells read as a number are the shaft's sum: its first digit is small.", VAR_PILL, TECH_LINE, false},
     {"Double Arrow", "The two circles add up to the digits between them: each end bounds the other.", VAR_DARROW, TECH_LINE, false},
@@ -176,6 +179,8 @@ int learn_group(int k)
     case VAR_EVENODD:
     case VAR_PRIME:
     case VAR_CIRCLES:
+    case VAR_HILO:
+    case VAR_DIFF:
     case VAR_CONSEC:
     case VAR_KROPKI:
     case VAR_XV:

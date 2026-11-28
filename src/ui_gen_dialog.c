@@ -34,11 +34,11 @@ static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
         VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
     },
     {
-        VAR_EVENODD, VAR_PRIME, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_KING, VAR_KNIGHT,
+        VAR_EVENODD, VAR_PRIME, VAR_HILO, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_DIFF, VAR_KING, VAR_KNIGHT,
         VAR_CHESS, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_DIAGNC, GEN_CAT_END
     },
     {
-        VAR_THERMO, VAR_SLOW, VAR_ARROW, VAR_AVG, VAR_PILL, VAR_PALINDROME, VAR_WPAL, VAR_RENBAN, VAR_PARITY, VAR_WHISPER, VAR_DUTCH, VAR_DARROW,
+        VAR_THERMO, VAR_SLOW, VAR_ARROW, VAR_AVG, VAR_PILL, VAR_PALINDROME, VAR_WPAL, VAR_RENBAN, VAR_PARITY, VAR_KLINE, VAR_WHISPER, VAR_DUTCH, VAR_DARROW,
         VAR_REGIONSUM, VAR_ZIPPER, VAR_SEQ, VAR_NABNER, VAR_BETWEEN, VAR_LOCKOUT, VAR_TEN, VAR_ENTROPIC, VAR_MODULAR, GEN_CAT_END
     },
     {
@@ -49,7 +49,8 @@ static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
 /** @brief each variant's button text (shorter than variant_name() where four across need it) */
 static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
     [VAR_CLASSIC] = "Classic", [VAR_X] = "X-Sudoku", [VAR_MINI] = "Mini 6x6", [VAR_MINI8] = "Mini 8x8", [VAR_JIG7] = "Jigsaw 7x7", [VAR_JIG5] = "Jigsaw 5x5", [VAR_JIG6] = "Jigsaw 6x6", [VAR_JIG8] = "Jigsaw 8x8", [VAR_HYPER] = "Hyper",
-    [VAR_JIGSAW] = "Jigsaw", [VAR_KILLER] = "Killer", [VAR_KNIGHT] = "Anti-Knight", [VAR_EVENODD] = "Even-Odd", [VAR_PRIME] = "Prime", [VAR_CIRCLES] = "Circles",
+    [VAR_JIGSAW] = "Jigsaw", [VAR_KILLER] = "Killer", [VAR_KNIGHT] = "Anti-Knight", [VAR_EVENODD] = "Even-Odd", [VAR_PRIME] = "Prime", [VAR_CIRCLES] = "Circles", [VAR_HILO] = "High-Low",
+    [VAR_KLINE] = "Kropki Lines", [VAR_DIFF] = "Difference",
     [VAR_CONSEC] = "Consecutive", [VAR_THERMO] = "Thermo", [VAR_SANDWICH] = "Sandwich", [VAR_KIDS] = "Kids 4x4",
     [VAR_KING] = "Anti-King", [VAR_NONCONSEC] = "Non-Consec.", [VAR_DISJOINT] = "Disjoint", [VAR_ASTERISK] = "Asterisk",
     [VAR_KROPKI] = "Kropki", [VAR_XV] = "XV", [VAR_GT] = "Greater-Than", [VAR_QUAD] = "Quadruple", [VAR_ARROW] = "Arrow",
@@ -89,6 +90,9 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_EVENODD] = "9x9: shaded cells hold an even digit, cells with a ring an odd one.",
     [VAR_PRIME] = "9x9: shaded cells hold a prime (2 3 5 7), cells with a ring a digit that isn't one.",
     [VAR_CIRCLES] = "9x9 with circles: a digit in a circle is how many circles hold that digit.",
+    [VAR_HILO] = "9x9: shaded cells hold a low digit (1-4), cells with a ring a high one (6-9).",
+    [VAR_KLINE] = "9x9 with magenta lines: neighbours along a line are 1 apart or one is double the other.",
+    [VAR_DIFF] = "9x9 with dots: a dot's number is how far apart its two cells are (plain: 1); no dot: not 1.",
     [VAR_CONSEC] = "9x9: a bar joins every two side-by-side cells whose digits are 1 apart; no bar, they aren't.",
     [VAR_THERMO] = "9x9 with thermometers: along each one, the digits rise from the round bulb.",
     [VAR_SANDWICH] = "9x9: the number by each row and column is the sum of the digits between its 1 and its 9.",

@@ -189,6 +189,9 @@ typedef enum {
     KIND_JIG5,                           /**< Jigsaw 5x5 */
     KIND_PRIME,                          /**< Prime Sudoku */
     KIND_CIRCLES,                        /**< Count Circles */
+    KIND_KLINE,                          /**< Kropki Lines */
+    KIND_DIFF,                           /**< Difference Dots */
+    KIND_HILO,                           /**< High-Low */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**

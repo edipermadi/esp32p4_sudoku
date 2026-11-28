@@ -12,14 +12,14 @@
 /* Kropki, XV, Greater-Than, Fortress: [kind][mark][a] = the digits b may be when the left / top
  * cell is a (s_edge_fwd), and the digits a may be when the right / bottom one is b
  * (s_edge_bwd) */
-static uint16_t s_edge_fwd[EDGE_KINDS][3][10];   /**< [kind][mark][a]: the digits the right / bottom cell may be */
-static uint16_t s_edge_bwd[EDGE_KINDS][3][10];   /**< [kind][mark][b]: the digits the left / top cell may be */
+static uint16_t s_edge_fwd[EDGE_KINDS][EDGE_MARKS][10];   /**< [kind][mark][a]: the digits the right / bottom cell may be */
+static uint16_t s_edge_bwd[EDGE_KINDS][EDGE_MARKS][10];   /**< [kind][mark][b]: the digits the left / top cell may be */
 
 /* (documented in gen_internal.h) */
 void gen_edge_tables(void)
 {
     for (int k = 0; k < EDGE_KINDS; k++) {
-        for (int m = 0; m < 3; m++) {
+        for (int m = 0; m < EDGE_MARKS; m++) {
             for (int a = 1; a <= 9; a++) {
                 uint16_t f = 0, b = 0;
                 for (int o = 1; o <= 9; o++) {
@@ -385,6 +385,22 @@ uint16_t gen_line_allow(const sudoku_geom_t *G, int t, int p, const uint8_t *v, 
                 const uint16_t m = LMASK(cell[q]), even = 0x154, odd = 0x2AA;
                 free &= (uint16_t)((m & even ? odd : 0) | (m & odd ? even : 0));
             }
+        }
+        break;
+    case LINE_KLINE:                                /* 1 apart from each neighbour on it, or double or half it */
+        for (int k = -1; k <= 1; k += 2) {
+            const int q = p + k;
+            const uint16_t m = q >= 0 && q < n ? LMASK(cell[q]) : 0;
+            if (!m) {
+                continue;
+            }
+            uint16_t ok = 0;
+            for (int d = 1; d <= 9; d++) {
+                for (int w = 1; w <= 9 && !(ok >> d & 1); w++) {
+                    ok |= (m >> w & 1) && is_sudoku_kline_pair(d, w) ? (uint16_t)(1u << d) : 0;
+                }
+            }
+            free &= ok;
         }
         break;
     case LINE_WHISPER:                              /* 5 (Dutch: 4) or more away from each neighbour on it */

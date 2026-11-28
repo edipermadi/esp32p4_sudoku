@@ -64,7 +64,8 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "battenburg": "Battenburg", "mini-8x8": "Mini 8", "jigsaw-7x7": "Jigsaw 7",
          "jigsaw-6x6": "Jigsaw 6", "jigsaw-8x8": "Jigsaw 8",
          "weak-palindrome": "Weak", "calcudoku-killer": "Calcudoku", "jigsaw-5x5": "Jigsaw 5",
-         "prime-sudoku": "Prime", "count-circles": "Count"}
+         "prime-sudoku": "Prime", "count-circles": "Count", "kropki-lines": "Kropki L",
+         "difference-dots": "Difference", "high-low": "High"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -87,6 +88,8 @@ SEQ = (140, 149, 212)                                       # Sequence Lines (th
 WPAL = (186, 194, 137)                                      # Weak Palindrome (the board's olive, on white)
 PRIME_BG = (205, 236, 218)                                  # Prime Sudoku's prime cells (the board's green)
 CIRCLE = (62, 123, 250)                                     # Count Circles' circles (the board's blue)
+LOW_BG = (208, 222, 252)                                    # High-Low's low cells (the board's blue)
+KLINE = (226, 150, 196)                                     # Kropki Lines' lines (the board's magenta, on white)
 BAT_PINK, BAT_YELLOW = (238, 127, 166), (242, 205, 74)      # Battenburg's marks
 DARROW = (74, 127, 217)                                     # Double Arrow's lines and circles (the board's blue)
 TEN = (159, 209, 166)                                       # 10 Lines' green band (the board's, on white)
@@ -181,6 +184,13 @@ def rule_words(d, vals, c, v, r):
             return "a black dot joins it to the %d in %s: it's %s" % (w, at, listing(map(str, dbl), "or"))
         return "there's no dot between it and the %d in %s: it isn't %s" % (
             w, at, listing(map(str, sorted(set(near + dbl))), "or"))
+    if rule == "diff":                                      # Difference Dots: the dot's difference, or none (not 1)
+        if r["mark"]:
+            near = [x for x in (w - r["mark"], w + r["mark"]) if 1 <= x <= 9]
+            return "a dot with %d joins it to the %d in %s: it's %s" % (r["mark"], w, at, listing(map(str, near), "or")) \
+                if r["mark"] > 1 else "a dot joins it to the %d in %s: it's %s" % (w, at, listing(map(str, near), "or"))
+        near = [x for x in (w - 1, w + 1) if 1 <= x <= 9]
+        return "there's no dot between it and the %d in %s: it isn't %s" % (w, at, listing(map(str, near), "or"))
     if rule == "xv":
         if r["mark"] == 1:
             return "a V joins it to the %d in %s: it's %d" % (w, at, 5 - w)
@@ -366,6 +376,9 @@ def rule_words(d, vals, c, v, r):
             return "it's next to the %d in %s on a green line, and %d is less than 5 away from it" % (w, at, v)
         if kind == 10:                                      # Dutch Whispers
             return "it's next to the %d in %s on an amber line, and %d is less than 4 away from it" % (w, at, v)
+        if kind == 21:                                      # Kropki Lines: 1 apart or double / half
+            return "it's next to the %d in %s on a magenta line, and %d is neither 1 away from it nor double or half " \
+                "of it" % (w, at, v)
         if kind == 11:                                      # Parity Lines
             return "it's next to the %d in %s on a red line, and %d is %s too" % (w, at, v, "odd" if v % 2 else "even")
         if kind == 13:                                      # Nabner: any digit on the line, not just a neighbour
@@ -994,6 +1007,8 @@ def step_text(d, vals, s):
                                                                     v, rc(by)))
             elif via in ("even", "odd"):
                 out.append("%s: %s, so not %d." % (where, "shaded (even)" if via == "even" else "ringed (odd)", v))
+            elif via in ("low", "high"):
+                out.append("%s: %s, so not %d." % (where, "shaded (low, 1-4)" if via == "low" else "ringed (high, 6-9)", v))
             elif via in ("prime", "not prime"):
                 out.append("%s: %s, so not %d." % (where, "shaded (a prime)" if via == "prime"
                                                    else "ringed (not a prime)", v))
@@ -1018,6 +1033,8 @@ def step_text(d, vals, s):
             extra.append("Not %d: the %d in %s touches it at a corner." % (r["digit"], r["digit"], rc(r["by"])))
         elif r["via"] in ("even", "odd"):
             extra.append("Not %d: the cell is %s." % (r["digit"], r["via"]))
+        elif r["via"] in ("low", "high"):
+            extra.append("Not %d: the cell is %s." % (r["digit"], "low (1-4)" if r["via"] == "low" else "high (6-9)"))
         elif r["via"] in ("prime", "not prime"):
             extra.append("Not %d: the cell is %s." % (r["digit"], "a prime" if r["via"] == "prime" else "not a prime"))
         else:
@@ -1081,6 +1098,8 @@ def make_drawer(d, fonts):
                 bg = FORT_BG
             if d["parity"][c] == 4:                         # Prime Sudoku: a prime cell
                 bg = PRIME_BG
+            if d["parity"][c] == 7:                         # High-Low: a low cell
+                bg = LOW_BG
             if c in area:
                 bg = UNIT_BG
             if step and c == step["cell"]:
@@ -1144,6 +1163,8 @@ def make_drawer(d, fonts):
                     g.ellipse([px - rr, py - rr, px + rr, py + rr], fill=PALINDROME)
             elif kind == 5:                                 # Region Sum Lines: a narrow blue line
                 g.line(pts, fill=REGIONSUM, width=int(CELL * 0.12), joint="curve")
+            elif kind == 21:                                # Kropki Lines: a narrow magenta line
+                g.line(pts, fill=KLINE, width=int(CELL * 0.12), joint="curve")
             elif kind in (10, 11):                          # Dutch Whispers, Parity Lines: a narrow amber / red line
                 g.line(pts, fill=DUTCH if kind == 10 else PARITY, width=int(CELL * 0.12), joint="curve")
             elif kind == 19:                                # Sequence Lines: a medium indigo line
@@ -1228,7 +1249,7 @@ def make_drawer(d, fonts):
                 g.text((x + 3, y + 1), cage_label(cage), font=tiny, fill=GIVEN_FG)
         for c in cells:                                     # odd rings, the digits, the step's marks
             x, y = xy(c)
-            if d["parity"][c] in (2, 5):                    # (odd, not a prime)
+            if d["parity"][c] in (2, 5, 8):                 # (odd, not a prime, high)
                 g.ellipse([x + 5, y + 5, x + CELL - 5, y + CELL - 5], outline=MUTED, width=2)
             if d["parity"][c] == 6:                         # Count Circles: a blue circle
                 g.ellipse([x + 3, y + 3, x + CELL - 3, y + CELL - 3], outline=CIRCLE, width=3)
@@ -1253,10 +1274,15 @@ def make_drawer(d, fonts):
                 if d["consec_on"] and d["consec"][c] & (1 if side == RIGHT else 2):
                     w, h = (8, 24) if side == RIGHT else (24, 8)
                     g.rounded_rectangle([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], 3, fill=ORANGE)
-                m = (d["edge"][c] & 3) if side == RIGHT else (d["edge"][c] >> 2 & 3)
+                m = (d["edge"][c] & 15) if side == RIGHT else (d["edge"][c] >> 4 & 15)
                 if not m or not d["edge_kind"] or d["edge_kind"] == 4:   # (Fortress: the grey cells, no marks)
                     continue
-                if d["edge_kind"] == 1:                     # Kropki: white or black dots
+                if d["edge_kind"] == 5:                     # Difference Dots: a white dot, its difference in it
+                    rr = 10 if m > 1 else 7
+                    g.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(255, 255, 255), outline=(43, 47, 54), width=2)
+                    if m > 1:
+                        g.text((cx, cy + 1), str(m), font=tiny, fill=(43, 47, 54), anchor="mm")
+                elif d["edge_kind"] == 1:                   # Kropki: white or black dots
                     rr = 7
                     fill, rim = ((255, 255, 255), (43, 47, 54)) if m == 1 else ((43, 47, 54), (255, 255, 255))
                     g.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=fill, outline=rim, width=2 if m == 1 else 1)

@@ -14,7 +14,7 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
 {
     const int ek = variant == VAR_KROPKI ? EDGE_KROPKI : variant == VAR_XV ? EDGE_XV : variant == VAR_GT ? EDGE_GT : 0;
     if (!text || strlen(text) != 81 || (variant != VAR_EVENODD && variant != VAR_CONSEC && variant != VAR_FORTRESS &&
-                                        variant != VAR_DIAGCONSEC && variant != VAR_PRIME && variant != VAR_CIRCLES && !ek)) {
+                                        variant != VAR_DIAGCONSEC && variant != VAR_PRIME && variant != VAR_CIRCLES && variant != VAR_HILO && !ek)) {
         return false;
     }
     if (variant == VAR_DIAGCONSEC) {                /* corner marks; unmarked corners aren't 1 apart */
@@ -57,7 +57,7 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
                 out->allow[out->parity[c] ? c : o] &= (uint16_t)~(1u << 1);
                 out->allow[out->parity[c] ? o : c] &= (uint16_t)~(1u << 9);
             }
-            out->edge[c] = (uint8_t)(m[0] | m[1] << 2);
+            out->edge[c] = EDGE_PACK(m[0], m[1]);
         }
         return true;
     }
@@ -74,7 +74,7 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
             if (c / 9 == 8) {
                 down = 0;
             }
-            out->edge[c] = (uint8_t)(right | down << 2);
+            out->edge[c] = EDGE_PACK(right, down);
         } else if (variant == VAR_PRIME) {
             if (ch == 'p') {
                 out->parity[c] = PARITY_PRIME;
@@ -82,6 +82,16 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
             } else if (ch == 'n') {
                 out->parity[c] = PARITY_NOTPRIME;
                 out->allow[c] = NOTPRIME_MASK;
+            } else if (ch != '.') {
+                return false;
+            }
+        } else if (variant == VAR_HILO) {
+            if (ch == 'l') {
+                out->parity[c] = PARITY_LOW;
+                out->allow[c] = LOW_MASK;
+            } else if (ch == 'h') {
+                out->parity[c] = PARITY_HIGH;
+                out->allow[c] = HIGH_MASK;
             } else if (ch != '.') {
                 return false;
             }
@@ -217,6 +227,9 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
     case VAR_QUAD:
         sudoku_quads_text(g, cages, cages_len);     /* (where cages go) */
         break;
+    case VAR_DIFF:
+        sudoku_diff_text(g, cages, cages_len);      /* (the same) */
+        break;
     case VAR_MATHRAX:
         sudoku_mathrax_text(g, cages, cages_len);   /* (the same) */
         break;
@@ -270,7 +283,7 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
         break;
     default:
         if (g->variant == VAR_EVENODD || g->variant == VAR_CONSEC || g->variant == VAR_DIAGCONSEC || g->edge_kind ||
-                g->variant == VAR_PRIME || g->variant == VAR_CIRCLES) {
+                g->variant == VAR_PRIME || g->variant == VAR_CIRCLES || g->variant == VAR_HILO) {
             sudoku_marks_text(g, marks, 82);
         }
         break;
@@ -995,6 +1008,8 @@ bool sudoku_marks_text(const sudoku_geom_t *g, char *buf, int len)
             buf[c] = g->parity[c] == PARITY_PRIME ? 'p' : g->parity[c] == PARITY_NOTPRIME ? 'n' : '.';
         } else if (g->variant == VAR_CIRCLES) {
             buf[c] = g->parity[c] == PARITY_CIRCLE ? 'c' : '.';
+        } else if (g->variant == VAR_HILO) {
+            buf[c] = g->parity[c] == PARITY_LOW ? 'l' : g->parity[c] == PARITY_HIGH ? 'h' : '.';
         } else {
             buf[c] = g->parity[c] == PARITY_EVEN ? 'e' : g->parity[c] == PARITY_ODD ? 'o' : '.';
         }
@@ -1059,6 +1074,64 @@ bool sudoku_quads_text(const sudoku_geom_t *g, char *buf, int len)
             return false;
         }
         pos += w;
+    }
+    return true;
+}
+
+/* (documented in generator.h) */
+bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out)
+{
+    *out = *sudoku_geom(VAR_CLASSIC);
+    out->variant = VAR_DIFF;
+    out->edge_kind = EDGE_DIFF;
+    const char *p = text;
+    while (p && *p) {
+        char *end;
+        const long c = strtol(p, &end, 10);
+        if (end == p || end[0] != ':' || (end[1] != 'r' && end[1] != 'd') || end[2] != ':' || c < 0 || c > 80) {
+            return false;
+        }
+        const bool down = end[1] == 'd';
+        p = end + 3;
+        const long m = strtol(p, &end, 10);
+        if (end == p || m < 1 || m > 8 || (down ? c > 71 : c % 9 == 8)) {
+            return false;
+        }
+        const int r = EDGE_RIGHT(out->edge[c]), d = EDGE_DOWN(out->edge[c]);
+        if (down ? d : r) {
+            return false;                           /* (two dots on one line) */
+        }
+        out->edge[c] = down ? EDGE_PACK(r, m) : EDGE_PACK(m, d);
+        p = end;
+        if (*p == ';') {
+            p++;
+        } else if (*p) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/* (documented in generator.h) */
+bool sudoku_diff_text(const sudoku_geom_t *g, char *buf, int len)
+{
+    int pos = 0;
+    if (len < 1) {
+        return false;
+    }
+    buf[0] = 0;
+    for (int c = 0; c < 81; c++) {
+        for (int k = 0; k < 2; k++) {
+            const int m = k ? EDGE_DOWN(g->edge[c]) : EDGE_RIGHT(g->edge[c]);
+            if (!m) {
+                continue;
+            }
+            const int w = snprintf(buf + pos, (size_t)(len - pos), "%s%d:%c:%d", pos ? ";" : "", c, k ? 'd' : 'r', m);
+            if (w < 0 || w >= len - pos) {
+                return false;
+            }
+            pos += w;
+        }
     }
     return true;
 }

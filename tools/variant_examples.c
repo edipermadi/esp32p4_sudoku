@@ -134,6 +134,10 @@ static void why(const sudoku_geom_t *G, const uint8_t v[81], int c, int d, char 
         sprintf(b, "the cell is %s", G->parity[c] == PARITY_PRIME ? "a prime" : "not a prime");
         return;
     }
+    if ((G->parity[c] == PARITY_LOW || G->parity[c] == PARITY_HIGH) && !(G->allow[c] >> d & 1)) {
+        sprintf(b, "the cell is %s", G->parity[c] == PARITY_LOW ? "low" : "high");
+        return;
+    }
     sprintf(b, "RULE");
 }
 
@@ -176,6 +180,10 @@ static int blocker(const sudoku_geom_t *G, const uint8_t v[81], int c, int d, ch
     }
     if ((G->parity[c] == PARITY_PRIME || G->parity[c] == PARITY_NOTPRIME) && !(G->allow[c] >> d & 1)) {
         strcpy(via, G->parity[c] == PARITY_PRIME ? "prime" : "not prime");
+        return -1;
+    }
+    if ((G->parity[c] == PARITY_LOW || G->parity[c] == PARITY_HIGH) && !(G->allow[c] >> d & 1)) {
+        strcpy(via, G->parity[c] == PARITY_LOW ? "low" : "high");
         return -1;
     }
     strcpy(via, "RULE");
@@ -493,6 +501,9 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_QUAD:
         sudoku_quads_text(g, cages, len);
         break;
+    case VAR_DIFF:
+        sudoku_diff_text(g, cages, len);
+        break;
     case VAR_MATHRAX:
         sudoku_mathrax_text(g, cages, len);
         break;
@@ -505,6 +516,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_DIAGCONSEC:
     case VAR_PRIME:
     case VAR_CIRCLES:
+    case VAR_HILO:
         sudoku_marks_text(g, marks, len);
         break;
     case VAR_SANDWICH:
@@ -565,6 +577,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_MODULAR:
     case VAR_DUTCH:
     case VAR_PARITY:
+    case VAR_KLINE:
     case VAR_SLOW:
     case VAR_NABNER:
     case VAR_LOCKOUT:
@@ -612,6 +625,7 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
             }
             printf(", \"rule\": \"%s\", \"with\": %d, \"mark\": %d, \"cell_first\": %s",
                    why == FIT_CONSEC ? "consec" : G->edge_kind == EDGE_KROPKI ? "kropki" : G->edge_kind == EDGE_XV ? "xv" :
+                   G->edge_kind == EDGE_DIFF ? "diff" :
                    G->edge_kind == EDGE_FORT ? "fortress" : "gt",
                    o, m, first ? "false" : "true");
             return;
@@ -639,10 +653,11 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
                     v[G->thermo_cell[t][m]]) {
                 o = G->thermo_cell[t][m];             /* (the cell mirroring it) */
             }
-            const bool nbr = G->line_kind == LINE_WHISPER || G->line_kind == LINE_DUTCH || G->line_kind == LINE_PARITY;
+            const bool nbr = G->line_kind == LINE_WHISPER || G->line_kind == LINE_DUTCH || G->line_kind == LINE_PARITY ||
+                             G->line_kind == LINE_KLINE;
             for (int k = -1; nbr && k <= 1; k += 2) {   /* the neighbour on it that rules d out */
                 int q = p + k, x = q >= 0 && q < G->thermo_n[t] ? v[G->thermo_cell[t][q]] : 0;
-                if (x && (G->line_kind == LINE_PARITY ? !((x ^ d) & 1)
+                if (x && (G->line_kind == LINE_KLINE ? !is_sudoku_kline_pair(x, d) : G->line_kind == LINE_PARITY ? !((x ^ d) & 1)
                           : abs(x - d) < (G->line_kind == LINE_DUTCH ? 4 : 5))) {
                     o = G->thermo_cell[t][q];
                 }

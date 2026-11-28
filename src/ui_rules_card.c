@@ -14,6 +14,7 @@ static void rules_show(int variant);
 #define RULES_PIC_CS(p) ((p)->h > 6 ? 28 : 40)
 
 static const uint8_t PIC_KROPKI[] = {0, MARK_WHITE, 1, MARK_BLACK, 0xFF};   /**< 3 4 8 2 */
+static const uint8_t PIC_DIFF[] = {0, 5, 2, 1, 0xFF};      /**< 3 8 2 1: 5 apart, none (not 1 apart), a plain dot */
 static const uint8_t PIC_XV[] = {0, MARK_V, 1, MARK_X, 0xFF};               /**< 2 3 7 9 */
 static const uint8_t PIC_GT[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_LESS, 0xFF};   /**< 2 < 5 > 4 < 9 */
 static const uint8_t PIC_BARS[] = {0, 1, 0xFF};    /**< 4|5: a bar; 5 3 and 3 7: none */
@@ -80,6 +81,8 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     },
     [VAR_EVENODD] = {4, 1, 0, 0, "4.7.", NULL, NULL, "e.o.", NULL, NULL, NULL, NULL, -1},
     [VAR_PRIME] = {.w = 4, .h = 1, .digits = "3.8.", .parity = "p.n.", .left_clue = -1},
+    [VAR_HILO] = {.w = 4, .h = 1, .digits = "2.7.", .parity = "l.h.", .left_clue = -1},
+    [VAR_KLINE] = {.w = 5, .h = 1, .digits = "36784", .thermo = PIC_GROUPS, .left_clue = -1, .line_kind = LINE_KLINE},
     [VAR_CIRCLES] = {.w = 3, .h = 2, .digits = "21." ".72", .parity = "cc." "..c", .left_clue = -1},
     [VAR_CONSEC] = {4, 1, 0, 0, "4537", NULL, NULL, NULL, NULL, PIC_BARS, NULL, NULL, -1},
     [VAR_THERMO] = {4, 1, 0, 0, "2458", NULL, NULL, NULL, NULL, NULL, PIC_THERMO, NULL, -1},
@@ -98,6 +101,7 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
         "000010000" "000000000", NULL, NULL, NULL, NULL, NULL, NULL, -1
     },
     [VAR_KROPKI] = {4, 1, 0, 0, "3482", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_KROPKI, PIC_KROPKI},
+    [VAR_DIFF] = {.w = 4, .h = 1, .digits = "3821", .left_clue = -1, .edge_kind = EDGE_DIFF, .edges = PIC_DIFF},
     [VAR_XV] = {4, 1, 0, 0, "2379", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_XV, PIC_XV},
     [VAR_GT] = {4, 1, 0, 0, "2549", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_GT, PIC_GT},
     [VAR_QUAD] = {2, 2, 0, 0, "16" "93", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, 0, NULL, "139"},
@@ -223,6 +227,12 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     "here means none of the crossed cells can be 5.",
     [VAR_EVENODD] = "Classic rules, and some cells are marked: a shaded cell holds an even digit (2, 4, 6, 8), a "
     "cell with a ring an odd one (1, 3, 5, 7, 9).",
+    [VAR_HILO] = "Classic rules, and some cells are marked: a shaded cell holds a low digit (1 to 4), a cell with a "
+    "ring a high one (6 to 9). A 5 is never on a mark.",
+    [VAR_KLINE] = "Classic rules, and along each magenta line, neighbours are 1 apart or one is double the other: "
+    "3 6 7 8 4. Digits may repeat along a line where the rules allow.",
+    [VAR_DIFF] = "Classic rules, and a dot between two cells says how far apart their digits are: 3 and 8 are 5 apart; "
+    "a plain dot means 1. Every pair 1 apart has its dot, so 8 and 2, with none, aren't 1 apart.",
     [VAR_PRIME] = "Classic rules, and some cells are marked: a shaded cell holds a prime (2, 3, 5, 7), a cell with a "
     "ring a digit that isn't one (1, 4, 6, 8, 9).",
     [VAR_CIRCLES] = "Classic rules, and a digit in a blue circle says how many circles hold that digit: here two "
@@ -411,6 +421,8 @@ static void rules_pic_draw_cb(lv_event_t *e)
         }
         if (p->parity && p->parity[i] == 'e') {
             bg = lv_color_mix(C_GRID_THIN, bg, 150);
+        } else if (p->parity && p->parity[i] == 'l') {   /* (High-Low: a low cell, blue as on the board) */
+            bg = lv_color_mix(lv_color_hex(0x3E7BFA), bg, 60);
         } else if (p->parity && p->parity[i] == 'p') {   /* (Prime Sudoku: a prime cell, green as on the board) */
             bg = lv_color_mix(lv_color_hex(0x30A46C), bg, 70);
         } else if (p->parity && p->parity[i] == 'f') {   /* (Fortress: a grey cell, as on the board) */
@@ -486,7 +498,7 @@ static void rules_pic_draw_cb(lv_event_t *e)
         draw_line_path(layer, p->line_kind, pts, n, cs);
     }
     for (int i = 0; p->parity && i < p->w * p->h; i++) {   /* odd rings (not prime: 'n'; Count Circles: 'c', blue) */
-        if (p->parity[i] != 'o' && p->parity[i] != 'n' && p->parity[i] != 'c') {
+        if (p->parity[i] != 'o' && p->parity[i] != 'n' && p->parity[i] != 'c' && p->parity[i] != 'h') {
             continue;
         }
         const bool circle = p->parity[i] == 'c';

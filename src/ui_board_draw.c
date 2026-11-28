@@ -116,7 +116,8 @@ static void board_marks_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_
     for (int i = 0; i < 81; i++) {
         lv_area_t a, b;
         lv_obj_get_coords(lv_obj_get_child(grid, 9 + i), &a);
-        if (geo->parity[i] == PARITY_ODD || geo->parity[i] == PARITY_NOTPRIME || geo->parity[i] == PARITY_CIRCLE) {
+        if (geo->parity[i] == PARITY_ODD || geo->parity[i] == PARITY_NOTPRIME || geo->parity[i] == PARITY_CIRCLE ||
+                geo->parity[i] == PARITY_HIGH) {
             const bool circle = geo->parity[i] == PARITY_CIRCLE;
             lv_draw_rect_dsc_init(&d);
             d.bg_opa = LV_OPA_TRANSP;
@@ -194,7 +195,30 @@ static void board_dmarks_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer
 /* (documented in ui_internal.h) */
 void draw_edge_mark(lv_layer_t *layer, int kind, int m, bool down, int cx, int cy)
 {
-    if (kind == EDGE_KROPKI) {
+    if (kind == EDGE_DIFF) {                        /* a white dot, with the difference in it when it's over 1 */
+        lv_draw_rect_dsc_t d;
+        lv_draw_rect_dsc_init(&d);
+        d.radius = LV_RADIUS_CIRCLE;
+        d.bg_opa = LV_OPA_COVER;
+        d.bg_color = lv_color_white();
+        d.border_color = lv_color_hex(0x2B2F36);
+        d.border_width = 2;
+        const int rad = m > 1 ? 12 : 7;
+        lv_area_t r = {.x1 = cx - rad, .y1 = cy - rad, .x2 = cx + rad, .y2 = cy + rad};
+        lv_draw_rect(layer, &d, &r);
+        if (m > 1) {
+            char t[2] = {(char)('0' + m), 0};
+            lv_draw_label_dsc_t l;
+            lv_draw_label_dsc_init(&l);
+            l.text = t;
+            l.text_local = 1;
+            l.font = &lv_font_montserrat_16;
+            l.color = lv_color_hex(0x2B2F36);
+            l.align = LV_TEXT_ALIGN_CENTER;
+            lv_area_t a = {.x1 = cx - rad, .y1 = cy - 9, .x2 = cx + rad, .y2 = cy + 10};
+            lv_draw_label(layer, &l, &a);
+        }
+    } else if (kind == EDGE_KROPKI) {
         lv_draw_rect_dsc_t d;
         lv_draw_rect_dsc_init(&d);
         d.radius = LV_RADIUS_CIRCLE;
@@ -482,6 +506,11 @@ void draw_line_path(lv_layer_t *layer, int kind, const lv_point_t *pts, int n, i
         ld.opa = LV_OPA_70;
         ld.width = cs * 12 / 100;
         break;
+    case LINE_KLINE:                                /* (a narrow magenta line) */
+        ld.color = lv_color_hex(0xC2408F);
+        ld.opa = LV_OPA_70;
+        ld.width = cs * 12 / 100;
+        break;
     case LINE_SEQ:                                  /* (a medium indigo line) */
         ld.color = lv_color_hex(0x3F4FB8);
         ld.opa = LV_OPA_60;
@@ -666,7 +695,8 @@ void board_regions_draw_cb(lv_event_t *e)
     if (geo && geo->ncages && geo->variant != VAR_REGIONS) {   /* (Extra Regions: tinted instead) */
         board_cages_draw(grid, geo, lv_event_get_layer(e));
     }
-    if (geo && (geo->consec_on || geo->variant == VAR_EVENODD || geo->variant == VAR_PRIME || geo->circles)) {
+    if (geo && (geo->consec_on || geo->variant == VAR_EVENODD || geo->variant == VAR_PRIME || geo->variant == VAR_HILO ||
+                geo->circles)) {
         board_marks_draw(grid, geo, lv_event_get_layer(e));
     }
     if (geo && geo->variant == VAR_DIAGCONSEC) {

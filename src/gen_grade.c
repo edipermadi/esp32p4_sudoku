@@ -1674,6 +1674,9 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->edge_kind == EDGE_XV) {
         return 22;
     }
+    if (G->edge_kind == EDGE_DIFF) {
+        return 18;    /* every pair 1 apart has its dot, and some others say how far */
+    }
     if (G->edge_kind == EDGE_FORT) {
         return 26;
     }
@@ -1699,7 +1702,7 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->consec_on) {
         return 12;    /* the bars say a lot */
     }
-    if (G->variant == VAR_EVENODD || G->variant == VAR_PRIME) {
+    if (G->variant == VAR_EVENODD || G->variant == VAR_PRIME || G->variant == VAR_HILO) {
         return 30;
     }
     if (G->variant == VAR_KNIGHT || G->variant == VAR_KING || G->variant == VAR_DISJOINT || G->variant == VAR_ARGYLE ||

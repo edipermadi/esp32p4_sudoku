@@ -266,6 +266,7 @@ int game_conflicts(const sudoku_geom_t *geo, const uint8_t *val, bool *out)
         case LINE_WHISPER:                          /* two neighbours less than 5 apart */
         case LINE_DUTCH:                            /* ... less than 4 apart */
         case LINE_PARITY:                           /* two odd or two even neighbours */
+        case LINE_KLINE:                            /* neighbours neither 1 apart nor one double the other */
             for (int i = 1; i < n; i++) {
                 int a = cell[i - 1], b = cell[i];
                 if (!val[a] || !val[b]) {
@@ -273,6 +274,7 @@ int game_conflicts(const sudoku_geom_t *geo, const uint8_t *val, bool *out)
                 }
                 const int x = val[a], y = val[b], k = geo->line_kind;
                 bool bad = k == LINE_THERMO ? y <= x : k == LINE_SLOW ? y < x : k == LINE_PARITY ? !((x ^ y) & 1)
+                           : k == LINE_KLINE ? !is_sudoku_kline_pair(x, y)
                            : abs(x - y) < (k == LINE_DUTCH ? 4 : 5);
                 if (bad) {
                     out[a] = out[b] = true;

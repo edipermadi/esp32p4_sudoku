@@ -215,7 +215,8 @@ typedef struct {
     const char *tint;                   /**< w*h: '1' = tinted (X, Hyper), may be NULL */
     const char *regions;                /**< w*h region letters: thick lines between them (Jigsaw), may be NULL */
     const char *parity;                 /**< w*h: 'e' shaded, 'o' ring, 'f' grey (Fortress), 'p' green (a prime), 'n' ring (not
-                                         *   a prime), 'c' a blue circle (Count Circles); may be NULL */
+                                         *   a prime), 'c' a blue circle (Count Circles), 'l' blue (low) and 'h' ring (high: High-Low);
+                                         *   may be NULL */
     const char *cross;                  /**< w*h: 'x' = can't be the digit (Anti-Knight), may be NULL */
     const uint8_t *bars;                /**< pairs of cells with a bar, ends with 0xFF, may be NULL */
     const uint8_t *thermo;              /**< cells from the bulb, ends with 0xFF, may be NULL */
@@ -863,7 +864,7 @@ void draw_dmark(lv_layer_t *layer, int cx, int cy, bool dl, int half);
  * digits (translucent): LINE_THERMO a wide soft grey line from a round bulb; LINE_ARROW a grey
  * ring (the circle) and a thin shaft from its edge with an arrowhead at the end; LINE_RENBAN a
  * wide purple band; LINE_AVG a teal ring and a thin teal line from its edge; LINE_PILL as LINE_ARROW with a capsule round its first two cells; LINE_WHISPER a narrow green line, LINE_DUTCH an amber one, LINE_PARITY a red one,
- * LINE_NABNER a brown one, LINE_SEQ a wider indigo one, LINE_WPAL a wider olive one; LINE_BETWEEN a thin grey line between two rings, LINE_DARROW the same in blue,
+ * LINE_NABNER a brown one, LINE_SEQ a wider indigo one, LINE_WPAL a wider olive one, LINE_KLINE a narrow magenta one; LINE_BETWEEN a thin grey line between two rings, LINE_DARROW the same in blue,
  * LINE_LOCKOUT a thin grey one between two diamonds;
  * LINE_SLOW as LINE_THERMO. Also the rules card's picture.
  * @param[in] layer  where

@@ -194,6 +194,12 @@
  *                prime (2, 3, 5, 7), a ringed one a digit that isn't (1, 4, 6, 8, 9)
  *   VAR_CIRCLES  Count Circles: Classic rules, and a digit in a circle is how many circles hold
  *                that digit (a 3 in a circle: exactly three circles hold a 3)
+ *   VAR_KLINE    Kropki Lines: Classic rules, and neighbours along a line are 1 apart or one is
+ *                double the other
+ *   VAR_DIFF     Difference Dots: Classic rules, and a dot between two side-by-side cells says how
+ *                far apart their digits are (a plain dot: 1); every pair 1 apart has its dot
+ *   VAR_HILO     High-Low: Classic rules, and some cells are marked: a shaded cell holds a low
+ *                digit (1-4), a ringed one a high digit (6-9)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -332,6 +338,9 @@ typedef enum {
     VAR_JIG5,                           /**< Jigsaw 5x5 */
     VAR_PRIME,                          /**< Prime Sudoku */
     VAR_CIRCLES,                        /**< Count Circles */
+    VAR_KLINE,                          /**< Kropki Lines */
+    VAR_DIFF,                           /**< Difference Dots */
+    VAR_HILO,                           /**< High-Low */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -351,7 +360,7 @@ typedef enum {
  *         "Mathrax", "Point Symmetry", "Before Nine", "Quadro", "Anti-Queen 9s", "Next to Nine", "Clone Sudoku",
  *         "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7",
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
- *         "Count Circles"
+ *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low"
  */
 const char *variant_name(int variant);
 
@@ -393,7 +402,8 @@ enum {
                                          *   rest's sum */
     LINE_AVG,                           /**< Average Lines: the first cell (the circle) is the others' average */
     LINE_SEQ,                           /**< Sequence Lines: the digits go up or down by the same step (1 or more) */
-    LINE_WPAL                           /**< Weak Palindrome: cells mirrored about the middle are both odd or both even */
+    LINE_WPAL,                          /**< Weak Palindrome: cells mirrored about the middle are both odd or both even */
+    LINE_KLINE                          /**< Kropki Lines: neighbours are 1 apart or one is double the other */
 };
 #define LK_MAX         16               /**< Little Killer: diagonals per board */
 #define LK_NONE        0xFF             /**< a cell on no diagonal */
@@ -428,6 +438,7 @@ enum {
     EDGE_XV,                            /**< XV's letters */
     EDGE_GT,                            /**< Greater-Than's signs */
     EDGE_FORT,                          /**< Fortress: the grey cells' (MARK_LESS / MARK_MORE, drawn as the shading) */
+    EDGE_DIFF,                          /**< Difference Dots: a dot with the two digits' difference (1-8; none: not 1) */
     EDGE_KINDS                          /**< how many (with EDGE_NONE) */
 };
 /** @brief Kropki's marks. */
@@ -446,8 +457,10 @@ enum {
     MARK_LESS = 1,                      /**< the left / top cell is smaller */
     MARK_MORE = 2                       /**< the left / top cell is bigger */
 };
-#define EDGE_RIGHT(e) ((e) & 3)                 /**< the mark on the line to the right of a cell */
-#define EDGE_DOWN(e)  (((e) >> 2) & 3)          /**< ... below it */
+#define EDGE_MARKS    9                         /**< marks 0..8 (Difference Dots' differences; the others 0..2) */
+#define EDGE_RIGHT(e) ((e) & 15)                /**< the mark on the line to the right of a cell */
+#define EDGE_DOWN(e)  (((e) >> 4) & 15)         /**< ... below it */
+#define EDGE_PACK(r, d) ((uint8_t)((r) | (d) << 4))   /**< a cell's marks to the right and below, as edge[] keeps them */
 
 /** @brief A board: its size, units, peers and every variant's extras (cages, marks, lines, clues). */
 typedef struct {
@@ -485,7 +498,7 @@ typedef struct {
     uint8_t cage_cell[CAGES_MAX][9];    /**< cells of each cage, the top-left one first */
     uint16_t allow[81];                 /**< digits each cell may hold (candidate bits; Even-Odd narrows its marked cells) */
     uint8_t parity[81];                 /**< Even-Odd: PARITY_NONE / _EVEN / _ODD (Prime Sudoku: _PRIME / _NOTPRIME;
-                                         *   Count Circles: _CIRCLE) */
+                                         *   Count Circles: _CIRCLE; High-Low: _LOW / _HIGH) */
     bool circles;                       /**< Count Circles: the circles are a rule */
     uint8_t ncirc;                      /**< Count Circles: circles */
     uint8_t circ_cell[81];              /**< Count Circles: the circled cells, in reading order */
@@ -571,7 +584,7 @@ typedef struct {
     uint8_t lk_cell[LK_MAX][9];         /**< its cells, from the first */
     bool lk_from_top[LK_MAX];           /**< its clue above the column (else left of the row) */
     uint8_t lk_of[81][2];               /**< each cell's diagonals (the down-right one, then the other), LK_NONE padded */
-    uint8_t edge_kind;                  /**< Kropki, XV, Greater-Than: EDGE_* */
+    uint8_t edge_kind;                  /**< Kropki, XV, Greater-Than, Difference Dots: EDGE_* */
     uint8_t edge[81];                   /**< per cell, its marks (EDGE_RIGHT, EDGE_DOWN) */
     /* Quadruple: circles, each at the corner where the 2x2 cells from quad_at meet, with
      * 1-4 digits (sorted) that must be among them */
@@ -598,8 +611,12 @@ enum {
     PARITY_FORT,                        /**< Fortress: a grey cell (no digits ruled out by itself: see EDGE_FORT) */
     PARITY_PRIME,                       /**< Prime Sudoku: a shaded cell, 2 3 5 7 */
     PARITY_NOTPRIME,                    /**< Prime Sudoku: a ringed cell, 1 4 6 8 9 */
-    PARITY_CIRCLE                       /**< Count Circles: a circle (no digits ruled out by itself) */
+    PARITY_CIRCLE,                      /**< Count Circles: a circle (no digits ruled out by itself) */
+    PARITY_LOW,                         /**< High-Low: a shaded cell, 1-4 */
+    PARITY_HIGH                         /**< High-Low: a ringed cell, 6-9 */
 };
+#define LOW_MASK      0x01E             /**< High-Low: the candidate bits of 1-4 */
+#define HIGH_MASK     0x3C0             /**< High-Low: the candidate bits of 6-9 */
 #define PRIME_MASK    0x0AC             /**< Prime Sudoku: the candidate bits of 2 3 5 7 */
 #define NOTPRIME_MASK 0x352             /**< Prime Sudoku: the candidate bits of 1 4 6 8 9 */
 #define CONSEC_RIGHT 1                  /**< Consecutive: a bar to the right */
@@ -692,6 +709,16 @@ static inline int jigsaw_side(int variant)
     return variant == VAR_JIG5 ? 5 : variant == VAR_JIG6 ? 6 : variant == VAR_JIG7 ? 7 : variant == VAR_JIG8 ? 8 : 9;
 }
 /**
+ * @brief Kropki Lines: may two digits stand side by side on a line (1 apart, or one double the other)?
+ * @param[in] a  one digit
+ * @param[in] b  the other
+ * @return true if they may
+ */
+static inline bool is_sudoku_kline_pair(int a, int b)
+{
+    return a - b == 1 || b - a == 1 || a == 2 * b || b == 2 * a;
+}
+/**
  * @brief Calcudoku Killer: do two digits make a two-cell cage's - or / ?
  * @param[in] op  MX_DIFF (that far apart) or MX_QUOT (one that many times the other)
  * @param[in] val  the cage's number
@@ -756,9 +783,10 @@ bool sudoku_cages_text(const sudoku_geom_t *g, char *buf, int len);
  * (MARK_*); Fortress '.' or 'f' (a grey cell: bigger than each white cell side by side with it,
  * kept as EDGE_FORT marks); Diagonal Consecutive '0'-'3' (bit 1 = a mark with the cell down-right,
  * bit 2 = down-left); Prime Sudoku '.', 'p' (a prime, 2 3 5 7) or 'n' (not one, 1 4 6 8 9); Count Circles '.' or
- * 'c' (a circle). sudoku_marks_text() writes it (buf: at least 82).
- * @param[in] variant  VAR_EVENODD, VAR_CONSEC, VAR_KROPKI, VAR_XV, VAR_GT, VAR_FORTRESS, VAR_DIAGCONSEC, VAR_PRIME or
- *                     VAR_CIRCLES
+ * 'c' (a circle); High-Low '.', 'l' (low, 1-4) or 'h' (high, 6-9). sudoku_marks_text() writes it (buf: at least
+ * 82).
+ * @param[in] variant  VAR_EVENODD, VAR_CONSEC, VAR_KROPKI, VAR_XV, VAR_GT, VAR_FORTRESS, VAR_DIAGCONSEC, VAR_PRIME,
+ *                     VAR_CIRCLES or VAR_HILO
  * @param[in] text  the marks
  * @param[out] out  gets the board
  * @return false if the text isn't one
@@ -1187,6 +1215,23 @@ bool sudoku_geom_quad_text(const char *text, sudoku_geom_t *out);
  */
 bool sudoku_quads_text(const sudoku_geom_t *g, char *buf, int len);
 /**
+ * @brief A Difference Dots board from its dots as text: "cell:r:diff;cell:d:diff;..." (the dot on the line to the
+ * right of the cell (r, not in the last column) or below it (d, not in the last row), the difference 1-8); every
+ * pair 1 apart has its dot. sudoku_diff_text() writes it. Kept where Killer keeps its cages.
+ * @param[in] text  the dots
+ * @param[out] out  gets the board
+ * @return false if the text isn't one
+ */
+bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out);
+/**
+ * @brief A Difference Dots board's dots as text.
+ * @param[in] g  the board
+ * @param[out] buf  gets it
+ * @param[in] len  its size
+ * @return false: buf too small
+ */
+bool sudoku_diff_text(const sudoku_geom_t *g, char *buf, int len);
+/**
  * @brief A Mathrax board from its circles as text: "cell:clue;cell:clue;..." (cell 0..79 the top-left of the
  * four, not in the last column; clue a number and its operation, "9+", "2-", "12x", "3/", or "E" / "O");
  * sudoku_mathrax_text() writes it. Kept where Killer keeps its cages.
@@ -1229,10 +1274,10 @@ uint16_t sudoku_mathrax_partners(int op, int val, int d);
 void sudoku_mathrax_label(int op, int val, char buf[8]);
 
 /**
- * @brief Kropki, XV, Greater-Than: may a (the left / top cell) and b (its neighbour) stand
+ * @brief Kropki, XV, Greater-Than, Difference Dots: may a (the left / top cell) and b (its neighbour) stand
  * with that mark between them?
  * @param[in] kind  EDGE_*
- * @param[in] mark  MARK_* (0: none)
+ * @param[in] mark  MARK_* (0: none; Difference Dots: the difference)
  * @param[in] a  the left / top cell's digit
  * @param[in] b  its neighbour's
  * @return true if they may

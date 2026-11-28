@@ -159,6 +159,9 @@ static bool is_solved_ok(const sudoku_geom_t *g, const uint8_t givens[81], const
             if (i && g->line_kind == LINE_PARITY && !((x ^ sol[g->thermo_cell[t][i - 1]]) & 1)) {
                 return false;
             }
+            if (i && g->line_kind == LINE_KLINE && !is_sudoku_kline_pair(x, sol[g->thermo_cell[t][i - 1]])) {
+                return false;
+            }
             if (i && g->line_kind == LINE_SLOW && x < sol[g->thermo_cell[t][i - 1]]) {
                 return false;
             }
@@ -628,6 +631,9 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_QUAD:
         sudoku_quads_text(g, cages, len);
         break;
+    case VAR_DIFF:
+        sudoku_diff_text(g, cages, len);
+        break;
     case VAR_MATHRAX:
         sudoku_mathrax_text(g, cages, len);
         break;
@@ -640,6 +646,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_DIAGCONSEC:
     case VAR_PRIME:
     case VAR_CIRCLES:
+    case VAR_HILO:
         sudoku_marks_text(g, marks, len);
         break;
     case VAR_SANDWICH:
@@ -703,6 +710,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_MODULAR:
     case VAR_DUTCH:
     case VAR_PARITY:
+    case VAR_KLINE:
     case VAR_SLOW:
     case VAR_NABNER:
     case VAR_LOCKOUT:
@@ -804,7 +812,7 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
     tg = *b;
     const int v = b->variant;
     if (v == VAR_KROPKI || v == VAR_XV || v == VAR_GT || v == VAR_CONSEC || v == VAR_EVENODD || v == VAR_FORTRESS ||
-            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES) {
+            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_DIFF) {
         memset(tg.parity, 0, 81);
         memset(tg.consec, 0, 81);
         memset(tg.edge, 0, 81);
@@ -828,7 +836,7 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
                 if (v == VAR_CONSEC) {
                     tg.consec[lo] |= hi - lo == 1 ? CONSEC_RIGHT : CONSEC_DOWN;
                 } else {
-                    tg.edge[lo] |= (uint8_t)(hi - lo == 1 ? m : m << 2);
+                    tg.edge[lo] |= hi - lo == 1 ? EDGE_PACK(m, 0) : EDGE_PACK(0, m);
                 }
             }
             for (int dg = 0; dg < 2; dg++) {        /* its corner marks, down-right and down-left */
@@ -1155,7 +1163,7 @@ static void test_canon(void)
             CHECKF(sudoku_count_solutions(&tb, tr, 2) == 1, "%s: turn %d: not one solution any more", variant_name(v), t);
         }
         if (board.nlk || board.nquads || board.nmx || board.sandwich || board.edge_kind || board.consec_on ||
-                v == VAR_EVENODD || v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || (board.nthermos == 0 && !board.ncages && !is_jigsaw_variant(v))) {
+                v == VAR_EVENODD || v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || (board.nthermos == 0 && !board.ncages && !is_jigsaw_variant(v))) {
             tb = board;                             /* marks, circles, clues: one of them changed: another hash */
             if (board.batten) {
                 tb.bat[0] ^= 1;                     /* (a mark added, or taken away) */
@@ -1178,9 +1186,9 @@ static void test_canon(void)
                 tb.quad_dig[0][0] = (uint8_t)(tb.quad_dig[0][0] % 9 + 1);
             } else if (board.nmx) {
                 tb.mx_val[0]++;
-            } else if (v == VAR_EVENODD || v == VAR_FORTRESS || v == VAR_PRIME || v == VAR_CIRCLES) {
+            } else if (v == VAR_EVENODD || v == VAR_FORTRESS || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO) {
                 tb.parity[0] = (uint8_t)(tb.parity[0] ? PARITY_NONE : v == VAR_FORTRESS ? PARITY_FORT : v == VAR_PRIME ? PARITY_PRIME
-                                         : v == VAR_CIRCLES ? PARITY_CIRCLE : PARITY_EVEN);
+                                         : v == VAR_CIRCLES ? PARITY_CIRCLE : v == VAR_HILO ? PARITY_LOW : PARITY_EVEN);
             } else if (v == VAR_CONSEC) {
                 tb.consec[0] ^= CONSEC_RIGHT;
             } else if (v == VAR_DIAGCONSEC) {
@@ -1242,7 +1250,7 @@ static void test_canon(void)
             tb = board;
             for (int c = 0; c < 81; c++) {
                 if (EDGE_RIGHT(tb.edge[c]) && c % 9 < 8) {
-                    tb.edge[c] = (uint8_t)((tb.edge[c] & ~3) | (EDGE_RIGHT(tb.edge[c]) == 1 ? 2 : 1));
+                    tb.edge[c] = EDGE_PACK(EDGE_RIGHT(tb.edge[c]) == 1 ? 2 : 1, EDGE_DOWN(tb.edge[c]));
                     break;
                 }
             }
@@ -1568,7 +1576,7 @@ static void test_generate(void)
             }
             CHECKF(board.variant == v, "%s: board variant %d", variant_name(v), board.variant);
             if (v == VAR_ZIPPER || v == VAR_BETWEEN || v == VAR_ENTROPIC || v == VAR_MODULAR || v == VAR_DUTCH ||
-                    v == VAR_PARITY || v == VAR_SLOW || v == VAR_NABNER || v == VAR_LOCKOUT || v == VAR_DARROW ||
+                    v == VAR_PARITY || v == VAR_KLINE || v == VAR_SLOW || v == VAR_NABNER || v == VAR_LOCKOUT || v == VAR_DARROW ||
                     v == VAR_TEN || v == VAR_PILL || v == VAR_AVG || v == VAR_SEQ) {
                 CHECKF(!is_lines_crossing(&board), "%s %s: two lines cross", variant_name(v), gen_level_name(lv));
             }

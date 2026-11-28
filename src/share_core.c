@@ -51,6 +51,9 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_QUAD:
         key = sudoku_quads_text(G, extra, sizeof(extra)) ? "circles" : NULL;
         break;
+    case VAR_DIFF:
+        key = sudoku_diff_text(G, extra, sizeof(extra)) ? "dots" : NULL;
+        break;
     case VAR_MATHRAX:
         key = sudoku_mathrax_text(G, extra, sizeof(extra)) ? "circles" : NULL;
         break;
@@ -63,6 +66,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_DIAGCONSEC:
     case VAR_PRIME:
     case VAR_CIRCLES:
+    case VAR_HILO:
         key = sudoku_marks_text(G, extra, sizeof(extra)) ? "marks" : NULL;
         break;
     case VAR_THERMO:
@@ -81,6 +85,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_MODULAR:
     case VAR_DUTCH:
     case VAR_PARITY:
+    case VAR_KLINE:
     case VAR_NABNER:
     case VAR_LOCKOUT:
     case VAR_DARROW:
@@ -174,6 +179,11 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
             cages = extra;
         }
         break;
+    case VAR_DIFF:
+        if (sudoku_diff_text(G, extra, sizeof(extra))) {
+            cages = extra;
+        }
+        break;
     case VAR_QUAD:
         if (sudoku_quads_text(G, extra, sizeof(extra))) {
             cages = extra;
@@ -193,6 +203,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_DIAGCONSEC:
     case VAR_PRIME:
     case VAR_CIRCLES:
+    case VAR_HILO:
         if (sudoku_marks_text(G, extra, sizeof(extra))) {
             marks = extra;
         }
@@ -290,6 +301,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_MODULAR:
     case VAR_DUTCH:
     case VAR_PARITY:
+    case VAR_KLINE:
     case VAR_SLOW:
     case VAR_NABNER:
     case VAR_LOCKOUT:

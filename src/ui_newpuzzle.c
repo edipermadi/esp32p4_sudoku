@@ -108,6 +108,9 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {13, 17, 66, 52},      /* Jigsaw 5x5 (2026-11-28) */
     {9, 41, 181, 214},     /* Prime Sudoku (2026-11-28) */
     {16, 108, 439, 110},   /* Count Circles (2026-11-28) */
+    {14, 99, 240, 1785},   /* Kropki Lines (2026-11-28) */
+    {23, 128, 219, 684},   /* Difference Dots (2026-11-28) */
+    {6, 39, 113, 168},     /* High-Low (2026-11-28) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */
@@ -187,7 +190,7 @@ static void gen_poll_cb(lv_timer_t *t)
     const char *cages = gen_var_req == VAR_KILLER || gen_var_req == VAR_SUMLESS || gen_var_req == VAR_PRODUCT ||
                         gen_var_req == VAR_CALC ||
                         gen_var_req == VAR_REGIONS || gen_var_req == VAR_QUAD || gen_var_req == VAR_LK ||
-                        gen_var_req == VAR_MATHRAX || gen_var_req == VAR_CLONE ? gen_cages : NULL;
+                        gen_var_req == VAR_MATHRAX || gen_var_req == VAR_CLONE || gen_var_req == VAR_DIFF ? gen_cages : NULL;
     const char *marks = gen_marks[0] ? gen_marks : NULL;
     const char *thermos = gen_thermos[0] ? gen_thermos : NULL;
     int gid = is_stats_db_ready() ? stats_db_gen_add(gen_var_req, gen_level_got, gen_givens, regions, cages, marks,

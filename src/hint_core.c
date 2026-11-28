@@ -293,6 +293,7 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
                  lk == LINE_PILL ? "The arrow's shaft adds up to its pill, the two cells read as a two-digit number" :
                  lk == LINE_AVG ? "The circled digit is the average of the other digits on its line" :
                  lk == LINE_SEQ ? "Along this line the digits go up or down by the same step, cell to cell" :
+                 lk == LINE_KLINE ? "Along this line, neighbours are 1 apart or one is double the other" :
                  "Along this line, neighbours are 5 or more apart",
                  c / 9 + 1, c % 9 + 1, digs);
     } else if (t->kind == TECH_THERMO) {            /* Thermo: the thermometer */
@@ -605,7 +606,7 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
             }
             int ek = geo->edge_kind;
             snprintf(tech, sizeof(tech), "%s around row %d, column %d%s leave it only %s. ",
-                     ek == EDGE_KROPKI ? "The dots" : ek == EDGE_XV ? "The X and V marks" :
+                     ek == EDGE_KROPKI ? "The dots" : ek == EDGE_DIFF ? "The difference dots" : ek == EDGE_XV ? "The X and V marks" :
                      ek == EDGE_FORT ? "The grey cells (bigger than their white neighbours)" : "The signs",
                      c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT ? "" : " (and where there are none)", digs);
         }

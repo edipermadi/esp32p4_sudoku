@@ -33,7 +33,8 @@ static const char *const VARIANT_NAMES[VAR_COUNT] = {"Classic", "X-Sudoku", "Min
                                                      "Sequence Lines", "Battenburg", "Mini 8x8",
                                                      "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8",
                                                      "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5",
-                                                     "Prime Sudoku", "Count Circles"
+                                                     "Prime Sudoku", "Count Circles",
+                                                     "Kropki Lines", "Difference Dots", "High-Low"
                                                     };
 
 const char *gen_level_name(int level) { return GEN_LEVEL_NAMES[level]; }
@@ -48,6 +49,8 @@ bool is_sudoku_edge_ok(int kind, int mark, int a, int b)
         bool white = a - b == 1 || b - a == 1, black = a == 2 * b || b == 2 * a;
         return mark == MARK_WHITE ? white : mark == MARK_BLACK ? black : !white && !black;
     }
+    case EDGE_DIFF:                                 /* (no dot: not 1 apart) */
+        return mark ? a - b == mark || b - a == mark : a - b != 1 && b - a != 1;
     case EDGE_XV:
         return mark == MARK_V ? a + b == 5 : mark == MARK_X ? a + b == 10 : a + b != 5 && a + b != 10;
     case EDGE_GT:
@@ -448,7 +451,7 @@ void sudoku_geom_init(void)
                                   VAR_FORTRESS, VAR_NABNER, VAR_NROOMS, VAR_SKYSUM, VAR_LOCKOUT, VAR_SUMLESS, VAR_DARROW,
                                   VAR_DIAGCONSEC, VAR_TEN, VAR_PRODUCT, VAR_REGIONS, VAR_PILL, VAR_PSKY,
                                   VAR_AVG, VAR_MATHRAX, VAR_B9, VAR_N9, VAR_CLONE, VAR_S9, VAR_BF, VAR_SEQ, VAR_BATTEN,
-                                  VAR_CALC, VAR_PRIME, VAR_CIRCLES
+                                  VAR_CALC, VAR_PRIME, VAR_CIRCLES, VAR_KLINE, VAR_DIFF, VAR_HILO
                                  };
     for (size_t i = 0; i < sizeof(OWN); i++) {
         g[OWN[i]] = g[VAR_CLASSIC];
@@ -475,7 +478,8 @@ const sudoku_geom_t *sudoku_geom(int variant)
             variant == VAR_PRODUCT || variant == VAR_REGIONS || variant == VAR_PILL || variant == VAR_PSKY ||
             variant == VAR_AVG || variant == VAR_MATHRAX || variant == VAR_B9 || variant == VAR_N9 ||
             variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BF || variant == VAR_SEQ ||
-            variant == VAR_BATTEN || variant == VAR_CALC || variant == VAR_PRIME || variant == VAR_CIRCLES) {
+            variant == VAR_BATTEN || variant == VAR_CALC || variant == VAR_PRIME || variant == VAR_CIRCLES ||
+            variant == VAR_KLINE || variant == VAR_DIFF || variant == VAR_HILO) {
         variant = VAR_CLASSIC;
     }
     return &s_geom[variant];
@@ -496,7 +500,8 @@ static int line_kind_of(int variant)
            variant == VAR_PARITY ? LINE_PARITY : variant == VAR_SLOW ? LINE_SLOW : variant == VAR_NABNER ? LINE_NABNER :
            variant == VAR_LOCKOUT ? LINE_LOCKOUT : variant == VAR_DARROW ? LINE_DARROW :
            variant == VAR_TEN ? LINE_TEN : variant == VAR_PILL ? LINE_PILL :
-           variant == VAR_AVG ? LINE_AVG : variant == VAR_SEQ ? LINE_SEQ : variant == VAR_WPAL ? LINE_WPAL : LINE_THERMO;
+           variant == VAR_AVG ? LINE_AVG : variant == VAR_SEQ ? LINE_SEQ : variant == VAR_WPAL ? LINE_WPAL :
+           variant == VAR_KLINE ? LINE_KLINE : LINE_THERMO;
 }
 
 /* (documented in gen_internal.h) */

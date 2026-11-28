@@ -28,6 +28,7 @@ static bool is_line_variant(int variant)
     case VAR_MODULAR:
     case VAR_DUTCH:
     case VAR_PARITY:
+    case VAR_KLINE:
     case VAR_SLOW:
     case VAR_NABNER:
     case VAR_LOCKOUT:
@@ -62,7 +63,7 @@ static bool is_mark_variant(int variant)
 {
     return variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_GT || variant == VAR_CONSEC ||
            variant == VAR_EVENODD || variant == VAR_FORTRESS || variant == VAR_DIAGCONSEC || variant == VAR_PRIME ||
-           variant == VAR_CIRCLES;
+           variant == VAR_CIRCLES || variant == VAR_HILO || variant == VAR_DIFF;
 }
 
 /**
@@ -372,7 +373,7 @@ uint64_t canon_hash_geom(const sudoku_geom_t *G, const uint8_t givens[81])
          * then, but for Kropki and XV (whose copies were only that much), each cell's own mark (Even-Odd, Fortress, Prime, Count Circles)
          * and its corner marks down-right and down-left (Diagonal Consecutive) */
         uint8_t best[81 * 6], cur[81 * 6];
-        const size_t len = variant == VAR_KROPKI || variant == VAR_XV ? 81 * 3 : 81 * 6;
+        const size_t len = variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_DIFF ? 81 * 3 : 81 * 6;
         for (int t = 0; t < 8; t++) {
             if (!(sym >> t & 1)) {
                 continue;

@@ -145,6 +145,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
         return sudoku_geom_regions_text(p->cages, out);
     case VAR_QUAD:
         return sudoku_geom_quad_text(p->cages, out);   /* (its circles go where cages do) */
+    case VAR_DIFF:
+        return sudoku_geom_diff_text(p->cages, out);   /* (and Difference Dots' dots) */
     case VAR_MATHRAX:
         return sudoku_geom_mathrax_text(p->cages, out);   /* (and Mathrax's) */
     case VAR_EVENODD:
@@ -156,6 +158,7 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
     case VAR_DIAGCONSEC:
     case VAR_PRIME:
     case VAR_CIRCLES:
+    case VAR_HILO:
         return strlen(p->marks) == 81 && sudoku_geom_marks(p->variant, p->marks, out);
     case VAR_THERMO:
     case VAR_ARROW:
@@ -170,6 +173,7 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
     case VAR_MODULAR:
     case VAR_DUTCH:
     case VAR_PARITY:
+    case VAR_KLINE:
     case VAR_SLOW:
     case VAR_NABNER:
     case VAR_LOCKOUT:

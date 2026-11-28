@@ -40,7 +40,8 @@ PAGES = ["classic", "x-sudoku", "mini-6x6", "hyper", "jigsaw", "killer", "anti-k
          "point-symmetry", "before-nine", "quadro", "anti-queen-9s", "next-to-nine", "clone-sudoku",
          "search-nine", "battlefield", "sequence-lines", "battenburg", "mini-8x8",
          "jigsaw-7x7", "jigsaw-6x6", "jigsaw-8x8",
-         "weak-palindrome", "calcudoku-killer", "jigsaw-5x5", "prime-sudoku", "count-circles"]
+         "weak-palindrome", "calcudoku-killer", "jigsaw-5x5", "prime-sudoku", "count-circles",
+         "kropki-lines", "difference-dots", "high-low"]
 
 
 def read_png(path):
