@@ -36,12 +36,12 @@ extern "C" {
  * - Anti-Queen 9s: 9 kept, the rest any way.
  *
  * With their layout turned with the givens (canon_hash_geom(); digits as they are but where said):
- * - Jigsaw, Jigsaw 6x6, 7x7, 8x8: its regions, relabelled in reading order (digits any way);
+ * - Jigsaw, Jigsaw 5x5, 6x6, 7x7, 8x8: its regions, relabelled in reading order (digits any way);
  * - Killer, Product Killer, Calcudoku Killer: their cages relabelled in reading order, with their sums or products
  *   (Calcudoku's: each cage's operation and number); Sumless
  *   Killer, Extra Regions: their cages or shaded regions (digits any way);
  * - the marks: Kropki, XV, Consecutive (between side-by-side cells), Greater-Than (its signs turned round with
- *   their cells), Even-Odd, Fortress (on cells), Diagonal Consecutive (at corners);
+ *   their cells), Even-Odd, Fortress, Prime Sudoku, Count Circles (on cells), Diagonal Consecutive (at corners);
  * - Quadruple, Mathrax: their circles moved with their four cells, sorted;
  * - the 21 line variants: their lines sorted, each from its start where its way matters (a bulb, a circle, a
  *   pill), else whichever way round is smaller; Pill Arrows only as it is or mirrored about the main diagonal

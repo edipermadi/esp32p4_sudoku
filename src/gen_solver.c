@@ -772,6 +772,7 @@ typedef struct {
 #define R_S9      (1u << 26)            /**< Search Nine */
 #define R_BF      (1u << 27)            /**< Battlefield */
 #define R_BATTEN  (1u << 28)            /**< Battenburg */
+#define R_CIRCLES (1u << 29)            /**< Count Circles */
 /** @} */
 
 /**
@@ -1543,6 +1544,69 @@ static inline bool is_cell_open(const grid_t *g, int c, int d)
 }
 
 /**
+ * @brief Count Circles: the digits the circles leave a circled cell. A digit d there is one of d circles holding d:
+ *        not when d circles hold it already. And once it's in, every digit in the circles short of its count
+ *        needs that many of the empty circles left (all of them together, and each digit enough circles that can
+ *        still take it; d itself none that sees this cell): when they can't, not d.
+ * @param[in] g  the search's board
+ * @param[in] i  the cell (circled)
+ * @param[in] free  what it may hold so far
+ * @return the digits the circles allow
+ */
+static uint16_t circles_allow(const grid_t *g, int i, uint16_t free)
+{
+    const sudoku_geom_t *G = g->G;
+    uint8_t cnt[10] = {0}, open[10] = {0};
+    int empty = 0;                                  /* the other circles still empty */
+    for (int k = 0; k < G->ncirc; k++) {
+        const int c = G->circ_cell[k];
+        if (c == i) {
+            continue;
+        }
+        if (g->v[c]) {
+            cnt[g->v[c]]++;
+        } else {
+            empty++;
+        }
+    }
+    for (int e = 1; e <= 9; e++) {                  /* the empty circles that can still take e */
+        if (!cnt[e] && !(free >> e & 1)) {
+            continue;
+        }
+        for (int k = 0; k < G->ncirc; k++) {
+            const int c = G->circ_cell[k];
+            open[e] = (uint8_t)(open[e] + (c != i && !g->v[c] && is_cell_open(g, c, e)));
+        }
+    }
+    uint16_t ok = 0;
+    for (int d = 1; d <= 9; d++) {
+        if (!(free >> d & 1) || cnt[d] >= d) {
+            continue;
+        }
+        cnt[d]++;
+        int need = 0;
+        bool fits = true;
+        for (int e = 1; e <= 9 && fits; e++) {
+            if (!cnt[e] || cnt[e] == e) {
+                continue;
+            }
+            int can = open[e];
+            for (int k = 0; e == d && k < G->ncirc; k++) {   /* (d: not in a circle this cell sees) */
+                const int c = G->circ_cell[k];
+                can -= c != i && !g->v[c] && (G->peer_bits[i][c >> 5] >> (c & 31) & 1) && is_cell_open(g, c, e);
+            }
+            need += e - cnt[e];
+            fits = can >= e - cnt[e];
+        }
+        cnt[d]--;
+        if (fits && need <= empty) {
+            ok |= (uint16_t)(1u << d);
+        }
+    }
+    return (uint16_t)(free & ok);
+}
+
+/**
  * @brief Search Nine: the digits the arrows leave a cell. Its own arrow: the digit k only when the cell k steps that
  *        way can be 9. Each arrow along its row or column: a 9 here only when that arrow points this way and its
  *        digit can be the distance; an arrow with a digit pointing elsewhere in the line: no 9 here; one pointing here
@@ -1890,6 +1954,10 @@ static uint16_t grid_free(const grid_t *g, int i)
         free &= (uint16_t)((par & 1 ? 0x154 : 0) | (par & 2 ? 0x2AA : 0));
     }
     WHY(FIT_BATTEN);
+    if ((rules & R_CIRCLES) && free && G->parity[i] == PARITY_CIRCLE) {
+        free = circles_allow(g, i, free);           /* Count Circles: its digit's count in the circles */
+    }
+    WHY(FIT_CIRCLES);
     for (int line = 0; (rules & R_BF) && free && line < 2; line++) {   /* Battlefield: its row's, column's clue */
         int lu = line ? 9 + i % 9 : i / 9, c = G->bf_clue[lu], cells[9];
         if (!c) {
@@ -2117,7 +2185,7 @@ static bool grid_load(grid_t *g, const sudoku_geom_t *G, const uint8_t *cells)
                (G->magic ? R_MAGIC : 0) | (G->flatmates ? R_FLATMATES : 0) | (G->nmx ? R_MATHRAX : 0) |
                (G->psym ? R_PSYM : 0) | (G->b9 ? R_B9 : 0) | (G->quadro ? R_QUADRO : 0) | (G->aq9 ? R_AQ9 : 0) |
                (G->n9 ? R_N9 : 0) | (G->nclone ? R_CLONE : 0) | (G->s9 ? R_S9 : 0) |
-               (G->bf ? R_BF : 0) | (G->batten ? R_BATTEN : 0);
+               (G->bf ? R_BF : 0) | (G->batten ? R_BATTEN : 0) | (G->circles ? R_CIRCLES : 0);
     for (int c = 0; c < G->ncages; c++) {
         g->cage_left[c] = (int8_t)G->cage_sum[c];
         g->cage_empty[c] = (int8_t)G->cage_n[c];

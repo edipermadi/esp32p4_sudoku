@@ -32,7 +32,8 @@ static const char *const VARIANT_NAMES[VAR_COUNT] = {"Classic", "X-Sudoku", "Min
                                                      "Next to Nine", "Clone Sudoku", "Search Nine", "Battlefield",
                                                      "Sequence Lines", "Battenburg", "Mini 8x8",
                                                      "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8",
-                                                     "Weak Palindrome", "Calcudoku Killer"
+                                                     "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5",
+                                                     "Prime Sudoku", "Count Circles"
                                                     };
 
 const char *gen_level_name(int level) { return GEN_LEVEL_NAMES[level]; }
@@ -434,7 +435,7 @@ void sudoku_geom_init(void)
     g[VAR_SANDWICH].variant = VAR_SANDWICH;
     g[VAR_JIGSAW] = g[VAR_CLASSIC];                 /* placeholders: these boards come with their puzzle */
     g[VAR_JIGSAW].variant = VAR_JIGSAW;
-    static const uint8_t JIGS[] = {VAR_JIG6, VAR_JIG7, VAR_JIG8};
+    static const uint8_t JIGS[] = {VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8};
     for (size_t i = 0; i < sizeof(JIGS); i++) {
         g[JIGS[i]] = g[VAR_CLASSIC];
         g[JIGS[i]].variant = JIGS[i];
@@ -447,7 +448,7 @@ void sudoku_geom_init(void)
                                   VAR_FORTRESS, VAR_NABNER, VAR_NROOMS, VAR_SKYSUM, VAR_LOCKOUT, VAR_SUMLESS, VAR_DARROW,
                                   VAR_DIAGCONSEC, VAR_TEN, VAR_PRODUCT, VAR_REGIONS, VAR_PILL, VAR_PSKY,
                                   VAR_AVG, VAR_MATHRAX, VAR_B9, VAR_N9, VAR_CLONE, VAR_S9, VAR_BF, VAR_SEQ, VAR_BATTEN,
-                                  VAR_CALC
+                                  VAR_CALC, VAR_PRIME, VAR_CIRCLES
                                  };
     for (size_t i = 0; i < sizeof(OWN); i++) {
         g[OWN[i]] = g[VAR_CLASSIC];
@@ -474,7 +475,7 @@ const sudoku_geom_t *sudoku_geom(int variant)
             variant == VAR_PRODUCT || variant == VAR_REGIONS || variant == VAR_PILL || variant == VAR_PSKY ||
             variant == VAR_AVG || variant == VAR_MATHRAX || variant == VAR_B9 || variant == VAR_N9 ||
             variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BF || variant == VAR_SEQ ||
-            variant == VAR_BATTEN || variant == VAR_CALC) {
+            variant == VAR_BATTEN || variant == VAR_CALC || variant == VAR_PRIME || variant == VAR_CIRCLES) {
         variant = VAR_CLASSIC;
     }
     return &s_geom[variant];
@@ -1310,7 +1311,7 @@ bool sudoku_geom_jigsaw(const uint8_t regions[81], sudoku_geom_t *out)
 /* (documented in generator.h) */
 bool sudoku_geom_jigsaw_n(int n, const uint8_t regions[81], sudoku_geom_t *out)
 {
-    if (n < 6 || n > 8) {
+    if (n < 5 || n > 8) {
         return false;
     }
     int count[8] = {0};
@@ -1330,7 +1331,7 @@ bool sudoku_geom_jigsaw_n(int n, const uint8_t regions[81], sudoku_geom_t *out)
             return false;
         }
     }
-    geom_build(out, n == 6 ? VAR_JIG6 : n == 7 ? VAR_JIG7 : VAR_JIG8, n, 1, n, false, false, map);
+    geom_build(out, n == 5 ? VAR_JIG5 : n == 6 ? VAR_JIG6 : n == 7 ? VAR_JIG7 : VAR_JIG8, n, 1, n, false, false, map);
     return true;
 }
 

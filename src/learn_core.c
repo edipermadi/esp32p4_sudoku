@@ -35,6 +35,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Hyper windows", "The four tinted windows hold 1-9 too: a digit can have one place left in one.", VAR_HYPER, TECH_NONE, false},
     {"Jigsaw regions", "Irregular regions instead of boxes: count a digit's places region by region.", VAR_JIGSAW, TECH_NONE, false},
     {"Jigsaw 7x7 regions", "Seven irregular regions on a 7x7 board: count a digit's places region by region.", VAR_JIG7, TECH_NONE, false},
+    {"Jigsaw 5x5 regions", "Five irregular regions on a 5x5 board: count a digit's places region by region.", VAR_JIG5, TECH_NONE, false},
     {"Jigsaw 6x6 regions", "Six irregular regions on a 6x6 board: count a digit's places region by region.", VAR_JIG6, TECH_NONE, false},
     {"Jigsaw 8x8 regions", "Eight irregular regions on an 8x8 board: count a digit's places region by region.", VAR_JIG8, TECH_NONE, false},
     {"Disjoint groups", "The cells in the same place in each box hold 1-9 too: a digit can have one place left in a group.", VAR_DISJOINT, TECH_NONE, false},
@@ -60,7 +61,9 @@ static const learn_lesson_t LESSONS[] = {
     {"Battenburg marks", "A mark: the four cells are a checkerboard of odd and even. No mark: they aren't.", VAR_BATTEN, TECH_BATTEN, true},
     {"Anti-Queen 9s", "No two 9s share a diagonal: each 9 rules 9 out along both its diagonals.", VAR_AQ9, TECH_AQ9, true},
     {"Search Nine arrows", "An arrow's digit is how far its 9 is that way: the 9 is never behind an arrow.", VAR_S9, TECH_S9, true},
+    {"Count Circles", "A digit in a circle is how many circles hold it: count each digit's circles, those left and those full.", VAR_CIRCLES, TECH_CIRCLES, true},
     {"Even-Odd cells", "A shaded cell is even, a ringed one odd: that alone can leave a digit one place.", VAR_EVENODD, TECH_NONE, false},
+    {"Prime cells", "A shaded cell is a prime (2 3 5 7), a ringed one isn't: that alone can leave a digit one place.", VAR_PRIME, TECH_NONE, false},
     {"Consecutive bars", "A bar: the two cells differ by 1. No bar: they don't. Both narrow down a cell's digits.", VAR_CONSEC, TECH_CONSEC, false},
     {"Kropki dots", "White dot: 1 apart; black dot: one is double the other; no dot: neither.", VAR_KROPKI, TECH_EDGE, false},
     {"XV marks", "V: the two add up to 5; X: to 10; no mark: to neither.", VAR_XV, TECH_EDGE, false},
@@ -148,6 +151,7 @@ int learn_group(int k)
     case VAR_X:
     case VAR_HYPER:
     case VAR_JIGSAW:
+    case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
@@ -170,6 +174,8 @@ int learn_group(int k)
     case VAR_DIAGNC:
     case VAR_DIAGCONSEC:
     case VAR_EVENODD:
+    case VAR_PRIME:
+    case VAR_CIRCLES:
     case VAR_CONSEC:
     case VAR_KROPKI:
     case VAR_XV:

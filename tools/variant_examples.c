@@ -130,6 +130,10 @@ static void why(const sudoku_geom_t *G, const uint8_t v[81], int c, int d, char 
         sprintf(b, "the cell is %s", G->parity[c] == PARITY_EVEN ? "even" : "odd");
         return;
     }
+    if ((G->parity[c] == PARITY_PRIME || G->parity[c] == PARITY_NOTPRIME) && !(G->allow[c] >> d & 1)) {
+        sprintf(b, "the cell is %s", G->parity[c] == PARITY_PRIME ? "a prime" : "not a prime");
+        return;
+    }
     sprintf(b, "RULE");
 }
 
@@ -168,6 +172,10 @@ static int blocker(const sudoku_geom_t *G, const uint8_t v[81], int c, int d, ch
     }
     if ((G->parity[c] == PARITY_EVEN || G->parity[c] == PARITY_ODD) && !(G->allow[c] >> d & 1)) {
         strcpy(via, G->parity[c] == PARITY_EVEN ? "even" : "odd");
+        return -1;
+    }
+    if ((G->parity[c] == PARITY_PRIME || G->parity[c] == PARITY_NOTPRIME) && !(G->allow[c] >> d & 1)) {
+        strcpy(via, G->parity[c] == PARITY_PRIME ? "prime" : "not prime");
         return -1;
     }
     strcpy(via, "RULE");
@@ -466,6 +474,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     regions[0] = cages[0] = marks[0] = thermos[0] = 0;
     switch (g->variant) {
     case VAR_JIGSAW:
+    case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
@@ -494,6 +503,8 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_GT:
     case VAR_FORTRESS:
     case VAR_DIAGCONSEC:
+    case VAR_PRIME:
+    case VAR_CIRCLES:
         sudoku_marks_text(g, marks, len);
         break;
     case VAR_SANDWICH:
@@ -809,6 +820,25 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
     case FIT_AQ9:
         printf(", \"rule\": \"aq9\"");
         return;
+    case FIT_CIRCLES: {                             /* Count Circles: the digit's circles (full, or too few left) */
+        int have = 0, open = 0, empty = 0;
+        for (int k = 0; k < G->ncirc; k++) {
+            const int o = G->circ_cell[k];
+            if (o == c) {
+                continue;
+            }
+            have += v[o] == d;
+            empty += !v[o];
+            /* (a circle that doesn't see it, with no d among its own peers) */
+            bool can = !v[o] && (G->allow[o] >> d & 1) && !is_sudoku_geom_peer(G, c, o);
+            for (int j = 0; can && j < G->npeers[o]; j++) {
+                can = v[G->peers[o][j]] != d;
+            }
+            open += can;
+        }
+        printf(", \"rule\": \"circles\", \"have\": %d, \"open\": %d, \"empty\": %d", have, open, empty);
+        return;
+    }
     case FIT_PSYM:
         printf(", \"rule\": \"psym\", \"with\": %d", 80 - c);
         return;

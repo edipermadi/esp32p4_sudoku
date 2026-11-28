@@ -140,12 +140,14 @@ static int jigsaw_straightest(const uint8_t map[81], int n)
 /* (documented in gen_internal.h) */
 void gen_jigsaw_n_map(int n, uint8_t map[81], uint32_t *rng)
 {
-    /* 7x7: from its rows (7 has no boxes), 150 trades; 6x6, 8x8: from their 2x3 or 2x4 boxes, a trade per cell */
-    const int bw = n / 2, want = n == 7 ? 150 : n * n;
+    /* 7x7, 5x5: from their rows (7 and 5 have no boxes), 150 or 60 trades; 6x6, 8x8: from their 2x3 or 2x4 boxes, a
+     * trade per cell */
+    const bool rows = n == 7 || n == 5;
+    const int bw = n / 2, want = n == 7 ? 150 : n == 5 ? 60 : n * n;
     for (int tries = 0; tries < 50; tries++) {      /* (again while a region stays line-like) */
         for (int c = 0; c < 81; c++) {
             const int r = c / 9, k = c % 9;
-            map[c] = r >= n || k >= n ? 0xFF : n == 7 ? (uint8_t)r : (uint8_t)(r / 2 * 2 + k / bw);
+            map[c] = r >= n || k >= n ? 0xFF : rows ? (uint8_t)r : (uint8_t)(r / 2 * 2 + k / bw);
         }
         jigsaw_reshape(map, n, want, rng);
         if (jigsaw_straightest(map, n) <= n - 2) {

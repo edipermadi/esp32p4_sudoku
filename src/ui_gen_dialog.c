@@ -31,11 +31,11 @@ static const char *const GEN_CAT_NAMES[GEN_CATS] = {"Grids", "Marks", "Lines", "
 static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
     {
         VAR_KIDS, VAR_MINI, VAR_MINI8, VAR_CLASSIC, VAR_CENTERDOT, VAR_GIRANDOLA, VAR_ASTERISK, VAR_X, VAR_HYPER, VAR_REGIONS,
-        VAR_DISJOINT, VAR_CLONE, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
+        VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
     },
     {
-        VAR_EVENODD, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_KING, VAR_KNIGHT,
-        VAR_CHESS, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_DIAGNC, GEN_CAT_END
+        VAR_EVENODD, VAR_PRIME, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_KING, VAR_KNIGHT,
+        VAR_CHESS, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_DIAGNC, GEN_CAT_END
     },
     {
         VAR_THERMO, VAR_SLOW, VAR_ARROW, VAR_AVG, VAR_PILL, VAR_PALINDROME, VAR_WPAL, VAR_RENBAN, VAR_PARITY, VAR_WHISPER, VAR_DUTCH, VAR_DARROW,
@@ -48,8 +48,8 @@ static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
 };
 /** @brief each variant's button text (shorter than variant_name() where four across need it) */
 static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
-    [VAR_CLASSIC] = "Classic", [VAR_X] = "X-Sudoku", [VAR_MINI] = "Mini 6x6", [VAR_MINI8] = "Mini 8x8", [VAR_JIG7] = "Jigsaw 7x7", [VAR_JIG6] = "Jigsaw 6x6", [VAR_JIG8] = "Jigsaw 8x8", [VAR_HYPER] = "Hyper",
-    [VAR_JIGSAW] = "Jigsaw", [VAR_KILLER] = "Killer", [VAR_KNIGHT] = "Anti-Knight", [VAR_EVENODD] = "Even-Odd",
+    [VAR_CLASSIC] = "Classic", [VAR_X] = "X-Sudoku", [VAR_MINI] = "Mini 6x6", [VAR_MINI8] = "Mini 8x8", [VAR_JIG7] = "Jigsaw 7x7", [VAR_JIG5] = "Jigsaw 5x5", [VAR_JIG6] = "Jigsaw 6x6", [VAR_JIG8] = "Jigsaw 8x8", [VAR_HYPER] = "Hyper",
+    [VAR_JIGSAW] = "Jigsaw", [VAR_KILLER] = "Killer", [VAR_KNIGHT] = "Anti-Knight", [VAR_EVENODD] = "Even-Odd", [VAR_PRIME] = "Prime", [VAR_CIRCLES] = "Circles",
     [VAR_CONSEC] = "Consecutive", [VAR_THERMO] = "Thermo", [VAR_SANDWICH] = "Sandwich", [VAR_KIDS] = "Kids 4x4",
     [VAR_KING] = "Anti-King", [VAR_NONCONSEC] = "Non-Consec.", [VAR_DISJOINT] = "Disjoint", [VAR_ASTERISK] = "Asterisk",
     [VAR_KROPKI] = "Kropki", [VAR_XV] = "XV", [VAR_GT] = "Greater-Than", [VAR_QUAD] = "Quadruple", [VAR_ARROW] = "Arrow",
@@ -79,6 +79,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_MINI] = "6x6 with 2x3 boxes: rows, columns and boxes hold 1-6 once each.",
     [VAR_MINI8] = "8x8 with 2x4 boxes: rows, columns and boxes hold 1-8 once each.",
     [VAR_JIG7] = "7x7 with seven irregular regions (thick borders); rows, columns and regions hold 1-7 once each.",
+    [VAR_JIG5] = "5x5 with five irregular regions (thick borders); rows, columns and regions hold 1-5 once each.",
     [VAR_JIG6] = "6x6 with six irregular regions (thick borders); rows, columns and regions hold 1-6 once each.",
     [VAR_JIG8] = "8x8 with eight irregular regions (thick borders); rows, columns and regions hold 1-8 once each.",
     [VAR_HYPER] = "9x9, and the four tinted 3x3 windows also hold 1-9 once each.",
@@ -86,6 +87,8 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_KILLER] = "9x9 with cages (dashed): a cage's digits add up to its sum, none repeated. Few or no givens.",
     [VAR_KNIGHT] = "9x9, and two cells a chess knight's move apart never hold the same digit.",
     [VAR_EVENODD] = "9x9: shaded cells hold an even digit, cells with a ring an odd one.",
+    [VAR_PRIME] = "9x9: shaded cells hold a prime (2 3 5 7), cells with a ring a digit that isn't one.",
+    [VAR_CIRCLES] = "9x9 with circles: a digit in a circle is how many circles hold that digit.",
     [VAR_CONSEC] = "9x9: a bar joins every two side-by-side cells whose digits are 1 apart; no bar, they aren't.",
     [VAR_THERMO] = "9x9 with thermometers: along each one, the digits rise from the round bulb.",
     [VAR_SANDWICH] = "9x9: the number by each row and column is the sum of the digits between its 1 and its 9.",

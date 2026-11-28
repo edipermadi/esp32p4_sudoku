@@ -105,6 +105,9 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {90, 142, 194, 390},   /* Jigsaw 8x8 */
     {17, 241, 482, 471},   /* Weak Palindrome */
     {46, 272, 898, 4253},  /* Calcudoku Killer */
+    {13, 17, 66, 52},      /* Jigsaw 5x5 (2026-11-28) */
+    {9, 41, 181, 214},     /* Prime Sudoku (2026-11-28) */
+    {16, 108, 439, 110},   /* Count Circles (2026-11-28) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */

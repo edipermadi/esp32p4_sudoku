@@ -624,6 +624,20 @@ int game_conflicts(const sudoku_geom_t *geo, const uint8_t *val, bool *out)
             }
         }
     }
+    if (geo->circles) {                             /* Count Circles: a digit in more circles than it says, or (all */
+        int cnt[10] = {0}, empty = 0;               /* circles filled) in fewer */
+        for (int k = 0; k < geo->ncirc; k++) {
+            const int x = val[geo->circ_cell[k]];
+            cnt[x]++;
+            empty += !x;
+        }
+        for (int k = 0; k < geo->ncirc; k++) {
+            const int c = geo->circ_cell[k], x = val[c];
+            if (x && (cnt[x] > x || (!empty && cnt[x] != x))) {
+                out[c] = true;
+            }
+        }
+    }
     for (int lu = 0; geo->bf && lu < 18; lu++) {   /* Battlefield: a full line whose overlap (or gap) misses the clue */
         const int s = geo->bf_clue[lu] ? sudoku_bf_of(val, lu) : -1;   /* (-1: a cell it needs still empty) */
         if (s >= 0 && s != geo->bf_clue[lu] - 1) {

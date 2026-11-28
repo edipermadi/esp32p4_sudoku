@@ -21,7 +21,7 @@ static const char *const STATS_KIND_NAMES[KIND_COUNT] = {"New puzzles", "Daily p
                                                          "Anti-Diagonal", "Pill Arrows", "Odd/Even Skyscrapers",
                                                          "Chess Sudoku", "Magic Square", "Average Lines", "Dutch Flatmates", "Mathrax",
                                                          "Point Symmetry", "Before Nine", "Quadro", "Anti-Queen 9s",
-                                                         "Next to Nine", "Clone Sudoku", "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer"
+                                                         "Next to Nine", "Clone Sudoku", "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku", "Count Circles"
                                                         };
 
 /** Each kind's prefix in level names (stats_kind_prefix()). */
@@ -40,7 +40,7 @@ static const char *const STATS_KIND_PREFIX[KIND_COUNT] = {"Generated", "Daily", 
                                                           "Anti-Diagonal", "Pill Arrows", "Odd/Even Skyscrapers",
                                                           "Chess Sudoku", "Magic Square", "Average Lines", "Dutch Flatmates", "Mathrax",
                                                           "Point Symmetry", "Before Nine", "Quadro", "Anti-Queen 9s",
-                                                          "Next to Nine", "Clone Sudoku", "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer"
+                                                          "Next to Nine", "Clone Sudoku", "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku", "Count Circles"
                                                          };
 
 /* (documented in stats_db.h) */
@@ -210,6 +210,12 @@ int stats_kind_of(int variant, bool daily)
         return KIND_WPAL;
     case VAR_CALC:
         return KIND_CALC;
+    case VAR_JIG5:
+        return KIND_JIG5;
+    case VAR_PRIME:
+        return KIND_PRIME;
+    case VAR_CIRCLES:
+        return KIND_CIRCLES;
     default:
         return KIND_NEW;
     }

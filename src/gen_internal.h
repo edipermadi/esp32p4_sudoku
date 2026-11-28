@@ -387,6 +387,15 @@ bool gen_bf_logic(logic_t *L);
  */
 bool gen_batten_logic(logic_t *L);
 /**
+ * @brief A technique: Count Circles: per digit, the circles holding it and those that still can. With all its
+ *        circles there, no other empty circle is it; a digit not yet in circles with too few circles left that can
+ *        hold it, or no room left beside the digits that are, isn't in any; one in circles with exactly enough
+ *        circles left that can hold it is in all of them.
+ * @param[in,out] L  the state
+ * @return true if a candidate went
+ */
+bool gen_circles_logic(logic_t *L);
+/**
  * @brief A technique: Frame, Outside Sudoku, Rossini: what the clues about the first three cells leave,
  *        candidates taken out.
  * @param[in,out] L          the state
@@ -750,10 +759,10 @@ bool gen_geom_sky(const uint8_t clues[18], sudoku_geom_t *out);
  */
 void gen_jigsaw_map(uint8_t map[81], uint32_t *rng);
 /**
- * @brief A random small Jigsaw map (6x6, 7x7, 8x8): the 2x3 or 2x4 boxes (7x7: the seven rows, with more trades:
- * rows are far from boxes) reshaped the same way, drawn again while a region keeps n - 1 or more cells in one row
- * or column; the cells off the board get region 0.
- * @param[in] n  the board's side: 6, 7 or 8
+ * @brief A random small Jigsaw map (5x5, 6x6, 7x7, 8x8): the 2x3 or 2x4 boxes (7x7, 5x5: the rows, with more
+ * trades: rows are far from boxes) reshaped the same way, drawn again while a region keeps n - 1 or more cells in one
+ * row or column; the cells off the board get region 0.
+ * @param[in] n  the board's side: 5, 6, 7 or 8
  * @param[out] map  gets the region of each cell
  * @param[in,out] rng  the random state
  */

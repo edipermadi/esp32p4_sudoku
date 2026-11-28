@@ -14,7 +14,7 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
 {
     const int ek = variant == VAR_KROPKI ? EDGE_KROPKI : variant == VAR_XV ? EDGE_XV : variant == VAR_GT ? EDGE_GT : 0;
     if (!text || strlen(text) != 81 || (variant != VAR_EVENODD && variant != VAR_CONSEC && variant != VAR_FORTRESS &&
-                                        variant != VAR_DIAGCONSEC && !ek)) {
+                                        variant != VAR_DIAGCONSEC && variant != VAR_PRIME && variant != VAR_CIRCLES && !ek)) {
         return false;
     }
     if (variant == VAR_DIAGCONSEC) {                /* corner marks; unmarked corners aren't 1 apart */
@@ -75,6 +75,23 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
                 down = 0;
             }
             out->edge[c] = (uint8_t)(right | down << 2);
+        } else if (variant == VAR_PRIME) {
+            if (ch == 'p') {
+                out->parity[c] = PARITY_PRIME;
+                out->allow[c] = PRIME_MASK;
+            } else if (ch == 'n') {
+                out->parity[c] = PARITY_NOTPRIME;
+                out->allow[c] = NOTPRIME_MASK;
+            } else if (ch != '.') {
+                return false;
+            }
+        } else if (variant == VAR_CIRCLES) {        /* (a circle rules nothing out by itself: grid_free() counts them) */
+            if (ch == 'c') {
+                out->parity[c] = PARITY_CIRCLE;
+                out->circ_cell[out->ncirc++] = (uint8_t)c;
+            } else if (ch != '.') {
+                return false;
+            }
         } else if (variant == VAR_EVENODD) {
             if (ch == 'e') {
                 out->parity[c] = PARITY_EVEN;
@@ -99,6 +116,7 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
         }
     }
     out->consec_on = variant == VAR_CONSEC;
+    out->circles = variant == VAR_CIRCLES;
     if (ek == EDGE_GT) {                            /* each cell's range from the chains of signs */
         /* below[c]: the cells c is bigger than, through the signs (one box at a time) */
         uint16_t below[81] = {0};                   /* (bits: the 9 cells of c's box, row by row) */
@@ -251,7 +269,8 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
         sudoku_rossini_text(g, marks, 82);
         break;
     default:
-        if (g->variant == VAR_EVENODD || g->variant == VAR_CONSEC || g->variant == VAR_DIAGCONSEC || g->edge_kind) {
+        if (g->variant == VAR_EVENODD || g->variant == VAR_CONSEC || g->variant == VAR_DIAGCONSEC || g->edge_kind ||
+                g->variant == VAR_PRIME || g->variant == VAR_CIRCLES) {
             sudoku_marks_text(g, marks, 82);
         }
         break;
@@ -972,6 +991,10 @@ bool sudoku_marks_text(const sudoku_geom_t *g, char *buf, int len)
             buf[c] = (char)('0' + (g->consec[c] & 3));
         } else if (g->variant == VAR_DIAGCONSEC) {
             buf[c] = (char)('0' + (g->dmark[c] & 3));
+        } else if (g->variant == VAR_PRIME) {
+            buf[c] = g->parity[c] == PARITY_PRIME ? 'p' : g->parity[c] == PARITY_NOTPRIME ? 'n' : '.';
+        } else if (g->variant == VAR_CIRCLES) {
+            buf[c] = g->parity[c] == PARITY_CIRCLE ? 'c' : '.';
         } else {
             buf[c] = g->parity[c] == PARITY_EVEN ? 'e' : g->parity[c] == PARITY_ODD ? 'o' : '.';
         }

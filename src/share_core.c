@@ -31,6 +31,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     const char *key = NULL;
     switch (variant) {
     case VAR_JIGSAW:
+    case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
@@ -60,6 +61,8 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_GT:
     case VAR_FORTRESS:
     case VAR_DIAGCONSEC:
+    case VAR_PRIME:
+    case VAR_CIRCLES:
         key = sudoku_marks_text(G, extra, sizeof(extra)) ? "marks" : NULL;
         break;
     case VAR_THERMO:
@@ -153,6 +156,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     extra[0] = 0;
     switch (variant) {
     case VAR_JIGSAW:
+    case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
@@ -187,6 +191,8 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_GT:
     case VAR_FORTRESS:
     case VAR_DIAGCONSEC:
+    case VAR_PRIME:
+    case VAR_CIRCLES:
         if (sudoku_marks_text(G, extra, sizeof(extra))) {
             marks = extra;
         }

@@ -63,7 +63,8 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "search-nine": "Search", "battlefield": "Battlefield", "sequence-lines": "Sequence",
          "battenburg": "Battenburg", "mini-8x8": "Mini 8", "jigsaw-7x7": "Jigsaw 7",
          "jigsaw-6x6": "Jigsaw 6", "jigsaw-8x8": "Jigsaw 8",
-         "weak-palindrome": "Weak", "calcudoku-killer": "Calcudoku"}
+         "weak-palindrome": "Weak", "calcudoku-killer": "Calcudoku", "jigsaw-5x5": "Jigsaw 5",
+         "prime-sudoku": "Prime", "count-circles": "Count"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -84,6 +85,8 @@ NABNER = (196, 160, 118)                                    # Nabner's lines (th
 AVG = (46, 158, 143)                                        # Average Lines (the board's teal)
 SEQ = (140, 149, 212)                                       # Sequence Lines (the board's indigo, on white)
 WPAL = (186, 194, 137)                                      # Weak Palindrome (the board's olive, on white)
+PRIME_BG = (205, 236, 218)                                  # Prime Sudoku's prime cells (the board's green)
+CIRCLE = (62, 123, 250)                                     # Count Circles' circles (the board's blue)
 BAT_PINK, BAT_YELLOW = (238, 127, 166), (242, 205, 74)      # Battenburg's marks
 DARROW = (74, 127, 217)                                     # Double Arrow's lines and circles (the board's blue)
 TEN = (159, 209, 166)                                       # 10 Lines' green band (the board's, on white)
@@ -831,6 +834,16 @@ def rule_words(d, vals, c, v, r):
                         listing("%d in %s" % (vals[x], rc(x)) for x in others), "odd" if v % 2 else "even",
                         "even" if v % 2 else "odd")
         return "a 2x2 block it's in would be all %s" % ("odd" if v % 2 else "even")
+    if rule == "circles":                                   # Count Circles: the digit's count in the circles
+        have, opn = r.get("have", 0), r.get("open", 0)
+        if have >= v:
+            return "it's circled, and %s already hold%s %s: no more circles can" % (
+                "one circle" if have == 1 else "%d circles" % have, "s" if have == 1 else "", a_n(v))
+        if not have and opn + 1 < v:
+            return ("it's circled, and %s in a circle needs %d circles holding %s; besides it, only %d circle%s "
+                    "outside its row, column and box can" % (a_n(v), v, a_n(v), opn, "" if opn == 1 else "s"))
+        return ("it's circled, and with %s there the digits in circles couldn't all reach their counts in the "
+                "circles left" % a_n(v))
     if rule == "aq9":                                       # Anti-Queen 9s: a 9 on its diagonal
         for o in range(81):
             if vals[o] == 9 and o != c and abs(o // 9 - c // 9) == abs(o % 9 - c % 9):
@@ -981,6 +994,9 @@ def step_text(d, vals, s):
                                                                     v, rc(by)))
             elif via in ("even", "odd"):
                 out.append("%s: %s, so not %d." % (where, "shaded (even)" if via == "even" else "ringed (odd)", v))
+            elif via in ("prime", "not prime"):
+                out.append("%s: %s, so not %d." % (where, "shaded (a prime)" if via == "prime"
+                                                   else "ringed (not a prime)", v))
             else:
                 out.append("%s: %s %s one (%s)." % (where, unit_words(via), has(unit_words(via)), rc(by)))
         out += ["%s: %s." % (listing(rc(x) for x in cells), why) for why, cells in rules.items()]
@@ -1002,6 +1018,8 @@ def step_text(d, vals, s):
             extra.append("Not %d: the %d in %s touches it at a corner." % (r["digit"], r["digit"], rc(r["by"])))
         elif r["via"] in ("even", "odd"):
             extra.append("Not %d: the cell is %s." % (r["digit"], r["via"]))
+        elif r["via"] in ("prime", "not prime"):
+            extra.append("Not %d: the cell is %s." % (r["digit"], "a prime" if r["via"] == "prime" else "not a prime"))
         else:
             have.setdefault(unit_words(r["via"]), []).append(r["digit"])
     extra += ["Not %s: %s." % (listing(map(str, ds), "or"), why) for why, ds in rules.items()]
@@ -1061,6 +1079,8 @@ def make_drawer(d, fonts):
                 bg = EVEN_BG
             if d["parity"][c] == 3:                         # Fortress: a grey cell
                 bg = FORT_BG
+            if d["parity"][c] == 4:                         # Prime Sudoku: a prime cell
+                bg = PRIME_BG
             if c in area:
                 bg = UNIT_BG
             if step and c == step["cell"]:
@@ -1208,8 +1228,10 @@ def make_drawer(d, fonts):
                 g.text((x + 3, y + 1), cage_label(cage), font=tiny, fill=GIVEN_FG)
         for c in cells:                                     # odd rings, the digits, the step's marks
             x, y = xy(c)
-            if d["parity"][c] == 2:
+            if d["parity"][c] in (2, 5):                    # (odd, not a prime)
                 g.ellipse([x + 5, y + 5, x + CELL - 5, y + CELL - 5], outline=MUTED, width=2)
+            if d["parity"][c] == 6:                         # Count Circles: a blue circle
+                g.ellipse([x + 3, y + 3, x + CELL - 3, y + CELL - 3], outline=CIRCLE, width=3)
             v = vals[c]
             if v:
                 fg = GIVEN_FG if d["givens"][c] else PLACED_FG

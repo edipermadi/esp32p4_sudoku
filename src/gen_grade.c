@@ -677,6 +677,56 @@ bool gen_batten_logic(logic_t *L)
 }
 
 /* (documented in gen_internal.h) */
+bool gen_circles_logic(logic_t *L)
+{
+    const sudoku_geom_t *G = L->G;
+    int fixed[10] = {0}, poss[10] = {0}, empty = 0, need = 0;
+    for (int k = 0; k < G->ncirc; k++) {            /* each digit: the circles holding it, and those that still can */
+        const int c = G->circ_cell[k];
+        if (L->v[c]) {
+            fixed[L->v[c]]++;
+            continue;
+        }
+        empty++;
+        for (int d = 1; d <= 9; d++) {
+            poss[d] += L->cand[c] >> d & 1;
+        }
+    }
+    for (int d = 1; d <= 9; d++) {                  /* the empty circles the digits in circles still need */
+        need += fixed[d] && fixed[d] < d ? d - fixed[d] : 0;
+    }
+    for (int d = 1; d <= 9; d++) {
+        if (!poss[d]) {
+            continue;
+        }
+        const int step = fixed[d] >= d ? CIRC_STEP_FULL : !fixed[d] && poss[d] < d ? CIRC_STEP_SHORT
+                         : fixed[d] && fixed[d] + poss[d] == d ? CIRC_STEP_MUST : !fixed[d] && need + d > empty ? CIRC_STEP_ROOM
+                         : -1;
+        if (step < 0) {
+            continue;
+        }
+        for (int k = 0; k < G->ncirc; k++) {
+            const int c = G->circ_cell[k];
+            if (L->v[c] || !(L->cand[c] >> d & 1)) {
+                continue;
+            }
+            const uint16_t out = step == CIRC_STEP_MUST ? (uint16_t)(L->cand[c] & ~(1u << d)) : (uint16_t)(1u << d);
+            if (!out) {
+                continue;
+            }
+            const bool first = s_trace && s_trace->kind == TECH_NONE;
+            eliminate(L, c, out);
+            trace(TECH_CIRCLES, d, step, L->cand[c], 0, c, -1);
+            if (first) {
+                s_trace->unit3 = fixed[d];
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
+/* (documented in gen_internal.h) */
 bool gen_bf_logic(logic_t *L)
 {
     return sky_orders_logic(L, L->G->bf_clue, is_gen_bf_line_ok, TECH_BF);
@@ -1573,6 +1623,9 @@ int gen_technique_tier(const sudoku_geom_t *G, const uint8_t givens[81])
         if (G->batten && gen_batten_logic(&L)) {
             continue;    /* Battenburg: the marks */
         }
+        if (G->circles && gen_circles_logic(&L)) {
+            continue;    /* Count Circles: the circles' counts */
+        }
         if (G->b9 && gen_b9_logic(&L)) {
             continue;    /* Before Nine: the clues */
         }
@@ -1636,7 +1689,7 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->antidiag || G->magic) {
         return 30;
     }
-    if (G->psym || G->nclone || G->s9 || G->batten) {
+    if (G->psym || G->nclone || G->s9 || G->batten || G->circles) {
         return 30;
     }
     if (G->skyscraper || G->nlk || G->xsums || G->frame || G->outside || G->rossini || G->nrooms || G->skysum || G->b9 || G->n9 ||
@@ -1646,7 +1699,7 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->consec_on) {
         return 12;    /* the bars say a lot */
     }
-    if (G->variant == VAR_EVENODD) {
+    if (G->variant == VAR_EVENODD || G->variant == VAR_PRIME) {
         return 30;
     }
     if (G->variant == VAR_KNIGHT || G->variant == VAR_KING || G->variant == VAR_DISJOINT || G->variant == VAR_ARGYLE ||
@@ -1662,7 +1715,7 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->sandwich) {
         return 24;
     }
-    return G->n == 9 ? 36 : G->n == 8 ? 28 : G->n == 7 ? 22 : G->n == 6 ? 16 : 8;   /* (8x8: as 9x9's share; 4x4: half its 16
+    return G->n == 9 ? 36 : G->n == 8 ? 28 : G->n == 7 ? 22 : G->n == 6 ? 16 : G->n == 5 ? 11 : 8;   /* (8x8: as 9x9's share; 4x4: half its 16
                                                                      * cells; Medium digs to the minimum, ~5) */
 }
 

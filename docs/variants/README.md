@@ -4,7 +4,7 @@
 
 Every Sudoku variant the board can make, each on its own page: the rules, what it looks like on the board, how to solve it, and a worked example step by step. Make any of them with **Puzzles → ⋮ → New puzzle**, at Easy, Medium, Hard or Expert (Kids 4×4: Easy and Medium).
 
-The worked examples use the <!-- gen:variant-count -->78<!-- /gen:variant-count --> puzzles in [`variant-examples.sdx`](../variant-examples.sdx), one per variant, and each page's screenshot is that puzzle on the board. To follow along, copy the file to the `puzzles` folder on the card (over **USB drive**, or the card in a computer), then **Files → puzzles → variant-examples.sdx → Import**: they land in **Puzzles → Imported → variant-examples**, numbered as below. The file is made by `make -C tests examples` ([tools/variant_examples.c](../../tools/variant_examples.c)), which picks each puzzle so that its first steps need the variant's own rule, and prints the steps with their reasons. The screenshots come from `python3 tools/variant_shots.py --port /dev/ttyACM1` (all of them, or `... kropki` for one), with the file imported. Every page also has the whole puzzle solved step by step to the end: a list of its steps, each on a page of its own with a picture and **Previous** / **Next** links (in `docs/variants/<page>/`), written and drawn by `python3 tools/walkthrough.py --all`.
+The worked examples use the <!-- gen:variant-count -->81<!-- /gen:variant-count --> puzzles in [`variant-examples.sdx`](../variant-examples.sdx), one per variant, and each page's screenshot is that puzzle on the board. To follow along, copy the file to the `puzzles` folder on the card (over **USB drive**, or the card in a computer), then **Files → puzzles → variant-examples.sdx → Import**: they land in **Puzzles → Imported → variant-examples**, numbered as below. The file is made by `make -C tests examples` ([tools/variant_examples.c](../../tools/variant_examples.c)), which picks each puzzle so that its first steps need the variant's own rule, and prints the steps with their reasons. The screenshots come from `python3 tools/variant_shots.py --port /dev/ttyACM1` (all of them, or `... kropki` for one), with the file imported. Every page also has the whole puzzle solved step by step to the end: a list of its steps, each on a page of its own with a picture and **Previous** / **Next** links (in `docs/variants/<page>/`), written and drawn by `python3 tools/walkthrough.py --all`.
 
 | # | Variant | The extra rule |
 |---|---|---|
@@ -86,5 +86,8 @@ The worked examples use the <!-- gen:variant-count -->78<!-- /gen:variant-count 
 | 76 | [Jigsaw 8×8](jigsaw-8x8.md) | An 8×8 board with eight irregular regions and the digits 1-8 |
 | 77 | [Weak Palindrome](weak-palindrome.md) | Cells mirrored about a line's middle are both odd or both even |
 | 78 | [Calcudoku Killer](calcudoku-killer.md) | Cages with a sign: their digits add, multiply, differ or divide to make the number |
+| 79 | [Jigsaw 5×5](jigsaw-5x5.md) | A 5×5 board with five irregular regions and the digits 1-5 |
+| 80 | [Prime Sudoku](prime-sudoku.md) | Shaded cells hold a prime (2 3 5 7), ringed cells a digit that isn't one |
+| 81 | [Count Circles](count-circles.md) | A digit in a circle is how many circles hold that digit |
 
 Cells are written r*row*c*column*, counted from the top left: r1c3 is row 1, column 3.

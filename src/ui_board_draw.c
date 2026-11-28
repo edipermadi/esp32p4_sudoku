@@ -102,7 +102,8 @@ static void board_cages_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_
 /* Over the cells: Jigsaw's thick lines between regions, Killer's cages (the
  * grid's children: the 9 boxes, then the 81 cells) */
 /**
- * @brief Even-Odd: a ring in each odd cell (even ones are shaded, cell_base_bg);
+ * @brief Even-Odd: a ring in each odd cell (even ones are shaded, cell_base_bg); Prime Sudoku the same in each cell
+ * that isn't a prime; Count Circles: a blue circle in each circled cell;
  * Consecutive: a bar across the line between two cells 1 apart
  * @param[in] grid  the board
  * @param[in] geo  its board
@@ -115,14 +116,16 @@ static void board_marks_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_
     for (int i = 0; i < 81; i++) {
         lv_area_t a, b;
         lv_obj_get_coords(lv_obj_get_child(grid, 9 + i), &a);
-        if (geo->parity[i] == PARITY_ODD) {
+        if (geo->parity[i] == PARITY_ODD || geo->parity[i] == PARITY_NOTPRIME || geo->parity[i] == PARITY_CIRCLE) {
+            const bool circle = geo->parity[i] == PARITY_CIRCLE;
             lv_draw_rect_dsc_init(&d);
             d.bg_opa = LV_OPA_TRANSP;
-            d.border_color = C_MUTED;
-            d.border_width = 2;
-            d.border_opa = LV_OPA_70;
+            d.border_color = circle ? lv_color_hex(0x3E7BFA) : C_MUTED;   /* (Count Circles: a blue circle) */
+            d.border_width = circle ? 3 : 2;
+            d.border_opa = circle ? LV_OPA_80 : LV_OPA_70;
             d.radius = LV_RADIUS_CIRCLE;
-            lv_area_t r = {.x1 = a.x1 + 5, .y1 = a.y1 + 5, .x2 = a.x2 - 5, .y2 = a.y2 - 5};
+            const int in = circle ? 3 : 5;
+            lv_area_t r = {.x1 = a.x1 + in, .y1 = a.y1 + in, .x2 = a.x2 - in, .y2 = a.y2 - in};
             lv_draw_rect(layer, &d, &r);
         }
         if (!geo->consec_on) {
@@ -663,7 +666,7 @@ void board_regions_draw_cb(lv_event_t *e)
     if (geo && geo->ncages && geo->variant != VAR_REGIONS) {   /* (Extra Regions: tinted instead) */
         board_cages_draw(grid, geo, lv_event_get_layer(e));
     }
-    if (geo && (geo->consec_on || geo->variant == VAR_EVENODD)) {
+    if (geo && (geo->consec_on || geo->variant == VAR_EVENODD || geo->variant == VAR_PRIME || geo->circles)) {
         board_marks_draw(grid, geo, lv_event_get_layer(e));
     }
     if (geo && geo->variant == VAR_DIAGCONSEC) {

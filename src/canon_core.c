@@ -61,7 +61,8 @@ static bool is_line_one_way(int variant)
 static bool is_mark_variant(int variant)
 {
     return variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_GT || variant == VAR_CONSEC ||
-           variant == VAR_EVENODD || variant == VAR_FORTRESS || variant == VAR_DIAGCONSEC;
+           variant == VAR_EVENODD || variant == VAR_FORTRESS || variant == VAR_DIAGCONSEC || variant == VAR_PRIME ||
+           variant == VAR_CIRCLES;
 }
 
 /**
@@ -120,6 +121,7 @@ uint8_t canon_symmetries(int variant)
         return 0x35;                    /* columns stay columns (columns 1, 5, 9 and the column numbers in them) */
     case VAR_JIGSAW:                    /* (its regions turned too: canon_hash_geom()) */
     case VAR_JIG7:
+    case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG8:
     case VAR_KILLER:                    /* (its cages turned too; and these two's) */
@@ -367,7 +369,7 @@ uint64_t canon_hash_geom(const sudoku_geom_t *G, const uint8_t givens[81])
     if (is_mark_variant(variant)) {
         /* a copy: the givens as they are (the marks' meanings need them), then each cell's mark to its right and
          * below, as the turned board has them (Greater-Than's signs seen from the turned board's left or top cell);
-         * then, but for Kropki and XV (whose copies were only that much), each cell's own mark (Even-Odd, Fortress)
+         * then, but for Kropki and XV (whose copies were only that much), each cell's own mark (Even-Odd, Fortress, Prime, Count Circles)
          * and its corner marks down-right and down-left (Diagonal Consecutive) */
         uint8_t best[81 * 6], cur[81 * 6];
         const size_t len = variant == VAR_KROPKI || variant == VAR_XV ? 81 * 3 : 81 * 6;

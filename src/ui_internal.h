@@ -214,7 +214,8 @@ typedef struct {
     const char *digits;                 /**< w*h: '1'..'9' or '.' */
     const char *tint;                   /**< w*h: '1' = tinted (X, Hyper), may be NULL */
     const char *regions;                /**< w*h region letters: thick lines between them (Jigsaw), may be NULL */
-    const char *parity;                 /**< w*h: 'e' shaded, 'o' ring, may be NULL */
+    const char *parity;                 /**< w*h: 'e' shaded, 'o' ring, 'f' grey (Fortress), 'p' green (a prime), 'n' ring (not
+                                         *   a prime), 'c' a blue circle (Count Circles); may be NULL */
     const char *cross;                  /**< w*h: 'x' = can't be the digit (Anti-Knight), may be NULL */
     const uint8_t *bars;                /**< pairs of cells with a bar, ends with 0xFF, may be NULL */
     const uint8_t *thermo;              /**< cells from the bulb, ends with 0xFF, may be NULL */

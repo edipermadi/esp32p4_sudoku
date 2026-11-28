@@ -427,6 +427,28 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
             snprintf(tech, sizeof(tech), "An arrow's digit is how many cells away its 9 is. Of the cells %s from %s, "
                      "only those that can be 9 leave it only %s. ", WAY[dir], u1, digs);
         }
+    } else if (t->kind == TECH_CIRCLES) {          /* Count Circles: the circles, and the digit counted */
+        const int d = t->unit >= 1 && t->unit <= 9 ? t->unit : 1, c = t->cell1 >= 0 && t->cell1 < 81 ? t->cell1 : 0;
+        const int have = t->unit3 > 0 ? t->unit3 : 0;
+        for (int k = 0; k < geo->ncirc; k++) {
+            mark[geo->circ_cell[k]] = 1;
+        }
+        snprintf(u1, sizeof(u1), "row %d, column %d", c / 9 + 1, c % 9 + 1);
+        if (t->unit2 == CIRC_STEP_FULL) {
+            snprintf(tech, sizeof(tech), "A %d in a circle means exactly %d circles hold a %d, and %d already do: no "
+                     "other circle is a %d, so %s isn't. ", d, d, d, have, d, u1);
+        } else if (t->unit2 == CIRC_STEP_SHORT) {
+            snprintf(tech, sizeof(tech), "A %d in a circle would need %d circles holding a %d, and fewer circles than "
+                     "that can still be a %d: no circle is a %d, so %s isn't. ", d, d, d, d, d, u1);
+        } else if (t->unit2 == CIRC_STEP_MUST) {
+            snprintf(tech, sizeof(tech), "A %d is in %s, so exactly %d circles hold a %d. Only %d more circles can "
+                     "still be a %d: all of them are, %s too. ", d, have == 1 ? "a circle" : "circles", d, d,
+                     d - have, d, u1);
+        } else {
+            snprintf(tech, sizeof(tech), "The digits already in circles need every circle still empty to reach their "
+                     "counts, or too many for a %d to fit its %d circles beside them: no circle is a %d, so %s "
+                     "isn't. ", d, d, d, u1);
+        }
     } else if (t->kind == TECH_AQ9) {              /* Anti-Queen 9s: the 9 and its diagonals */
         const int n = t->unit >= 0 && t->unit < 81 ? t->unit : 0, c = t->cell1 >= 0 && t->cell1 < 81 ? t->cell1 : n;
         mark[n] = mark[c] = 1;

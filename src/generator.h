@@ -189,6 +189,11 @@
  *                have them that far apart (-) or one that many times the other (/); no repeats
  *   VAR_BATTEN   Battenburg: Classic rules, and a mark where four cells meet: their odd and even
  *                digits make a checkerboard; every mark is shown, so no mark: they don't
+ *   VAR_JIG5     Jigsaw 5x5: 5x5, digits 1-5, five irregular regions of 5 connected cells
+ *   VAR_PRIME    Prime Sudoku: Classic rules, and some cells are marked: a shaded cell holds a
+ *                prime (2, 3, 5, 7), a ringed one a digit that isn't (1, 4, 6, 8, 9)
+ *   VAR_CIRCLES  Count Circles: Classic rules, and a digit in a circle is how many circles hold
+ *                that digit (a 3 in a circle: exactly three circles hold a 3)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -212,7 +217,7 @@
  * pairs (180-degree rotation) as long as exactly one solution remains.
  * Graded by a solver that works like a person:
  *
- *   GEN_EASY    singles only (naked + hidden), 36 or more clues (6x6: 16; 7x7: 22; 8x8: 28)
+ *   GEN_EASY    singles only (naked + hidden), 36 or more clues (5x5: 11; 6x6: 16; 7x7: 22; 8x8: 28)
  *   GEN_MEDIUM  singles only, fewer clues
  *   GEN_HARD    also needs locked candidates (pointing / claiming) or
  *               naked / hidden pairs
@@ -324,6 +329,9 @@ typedef enum {
     VAR_JIG8,                           /**< Jigsaw 8x8 */
     VAR_WPAL,                           /**< Weak Palindrome */
     VAR_CALC,                           /**< Calcudoku Killer */
+    VAR_JIG5,                           /**< Jigsaw 5x5 */
+    VAR_PRIME,                          /**< Prime Sudoku */
+    VAR_CIRCLES,                        /**< Count Circles */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -342,7 +350,8 @@ typedef enum {
  *         "Odd/Even Skyscrapers", "Chess Sudoku", "Magic Square", "Average Lines", "Dutch Flatmates",
  *         "Mathrax", "Point Symmetry", "Before Nine", "Quadro", "Anti-Queen 9s", "Next to Nine", "Clone Sudoku",
  *         "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7",
- *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer"
+ *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
+ *         "Count Circles"
  */
 const char *variant_name(int variant);
 
@@ -475,7 +484,11 @@ typedef struct {
     uint8_t cage_n[CAGES_MAX];          /**< each cage's cells: how many */
     uint8_t cage_cell[CAGES_MAX][9];    /**< cells of each cage, the top-left one first */
     uint16_t allow[81];                 /**< digits each cell may hold (candidate bits; Even-Odd narrows its marked cells) */
-    uint8_t parity[81];                 /**< Even-Odd: PARITY_NONE / _EVEN / _ODD */
+    uint8_t parity[81];                 /**< Even-Odd: PARITY_NONE / _EVEN / _ODD (Prime Sudoku: _PRIME / _NOTPRIME;
+                                         *   Count Circles: _CIRCLE) */
+    bool circles;                       /**< Count Circles: the circles are a rule */
+    uint8_t ncirc;                      /**< Count Circles: circles */
+    uint8_t circ_cell[81];              /**< Count Circles: the circled cells, in reading order */
     bool consec_on;                     /**< Consecutive: the bars are rules */
     uint8_t consec[81];                 /**< Consecutive: bars, bit CONSEC_RIGHT = to the cell on the right, CONSEC_DOWN = below */
     uint8_t nxpeers[81];                /**< peers that share no unit (Anti-Knight: the knight's moves; Anti-King: the touching cells): how many */
@@ -582,8 +595,13 @@ enum {
     PARITY_NONE = 0,                    /**< no mark */
     PARITY_EVEN,                        /**< even */
     PARITY_ODD,                         /**< odd */
-    PARITY_FORT                         /**< Fortress: a grey cell (no digits ruled out by itself: see EDGE_FORT) */
+    PARITY_FORT,                        /**< Fortress: a grey cell (no digits ruled out by itself: see EDGE_FORT) */
+    PARITY_PRIME,                       /**< Prime Sudoku: a shaded cell, 2 3 5 7 */
+    PARITY_NOTPRIME,                    /**< Prime Sudoku: a ringed cell, 1 4 6 8 9 */
+    PARITY_CIRCLE                       /**< Count Circles: a circle (no digits ruled out by itself) */
 };
+#define PRIME_MASK    0x0AC             /**< Prime Sudoku: the candidate bits of 2 3 5 7 */
+#define NOTPRIME_MASK 0x352             /**< Prime Sudoku: the candidate bits of 1 4 6 8 9 */
 #define CONSEC_RIGHT 1                  /**< Consecutive: a bar to the right */
 #define CONSEC_DOWN  2                  /**< Consecutive: a bar below */
 #define PSKY_EVEN    0x10               /**< Odd/Even Skyscrapers: a clue counting the even buildings (with the count) */
@@ -638,17 +656,17 @@ bool sudoku_geom_jigsaw(const uint8_t regions[81], sudoku_geom_t *out);
  */
 bool sudoku_geom_jigsaw7(const uint8_t regions[81], sudoku_geom_t *out);
 /**
- * @brief A small Jigsaw board (6x6, 7x7 or 8x8) from its region map (81 cells row by row, 9 to a row; the n x n at
+ * @brief A small Jigsaw board (5x5, 6x6, 7x7 or 8x8) from its region map (81 cells row by row, 9 to a row; the n x n at
  * the top left: region 0..n-1 each, n cells per region; the cells off the board are ignored) into out.
- * @param[in] n  the board's side: 6, 7 or 8
+ * @param[in] n  the board's side: 5, 6, 7 or 8
  * @param[in] regions  the region of each cell
  * @param[out] out  gets the board
- * @return false if the map isn't one (or n isn't 6, 7 or 8)
+ * @return false if the map isn't one (or n isn't 5, 6, 7 or 8)
  */
 bool sudoku_geom_jigsaw_n(int n, const uint8_t regions[81], sudoku_geom_t *out);
 /**
  * @brief A Jigsaw board of any size from its region map (sudoku_geom_jigsaw(), sudoku_geom_jigsaw_n()).
- * @param[in] variant  VAR_JIGSAW, VAR_JIG6, VAR_JIG7 or VAR_JIG8
+ * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7 or VAR_JIG8
  * @param[in] regions  the region of each cell
  * @param[out] out  gets the board
  * @return false if the map isn't one (or the variant isn't a Jigsaw)
@@ -657,20 +675,21 @@ bool sudoku_geom_jigsaw_of(int variant, const uint8_t regions[81], sudoku_geom_t
 /**
  * @brief Is it a Jigsaw variant (irregular regions instead of boxes, kept in regions)?
  * @param[in] variant  sudoku_variant_t
- * @return true for VAR_JIGSAW, VAR_JIG6, VAR_JIG7 and VAR_JIG8
+ * @return true for VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7 and VAR_JIG8
  */
 static inline bool is_jigsaw_variant(int variant)
 {
-    return variant == VAR_JIGSAW || variant == VAR_JIG7 || variant == VAR_JIG6 || variant == VAR_JIG8;
+    return variant == VAR_JIGSAW || variant == VAR_JIG7 || variant == VAR_JIG6 || variant == VAR_JIG8 ||
+           variant == VAR_JIG5;
 }
 /**
  * @brief A Jigsaw variant's side.
- * @param[in] variant  VAR_JIGSAW, VAR_JIG6, VAR_JIG7 or VAR_JIG8
- * @return 6, 7, 8, or 9 (Jigsaw, and anything else)
+ * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7 or VAR_JIG8
+ * @return 5, 6, 7, 8, or 9 (Jigsaw, and anything else)
  */
 static inline int jigsaw_side(int variant)
 {
-    return variant == VAR_JIG6 ? 6 : variant == VAR_JIG7 ? 7 : variant == VAR_JIG8 ? 8 : 9;
+    return variant == VAR_JIG5 ? 5 : variant == VAR_JIG6 ? 6 : variant == VAR_JIG7 ? 7 : variant == VAR_JIG8 ? 8 : 9;
 }
 /**
  * @brief Calcudoku Killer: do two digits make a two-cell cage's - or / ?
@@ -736,8 +755,10 @@ bool sudoku_cages_text(const sudoku_geom_t *g, char *buf, int len);
  * Kropki, XV, Greater-Than '0'-'8': the mark to the right + 3 x the mark below
  * (MARK_*); Fortress '.' or 'f' (a grey cell: bigger than each white cell side by side with it,
  * kept as EDGE_FORT marks); Diagonal Consecutive '0'-'3' (bit 1 = a mark with the cell down-right,
- * bit 2 = down-left). sudoku_marks_text() writes it (buf: at least 82).
- * @param[in] variant  VAR_EVENODD, VAR_CONSEC, VAR_KROPKI, VAR_XV, VAR_GT, VAR_FORTRESS or VAR_DIAGCONSEC
+ * bit 2 = down-left); Prime Sudoku '.', 'p' (a prime, 2 3 5 7) or 'n' (not one, 1 4 6 8 9); Count Circles '.' or
+ * 'c' (a circle). sudoku_marks_text() writes it (buf: at least 82).
+ * @param[in] variant  VAR_EVENODD, VAR_CONSEC, VAR_KROPKI, VAR_XV, VAR_GT, VAR_FORTRESS, VAR_DIAGCONSEC, VAR_PRIME or
+ *                     VAR_CIRCLES
  * @param[in] text  the marks
  * @param[out] out  gets the board
  * @return false if the text isn't one
@@ -1532,7 +1553,8 @@ enum {
     FIT_S9,                             /**< Search Nine: an arrow (its own, or one in its row or column) */
     FIT_BF_ROW,                         /**< Battlefield: the row's clue */
     FIT_BF_COL,                         /**< Battlefield: the column's clue */
-    FIT_BATTEN                          /**< Battenburg: a 2x2 block's mark, or its missing one */
+    FIT_BATTEN,                         /**< Battenburg: a 2x2 block's mark, or its missing one */
+    FIT_CIRCLES                         /**< Count Circles: the circles' count of that digit */
 };
 /**
  * @brief Which rule says no to digit d in the cell (is_sudoku_fits()'s answer, with why).
@@ -1606,8 +1628,16 @@ typedef enum {
     TECH_CLONE,              /**< Clone Sudoku: a cell and its clone */
     TECH_S9,                 /**< Search Nine: an arrow and the 9 it points to */
     TECH_BF,                 /**< Battlefield: a clue */
-    TECH_BATTEN              /**< Battenburg: a 2x2 block and its mark (or none) */
+    TECH_BATTEN,             /**< Battenburg: a 2x2 block and its mark (or none) */
+    TECH_CIRCLES             /**< Count Circles: a digit's count in the circles */
 } tech_kind_t;
+/** @brief Count Circles: why a cell was narrowed (sudoku_tech_t.unit2 of TECH_CIRCLES). */
+enum {
+    CIRC_STEP_FULL = 0,                 /**< the digit's circles are all there: no more circles hold it */
+    CIRC_STEP_SHORT,                    /**< too few circles can still hold the digit: none does */
+    CIRC_STEP_MUST,                     /**< exactly enough circles can still hold it, and one does: they all do */
+    CIRC_STEP_ROOM                      /**< the circles left are all needed by digits already in circles */
+};
 /** @brief Search Nine: how an arrow narrowed a cell (sudoku_tech_t.unit2 of TECH_S9). */
 enum {
     S9_STEP_REACH = 0,                  /**< the arrow's cell: only distances that reach a cell that can be 9 */
@@ -1625,7 +1655,8 @@ typedef struct {
      *  sky, xsum, frame, outside, rossini: the row or column (0..17), cell1 the cell; lk: the
      *  diagonal, cell1; diagnc: the cell its corners narrowed; s9: the arrow's cell, cell1 the cell
      *  narrowed, unit2 how (S9_STEP_*), digit2 the distance that would point there (0: none); batten: the
-     *  block's top-left cell, cell1 the cell narrowed, unit2 1 marked, 0 not;
+     *  block's top-left cell, cell1 the cell narrowed, unit2 1 marked, 0 not; circles: the digit counted, cell1
+     *  the cell narrowed, unit2 how (CIRC_STEP_*), unit3 the circles holding it already;
      *  X-Wing, Swordfish: the 2 or 3 base lines (rows 0..8 or columns 9..17; unit3 -1 for X-Wing) */
     int unit;
     int unit2;               /**< the second unit (see unit) */

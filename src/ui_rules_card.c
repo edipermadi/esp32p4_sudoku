@@ -52,6 +52,10 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
         .w = 7, .h = 7, .digits = "123...." "45....." "6......" "7......" "......." "......." ".......",
         .regions = "aaabbbb" "aaccbbb" "acccddd" "aeccddd" "eeeffdg" "eefffgg" "effgggg", .left_clue = -1
     },
+    [VAR_JIG5] = {
+        .w = 5, .h = 5, .digits = "123.." "4.5.." "....." "....." ".....",
+        .regions = "aaabb" "acabb" "cccdb" "ecddd" "eeeed", .left_clue = -1
+    },
     [VAR_JIG6] = {
         .w = 6, .h = 6, .digits = "123..." "4....." "56...." "......" "......" "......",
         .regions = "aaabbb" "acccbb" "aacddb" "eccdff" "eeddff" "eeedff", .left_clue = -1
@@ -75,6 +79,8 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
         ".x.x." "x...x" "....." "x...x" ".x.x.", NULL, NULL, NULL, -1
     },
     [VAR_EVENODD] = {4, 1, 0, 0, "4.7.", NULL, NULL, "e.o.", NULL, NULL, NULL, NULL, -1},
+    [VAR_PRIME] = {.w = 4, .h = 1, .digits = "3.8.", .parity = "p.n.", .left_clue = -1},
+    [VAR_CIRCLES] = {.w = 3, .h = 2, .digits = "21." ".72", .parity = "cc." "..c", .left_clue = -1},
     [VAR_CONSEC] = {4, 1, 0, 0, "4537", NULL, NULL, NULL, NULL, PIC_BARS, NULL, NULL, -1},
     [VAR_THERMO] = {4, 1, 0, 0, "2458", NULL, NULL, NULL, NULL, NULL, PIC_THERMO, NULL, -1},
     [VAR_SANDWICH] = {6, 1, 0, 0, "614329", NULL, NULL, NULL, NULL, NULL, NULL, NULL, 9},
@@ -197,6 +203,9 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_JIG7] = "A 7x7 grid with the digits 1 to 7: every row, every column and every irregular region (outlined "
     "with thick lines) holds 1 to 7, each once. Here the top-left region has all seven. Every puzzle has its own "
     "regions.",
+    [VAR_JIG5] = "A 5x5 grid with the digits 1 to 5: every row, every column and every irregular region (outlined "
+    "with thick lines) holds 1 to 5, each once. Here the top-left region has all five. Every puzzle has its own "
+    "regions.",
     [VAR_JIG6] = "A 6x6 grid with the digits 1 to 6: every row, every column and every irregular region (outlined "
     "with thick lines) holds 1 to 6, each once. Here the top-left region has all six. Every puzzle has its own "
     "regions.",
@@ -214,6 +223,10 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     "here means none of the crossed cells can be 5.",
     [VAR_EVENODD] = "Classic rules, and some cells are marked: a shaded cell holds an even digit (2, 4, 6, 8), a "
     "cell with a ring an odd one (1, 3, 5, 7, 9).",
+    [VAR_PRIME] = "Classic rules, and some cells are marked: a shaded cell holds a prime (2, 3, 5, 7), a cell with a "
+    "ring a digit that isn't one (1, 4, 6, 8, 9).",
+    [VAR_CIRCLES] = "Classic rules, and a digit in a blue circle says how many circles hold that digit: here two "
+    "circles hold a 2 and one holds a 1. Digits that aren't in any circle aren't counted.",
     [VAR_CONSEC] = "Classic rules, and a bar joins two side-by-side cells whose digits are 1 apart (4 and 5). "
     "Where there is no bar, they are not 1 apart (5 and 3, 3 and 7).",
     [VAR_THERMO] = "Classic rules, and along each thermometer the digits rise from the round bulb: every digit "
@@ -398,6 +411,8 @@ static void rules_pic_draw_cb(lv_event_t *e)
         }
         if (p->parity && p->parity[i] == 'e') {
             bg = lv_color_mix(C_GRID_THIN, bg, 150);
+        } else if (p->parity && p->parity[i] == 'p') {   /* (Prime Sudoku: a prime cell, green as on the board) */
+            bg = lv_color_mix(lv_color_hex(0x30A46C), bg, 70);
         } else if (p->parity && p->parity[i] == 'f') {   /* (Fortress: a grey cell, as on the board) */
             bg = lv_color_mix(C_GRID_THIN, bg, 190);
         }
@@ -470,17 +485,18 @@ static void rules_pic_draw_cb(lv_event_t *e)
         }
         draw_line_path(layer, p->line_kind, pts, n, cs);
     }
-    for (int i = 0; p->parity && i < p->w * p->h; i++) {   /* odd rings */
-        if (p->parity[i] != 'o') {
+    for (int i = 0; p->parity && i < p->w * p->h; i++) {   /* odd rings (not prime: 'n'; Count Circles: 'c', blue) */
+        if (p->parity[i] != 'o' && p->parity[i] != 'n' && p->parity[i] != 'c') {
             continue;
         }
+        const bool circle = p->parity[i] == 'c';
         lv_draw_rect_dsc_init(&r);
         r.bg_opa = LV_OPA_TRANSP;
-        r.border_color = C_MUTED;
-        r.border_width = 2;
+        r.border_color = circle ? lv_color_hex(0x3E7BFA) : C_MUTED;
+        r.border_width = circle ? 3 : 2;
         r.radius = LV_RADIUS_CIRCLE;
-        int x = x0 + (i % p->w) * cs, y = y0 + (i / p->w) * cs;
-        lv_area_t a = {.x1 = x + 4, .y1 = y + 4, .x2 = x + cs - 4, .y2 = y + cs - 4};
+        int x = x0 + (i % p->w) * cs, y = y0 + (i / p->w) * cs, in = circle ? 3 : 4;
+        lv_area_t a = {.x1 = x + in, .y1 = y + in, .x2 = x + cs - in, .y2 = y + cs - in};
         lv_draw_rect(layer, &r, &a);
     }
     for (int k = 0; p->edges && p->edges[k] != 0xFF; k += 2) {   /* Kropki, XV, Greater-Than marks */

@@ -323,6 +323,17 @@ static bool is_solved_ok(const sudoku_geom_t *g, const uint8_t givens[81], const
             return false;
         }
     }
+    if (g->circles) {                               /* Count Circles: each digit in circles in exactly that many */
+        int cnt[10] = {0};
+        for (int k = 0; k < g->ncirc; k++) {
+            cnt[sol[g->circ_cell[k]]]++;
+        }
+        for (int d = 1; d <= 9; d++) {
+            if (cnt[d] && cnt[d] != d) {
+                return false;
+            }
+        }
+    }
     for (int tl = 0; g->batten && tl < 72; tl++) {  /* Battenburg: a mark exactly where odd and even are checkered */
         if (tl % 9 == 8) {
             continue;
@@ -598,6 +609,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     regions[0] = cages[0] = marks[0] = thermos[0] = 0;
     switch (g->variant) {
     case VAR_JIGSAW:
+    case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
@@ -626,6 +638,8 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_GT:
     case VAR_FORTRESS:
     case VAR_DIAGCONSEC:
+    case VAR_PRIME:
+    case VAR_CIRCLES:
         sudoku_marks_text(g, marks, len);
         break;
     case VAR_SANDWICH:
@@ -790,7 +804,7 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
     tg = *b;
     const int v = b->variant;
     if (v == VAR_KROPKI || v == VAR_XV || v == VAR_GT || v == VAR_CONSEC || v == VAR_EVENODD || v == VAR_FORTRESS ||
-            v == VAR_DIAGCONSEC) {
+            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES) {
         memset(tg.parity, 0, 81);
         memset(tg.consec, 0, 81);
         memset(tg.edge, 0, 81);
@@ -1141,7 +1155,7 @@ static void test_canon(void)
             CHECKF(sudoku_count_solutions(&tb, tr, 2) == 1, "%s: turn %d: not one solution any more", variant_name(v), t);
         }
         if (board.nlk || board.nquads || board.nmx || board.sandwich || board.edge_kind || board.consec_on ||
-                v == VAR_EVENODD || v == VAR_DIAGCONSEC || (board.nthermos == 0 && !board.ncages && !is_jigsaw_variant(v))) {
+                v == VAR_EVENODD || v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || (board.nthermos == 0 && !board.ncages && !is_jigsaw_variant(v))) {
             tb = board;                             /* marks, circles, clues: one of them changed: another hash */
             if (board.batten) {
                 tb.bat[0] ^= 1;                     /* (a mark added, or taken away) */
@@ -1164,8 +1178,9 @@ static void test_canon(void)
                 tb.quad_dig[0][0] = (uint8_t)(tb.quad_dig[0][0] % 9 + 1);
             } else if (board.nmx) {
                 tb.mx_val[0]++;
-            } else if (v == VAR_EVENODD || v == VAR_FORTRESS) {
-                tb.parity[0] = (uint8_t)(tb.parity[0] ? PARITY_NONE : v == VAR_FORTRESS ? PARITY_FORT : PARITY_EVEN);
+            } else if (v == VAR_EVENODD || v == VAR_FORTRESS || v == VAR_PRIME || v == VAR_CIRCLES) {
+                tb.parity[0] = (uint8_t)(tb.parity[0] ? PARITY_NONE : v == VAR_FORTRESS ? PARITY_FORT : v == VAR_PRIME ? PARITY_PRIME
+                                         : v == VAR_CIRCLES ? PARITY_CIRCLE : PARITY_EVEN);
             } else if (v == VAR_CONSEC) {
                 tb.consec[0] ^= CONSEC_RIGHT;
             } else if (v == VAR_DIAGCONSEC) {
@@ -2216,7 +2231,7 @@ static void test_hints(void)
         {VAR_CLASSIC, 0, 0, 0}, {VAR_CLASSIC, 0, 0, 300}, {VAR_CLASSIC, 0, 0, 1599},
         {VAR_X, GEN_MEDIUM, 5, -1}, {VAR_MINI, GEN_HARD, 6, -1}, {VAR_KIDS, GEN_MEDIUM, 7, -1},
         {VAR_KILLER, GEN_EASY, 8, -1}, {VAR_JIGSAW, GEN_EASY, 9, -1}, {VAR_JIG7, GEN_EASY, 10, -1},
-        {VAR_JIG6, GEN_EASY, 11, -1}, {VAR_JIG8, GEN_EASY, 12, -1},
+        {VAR_JIG6, GEN_EASY, 11, -1}, {VAR_JIG8, GEN_EASY, 12, -1}, {VAR_JIG5, GEN_EASY, 13, -1},
     };
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++) {
         const sudoku_geom_t *G;

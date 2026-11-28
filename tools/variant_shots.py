@@ -11,8 +11,13 @@ First, once: import docs/variant-examples.sdx on the board (devctl "import docs/
 Each puzzle is brought up with devctl "open imported <id> <n>" (the collection's id from "colls"),
 the way a tap on it in the list would, all in one session. Nothing is played: a puzzle only opened isn't saved as a
 game. A rules card that pops up (the first time a variant is opened) is closed with OK.
+
+With a devctl session running for the port (devctl.py --port P --serve), the commands go through it and the board
+isn't reset; without one, the port is opened here (one reset).
 """
 import argparse
+import contextlib
+import io
 import os
 import struct
 import sys
@@ -35,7 +40,7 @@ PAGES = ["classic", "x-sudoku", "mini-6x6", "hyper", "jigsaw", "killer", "anti-k
          "point-symmetry", "before-nine", "quadro", "anti-queen-9s", "next-to-nine", "clone-sudoku",
          "search-nine", "battlefield", "sequence-lines", "battenburg", "mini-8x8",
          "jigsaw-7x7", "jigsaw-6x6", "jigsaw-8x8",
-         "weak-palindrome", "calcudoku-killer"]
+         "weak-palindrome", "calcudoku-killer", "jigsaw-5x5", "prime-sudoku", "count-circles"]
 
 
 def read_png(path):
@@ -60,46 +65,69 @@ def ok_button_y(path):
     return (ys[0] + ys[-1]) // 2 if ys else None
 
 
-def screen(board):
-    board.ser.write(b"screen\n")
-    return board.wait_for("OK screen", 10).split()[2]
+class Link:
+    """devctl commands on the board, each run's printout returned: through the port's session if one runs (no
+    reset), else on the port opened here (the board resets once, when it opens)"""
+    def __init__(self, port, baud, verbose):
+        self.port, self.board = port, None
+        if devctl.session_call(port, {"ping": True}) is None:
+            self.board = devctl.Board(port, baud, True, verbose)
+            self.parser = devctl.make_parser()
+
+    def run(self, cmd):
+        buf = io.StringIO()
+        argv = ["--port", self.port, cmd]
+        with contextlib.redirect_stdout(buf):
+            if self.board:
+                try:
+                    code = devctl.execute(self.board, self.parser.parse_args(argv))
+                except SystemExit as e:
+                    code = e.code
+            else:
+                code = devctl.session_call(self.port, {"argv": argv, "cwd": os.getcwd()})
+        if code not in (0, None):
+            sys.exit("%s: %s" % (cmd, buf.getvalue().strip() or "failed"))
+        return buf.getvalue()
+
+    def close(self):
+        if self.board:
+            self.board.ser.close()                              # (closing the port resets the board: Home)
+            return
+        for _ in range(3):                                      # a session: back to Home as a reset would leave it
+            if self.run("screen").strip().startswith("home"):   # (genbench refuses while a game is open)
+                break
+            self.run("tap 70 35; wait 700")                     # (the game's "< List", the list's "< Home")
 
 
-def collection_id(b, name):
+def collection_id(link, name):
     """the id of the imported collection called name (devctl "colls")"""
-    b.ser.write(b"colls\n")
-    found = None
-    while True:
-        line = b.readline(10)
-        if line is None or line.startswith("ERR"):
-            sys.exit("colls: %s" % line)
-        if line.startswith("COLL imported "):
-            _, _, cid, _, coded = line.split(" ", 4)
-            found = int(cid) if devctl.dec(coded) == name else found
-        if line.startswith("OK colls"):
-            if found is None:
-                sys.exit("no imported collection called %s: import docs/variant-examples.sdx first" % name)
-            return found
+    for row in link.run("colls").splitlines()[1:]:
+        kind, cid, _, coll = row.split(None, 3)
+        if kind == "imported" and coll == name:
+            return int(cid)
+    sys.exit("no imported collection called %s: import docs/variant-examples.sdx first" % name)
 
 
-def shoot(args, b, cid, k, out):
+def shoot(args, link, cid, k, out):
     """puzzle k of the collection brought up on the game screen (devctl "open"), its rules card closed, saved"""
-    b.ser.write(("open imported %d %d\n" % (cid, k)).encode())
-    name = b.wait_for("OK open", 30, fail="ERR").split(" ", 2)[2]
+    name = link.run("open imported %d %d" % (cid, k)).strip()
     if not name.endswith("#%d" % k):
         sys.exit("opened %r, not %s #%d" % (name, args.collection, k))
-    b.command("wait 1200")
-    if screen(b).endswith("+dialog"):                           # the variant's rules, the first time
-        tmp = out + ".dialog.png"
-        b.shot(tmp)
+    link.run("wait 1200")
+    for _ in range(3):                                          # the variant's rules, the first time
+        if not link.run("screen").strip().endswith("+dialog"):
+            break
+        tmp = os.path.abspath(out + ".dialog.png")
+        link.run("shot %s" % tmp)
         oy = ok_button_y(tmp)
         if oy is None:
             sys.exit("a dialog without an OK button over the game: see " + tmp)
         os.remove(tmp)
-        b.command("tap 360 %d" % oy); b.command("wait 700")
-    if screen(b) != "game":
-        sys.exit("not on the game screen: " + screen(b))
-    b.shot(out)
+        link.run("tap 360 %d; wait 700" % oy)               # (again if it hasn't closed yet)
+    where = link.run("screen").strip()
+    if where != "game":
+        sys.exit("not on the game screen: " + where)
+    link.run("shot %s" % os.path.abspath(out))
     print("%s #%d -> %s" % (args.collection, k, out), flush=True)
 
 
@@ -119,12 +147,12 @@ def main():
             sys.exit("unknown variant: %s (one of: %s, or 1-%d)" % (v, ", ".join(PAGES), len(PAGES)))
         todo.append(k)
     os.makedirs(args.out, exist_ok=True)
-    b = devctl.Board(args.port, args.baud, True, args.verbose)  # (one session: opening the port restarts the board)
-    b.command("wait 1500")                                      # (the first screen settles)
-    cid = collection_id(b, args.collection)
+    link = Link(args.port, args.baud, args.verbose)
+    link.run("wait 1500")                                       # (the first screen settles)
+    cid = collection_id(link, args.collection)
     for k in todo:
-        shoot(args, b, cid, k, os.path.join(args.out, PAGES[k - 1] + ".png"))
-    b.ser.close()
+        shoot(args, link, cid, k, os.path.join(args.out, PAGES[k - 1] + ".png"))
+    link.close()
 
 
 if __name__ == "__main__":

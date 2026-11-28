@@ -68,6 +68,8 @@ lv_color_t cell_base_bg(const sudoku_geom_t *geo, int i, bool given)
         bg = lv_color_mix(C_GRID_THIN, bg, 150);    /* Even-Odd: even cells shaded */
     } else if (geo->parity[i] == PARITY_FORT) {
         bg = lv_color_mix(C_GRID_THIN, bg, 190);    /* Fortress: grey cells, a little darker */
+    } else if (geo->parity[i] == PARITY_PRIME) {
+        bg = lv_color_mix(lv_color_hex(0x30A46C), bg, 70);   /* Prime Sudoku: prime cells shaded green */
     }
     return is_sudoku_geom_tinted(geo, i) ? lv_color_mix(C_ORANGE, bg, 40) : bg;
 }

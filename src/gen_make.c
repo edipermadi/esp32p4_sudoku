@@ -243,6 +243,57 @@ static bool s9_arrows(const uint8_t full[81], int keep_pct, uint32_t *rng, sudok
     return n >= 8 && gen_geom_s9(dirs, out);
 }
 
+/**
+ * @brief Count Circles: circles for a full grid: a few digits picked at random, each d of them with d circles on cells
+ *        that hold it (9 cells hold each digit: any d of them), so the circles add up to 11-17 (fewer from Hard on).
+ * @param[in] full  the grid
+ * @param[in] hard  Hard or Expert (fewer circles)
+ * @param[in,out] rng  the random state
+ * @param[out] text  gets the marks as text ('c' a circle, '.' none; 82 bytes)
+ */
+static void circle_marks(const uint8_t full[81], bool hard, uint32_t *rng, char text[82])
+{
+    uint8_t digs[9];
+    for (int d = 0; d < 9; d++) {
+        digs[d] = (uint8_t)(d + 1);
+    }
+    for (int i = 8; i > 0; i--) {                   /* the digits in a random order */
+        int j = (int)(rnd(rng) % (uint32_t)(i + 1));
+        uint8_t t = digs[i];
+        digs[i] = digs[j];
+        digs[j] = t;
+    }
+    const int lo = hard ? 9 : 11, want = lo + (int)(rnd(rng) % 7);
+    uint16_t pick = 0;
+    for (int i = 0, sum = 0; i < 9 && sum < want; i++) {   /* digits taken while they fit under want + 2 */
+        if (sum + digs[i] <= want + 2) {
+            pick |= (uint16_t)(1u << digs[i]);
+            sum += digs[i];
+        }
+    }
+    memset(text, '.', 81);
+    text[81] = 0;
+    for (int d = 1; d <= 9; d++) {
+        if (!(pick >> d & 1)) {
+            continue;
+        }
+        uint8_t at[9];
+        int n = 0;
+        for (int c = 0; c < 81; c++) {
+            if (full[c] == d) {
+                at[n++] = (uint8_t)c;
+            }
+        }
+        for (int k = 0; k < d; k++) {               /* d of its nine cells */
+            int j = k + (int)(rnd(rng) % (uint32_t)(n - k));
+            uint8_t t = at[k];
+            at[k] = at[j];
+            at[j] = t;
+            text[at[k]] = 'c';
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- generating (all variants) */
 
 /* (documented in generator.h) */
@@ -260,7 +311,8 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     }
     static sudoku_geom_t *jig;                      /* a board made with its puzzle, being tried (PSRAM) */
     const bool jigsaw = is_jigsaw_variant(variant), killer = variant == VAR_KILLER;
-    const bool marks = variant == VAR_EVENODD || variant == VAR_CONSEC;
+    const bool marks = variant == VAR_EVENODD || variant == VAR_CONSEC || variant == VAR_PRIME;
+    const bool circ = variant == VAR_CIRCLES;
     const bool thermo = variant == VAR_THERMO || variant == VAR_SLOW, sandwich = variant == VAR_SANDWICH;
     const bool lines = variant == VAR_ARROW || variant == VAR_RENBAN || variant == VAR_WHISPER || variant == VAR_DUTCH ||
                        variant == VAR_PARITY || variant == VAR_NABNER || variant == VAR_SEQ;
@@ -280,7 +332,7 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const bool bf = variant == VAR_BF, batten = variant == VAR_BATTEN;
     const bool own = jigsaw || killer || marks || thermo || sandwich || edges || quad || lines || sky || lk || xsum || fort ||
                      pal || rsum || frame || zip || betw || grp || outs || ross || nroom || skysum || ends || sumless || dcons || prodk || calc || xregions || pill || psky ||
-                     mrx || b9 || n9 || clone || s9 || bf || batten;
+                     mrx || b9 || n9 || clone || s9 || bf || batten || circ;
     if (sandwich) {
         gen_bread_tables();
     }
@@ -290,8 +342,11 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const sudoku_geom_t *G = own ? jig : sudoku_geom(variant);
     uint32_t rng = seed ? seed : 1;
     int tries = level == GEN_EXPERT ? 400 : (level == GEN_HARD ? 200 : 60);
-    if (G->n == 6 && level == GEN_HARD) {
-        tries = 2000;    /* rare on 6x6, but an attempt is cheap there */
+    if ((G->n == 6 || G->n == 5) && level == GEN_HARD) {
+        tries = 2000;    /* rare on 6x6 (and Jigsaw 5x5), but an attempt is cheap there */
+    }
+    if (variant == VAR_JIG5) {                      /* (each try is cheap; Hard and Expert are rare on 25 cells) */
+        tries = level >= GEN_HARD ? 4000 : 400;
     }
     if (variant == VAR_SANDWICH && level == GEN_HARD) {
         tries = 40;    /* slow attempts: bound the wait */
@@ -370,11 +425,19 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
                         m |= CONSEC_DOWN;
                     }
                     text[c] = (char)('0' + m);
+                } else if (variant == VAR_PRIME) {  /* about a third of the cells say prime or not */
+                    const bool prime = PRIME_MASK >> full[c] & 1;
+                    text[c] = rnd(&rng) % 3 ? '.' : (prime ? 'p' : 'n');
                 } else {                            /* about a third of the cells say even or odd */
                     text[c] = rnd(&rng) % 3 ? '.' : (full[c] % 2 ? 'o' : 'e');
                 }
             }
             text[81] = 0;
+            sudoku_geom_marks(variant, text, jig);
+        } else if (circ) {                          /* a grid, then circles: d of them on cells holding d */
+            gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
+            char text[82];
+            circle_marks(full, level >= GEN_HARD, &rng, text);
             sudoku_geom_marks(variant, text, jig);
         } else if (dcons) {                         /* a grid, then a mark on every corner pair 1 apart */
             gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
