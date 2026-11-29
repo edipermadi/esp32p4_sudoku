@@ -817,6 +817,12 @@ def run(board, words):
         board.ser.write((" ".join(words) + "\n").encode())
         line = board.wait_for("OK fill", 30, fail="ERR")
         print("filled %s cell%s" % (line.split()[2], "" if line.split()[2] == "1" else "s"))
+    elif cmd == "type":                             # text into the on-screen keyboard's box
+        board.ser.write(("type " + (words[1] if len(words) > 1 else "") + "\n").encode())
+        line = board.wait_for("OK type", 20, fail="ERR")
+        print("typed %s, the box now %s" % (line.split()[2], line.split(" ", 3)[3] if len(line.split()) > 3 else '""'))
+    elif cmd == "key":                              # a key of that keyboard: enter, backspace, clear, cancel
+        board.command(" ".join(words), timeout=20, fail="ERR")
     elif cmd == "ping":                             # (it answers "OK pong")
         board.command("ping", expect="OK pong")
     elif cmd in ("tap", "long", "swipe", "press", "move", "release", "wait", "screenoff", "saver"):
@@ -896,11 +902,14 @@ def execute(board, args):
     lines = []
     if args.script:
         with open(args.script) as f:
-            lines += [l.split("#", 1)[0].strip() for l in f]
+            # ("#" starts a comment, except on a type line: "type #14" types it)
+            lines += [l.strip() if l.lstrip().startswith("type ") else l.split("#", 1)[0].strip() for l in f]
     if args.commands:
         lines += [part.strip() for part in " ".join(args.commands).split(";")]
     for line in lines:
-        if line:
+        if line.startswith("type "):
+            run(board, ["type", line[5:]])          # (the text as written: spaces, quotes and "#" too)
+        elif line:
             run(board, shlex.split(line))
     ok = True
     for text in args.sql or []:

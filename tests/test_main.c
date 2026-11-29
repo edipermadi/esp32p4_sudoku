@@ -1327,6 +1327,15 @@ static void test_search(void)
     CHECK(!is_search_match("", "Gnome 2 Easy #14 Classic"));          /* (no words: nothing) */
     CHECK(!is_search_match("   ", "Classic"));
     CHECK(is_search_match("daily", "Daily X-Sudoku Hard, 18 Nov X-Sudoku Hard"));
+    /* a number is a whole number: not a digit inside another one, a date or a puzzle number */
+    CHECK(is_search_match("gnome 2", "Gnome 2 Easy #14 Classic"));
+    CHECK(!is_search_match("gnome 2", "Gnome 3 Easy #12 Classic"));
+    CHECK(!is_search_match("2", "Claude Gnome 3 Very Hard #100 Classic  Sun 29 Nov 2026"));
+    CHECK(is_search_match("2026", "Claude Easy #1 Classic  Sun 29 Nov 2026"));
+    CHECK(is_search_match("14", "Gnome 2 Easy #14 Classic"));
+    CHECK(!is_search_match("#2", "Gnome 2 Easy #14 Classic"));   /* ("#" first: a puzzle number) */
+    CHECK(!is_search_match("#1", "Gnome 2 Easy #14 Classic"));
+    CHECK(is_search_match("18 nov", "Daily X-Sudoku Hard, 18 Nov X-Sudoku Hard"));
 }
 
 /* plays_search_core: a recorded solve found by its player, puzzle, variant, level and day */
@@ -1349,6 +1358,7 @@ static void test_plays_search(void)
     CHECKF(strstr(text, name) && strstr(text, "Ana") && strstr(text, "Sat 28 Nov 2026"), "built-in: %s", text);
     CHECK(is_plays_search_match("ana nov", &w));
     CHECK(is_plays_search_match("#14 2026", &w));
+    CHECK(!is_plays_search_match("2", &w));          /* (not the 2 of "2026", nor the 28) */
     CHECK(is_plays_search_match("classic", &w));
     CHECK(!is_plays_search_match("ben", &w));
     CHECK(!is_plays_search_match("no notes", &w));
