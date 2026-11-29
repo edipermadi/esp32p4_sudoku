@@ -248,7 +248,7 @@ const sudoku_geom_t *puzzle_geom(uint16_t id, sudoku_geom_t *buf, int *variant)
         return buf;    /* (and Mathrax's) */
     }
     if ((v == VAR_EVENODD || v == VAR_CONSEC || v == VAR_KROPKI || v == VAR_XV || v == VAR_GT || v == VAR_FORTRESS ||
-            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO) &&
+            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_MINMAX) &&
             buf &&
             sudoku_geom_marks(v, marks, buf)) {
         return buf;

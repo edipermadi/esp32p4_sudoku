@@ -202,6 +202,8 @@
  *                digit (1-4), a ringed one a high digit (6-9)
  *   VAR_TORUS    Toroidal Sudoku: a 9x9 Jigsaw whose regions may wrap around the edges (the board is a
  *                torus: the right edge meets the left, the bottom the top)
+ *   VAR_MINMAX   Local Min/Max: Classic rules, and some cells are marked: a maximum (grey) holds a
+ *                bigger digit than each cell side by side with it, a minimum (blue) a smaller one
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -344,6 +346,7 @@ typedef enum {
     VAR_DIFF,                           /**< Difference Dots */
     VAR_HILO,                           /**< High-Low */
     VAR_TORUS,                          /**< Toroidal Sudoku */
+    VAR_MINMAX,                         /**< Local Min/Max */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -363,7 +366,8 @@ typedef enum {
  *         "Mathrax", "Point Symmetry", "Before Nine", "Quadro", "Anti-Queen 9s", "Next to Nine", "Clone Sudoku",
  *         "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7",
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
- *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku"
+ *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku",
+ *         "Local Min/Max"
  */
 const char *variant_name(int variant);
 
@@ -442,6 +446,8 @@ enum {
     EDGE_GT,                            /**< Greater-Than's signs */
     EDGE_FORT,                          /**< Fortress: the grey cells' (MARK_LESS / MARK_MORE, drawn as the shading) */
     EDGE_DIFF,                          /**< Difference Dots: a dot with the two digits' difference (1-8; none: not 1) */
+    EDGE_MINMAX,                        /**< Local Min/Max: the signs round a marked cell (MARK_LESS / MARK_MORE, drawn
+                                         *   as Greater-Than's; none: nothing) */
     EDGE_KINDS                          /**< how many (with EDGE_NONE) */
 };
 /** @brief Kropki's marks. */
@@ -616,7 +622,9 @@ enum {
     PARITY_NOTPRIME,                    /**< Prime Sudoku: a ringed cell, 1 4 6 8 9 */
     PARITY_CIRCLE,                      /**< Count Circles: a circle (no digits ruled out by itself) */
     PARITY_LOW,                         /**< High-Low: a shaded cell, 1-4 */
-    PARITY_HIGH                         /**< High-Low: a ringed cell, 6-9 */
+    PARITY_HIGH,                        /**< High-Low: a ringed cell, 6-9 */
+    PARITY_MAX,                         /**< Local Min/Max: a maximum, bigger than each neighbour (see EDGE_MINMAX) */
+    PARITY_MIN                          /**< Local Min/Max: a minimum, smaller than each neighbour */
 };
 #define LOW_MASK      0x01E             /**< High-Low: the candidate bits of 1-4 */
 #define HIGH_MASK     0x3C0             /**< High-Low: the candidate bits of 6-9 */
@@ -795,10 +803,11 @@ bool sudoku_cages_text(const sudoku_geom_t *g, char *buf, int len);
  * (MARK_*); Fortress '.' or 'f' (a grey cell: bigger than each white cell side by side with it,
  * kept as EDGE_FORT marks); Diagonal Consecutive '0'-'3' (bit 1 = a mark with the cell down-right,
  * bit 2 = down-left); Prime Sudoku '.', 'p' (a prime, 2 3 5 7) or 'n' (not one, 1 4 6 8 9); Count Circles '.' or
- * 'c' (a circle); High-Low '.', 'l' (low, 1-4) or 'h' (high, 6-9). sudoku_marks_text() writes it (buf: at least
- * 82).
+ * 'c' (a circle); High-Low '.', 'l' (low, 1-4) or 'h' (high, 6-9); Local Min/Max '.', 'x' (a maximum) or 'n' (a
+ * minimum), kept as EDGE_MINMAX signs too (two maxima or two minima side by side: not a board). sudoku_marks_text()
+ * writes it (buf: at least 82).
  * @param[in] variant  VAR_EVENODD, VAR_CONSEC, VAR_KROPKI, VAR_XV, VAR_GT, VAR_FORTRESS, VAR_DIAGCONSEC, VAR_PRIME,
- *                     VAR_CIRCLES or VAR_HILO
+ *                     VAR_CIRCLES, VAR_HILO or VAR_MINMAX
  * @param[in] text  the marks
  * @param[out] out  gets the board
  * @return false if the text isn't one

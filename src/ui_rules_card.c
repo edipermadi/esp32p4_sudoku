@@ -14,6 +14,7 @@ static void rules_show(int variant);
 #define RULES_PIC_CS(p) ((p)->h > 6 ? 28 : 40)
 
 static const uint8_t PIC_KROPKI[] = {0, MARK_WHITE, 1, MARK_BLACK, 0xFF};   /**< 3 4 8 2 */
+static const uint8_t PIC_MINMAX[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_MORE, 3, MARK_LESS, 0xFF};   /**< 4 < 8 > 6 > 1 < 5 */
 static const uint8_t PIC_DIFF[] = {0, 5, 2, 1, 0xFF};      /**< 3 8 2 1: 5 apart, none (not 1 apart), a plain dot */
 static const uint8_t PIC_XV[] = {0, MARK_V, 1, MARK_X, 0xFF};               /**< 2 3 7 9 */
 static const uint8_t PIC_GT[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_LESS, 0xFF};   /**< 2 < 5 > 4 < 9 */
@@ -193,6 +194,10 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     },
     [VAR_SLOW] = {4, 2, 2, 2, "24.." "..47", NULL, NULL, NULL, NULL, NULL, PIC_SLOW, NULL, -1, 0, NULL, NULL, LINE_SLOW},
     [VAR_FORTRESS] = {3, 3, 0, 0, ".4." "685" ".2.", NULL, NULL, "..." ".f." "...", NULL, NULL, NULL, NULL, -1},
+    [VAR_MINMAX] = {
+        .w = 5, .h = 1, .digits = "48615", .parity = ".M.m.", .left_clue = -1, .edge_kind = EDGE_MINMAX,
+        .edges = PIC_MINMAX
+    },
     [VAR_ARGYLE] = {9, 9, 3, 3, "....3...." ".....7..." "......1.." ".......9." "........4" "........." "........." "........." ".........", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1},
     [VAR_CENTERDOT] = {
         9, 9, 3, 3, "........." ".3..7..1." "........." "........." ".6..2..9." "........."
@@ -315,6 +320,9 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_FORTRESS] = "Classic rules, and every grey cell holds a bigger digit than each white cell side by side with it: "
     "the grey 8 beats 4, 6, 5 and 2. Two grey cells side by side can be either way round, and corner to corner "
     "doesn't count.",
+    [VAR_MINMAX] = "Classic rules, and some cells are marked: a grey cell (a maximum) holds a bigger digit than each "
+    "cell side by side with it, a blue cell (a minimum) a smaller one. The signs round them point at the smaller digit: "
+    "8 beats 4 and 6, 1 is below 6 and 5. Unmarked cells may be a maximum or minimum too.",
     [VAR_ARGYLE] = "Classic rules, and no digit repeats along any of the eight diagonal lines of the argyle pattern: "
     "3 7 1 9 4 on a short one here. The lines have 5 or 8 cells, so they don't hold every digit.",
     [VAR_NABNER] = "Classic rules, and no two digits on a brown line are the same or 1 apart, anywhere on the line, "
@@ -432,7 +440,9 @@ static void rules_pic_draw_cb(lv_event_t *e)
             bg = lv_color_mix(lv_color_hex(0x3E7BFA), bg, 60);
         } else if (p->parity && p->parity[i] == 'p') {   /* (Prime Sudoku: a prime cell, green as on the board) */
             bg = lv_color_mix(lv_color_hex(0x30A46C), bg, 70);
-        } else if (p->parity && p->parity[i] == 'f') {   /* (Fortress: a grey cell, as on the board) */
+        } else if (p->parity && p->parity[i] == 'm') {   /* (Local Min/Max: a minimum, blue as on the board) */
+            bg = lv_color_mix(lv_color_hex(0x3E7BFA), bg, 60);
+        } else if (p->parity && (p->parity[i] == 'f' || p->parity[i] == 'M')) {   /* (Fortress, a maximum: grey) */
             bg = lv_color_mix(C_GRID_THIN, bg, 190);
         }
         r.bg_color = bg;

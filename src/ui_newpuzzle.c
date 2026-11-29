@@ -112,6 +112,7 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {23, 128, 219, 684},   /* Difference Dots (2026-11-28) */
     {6, 39, 113, 168},     /* High-Low (2026-11-28) */
     {889, 865, 2505, 4062}, /* Toroidal Sudoku (2026-11-29) */
+    {11, 72, 180, 437},    /* Local Min/Max (2026-11-29) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */

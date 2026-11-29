@@ -193,6 +193,7 @@ typedef enum {
     KIND_DIFF,                           /**< Difference Dots */
     KIND_HILO,                           /**< High-Low */
     KIND_TORUS,                          /**< Toroidal Sudoku */
+    KIND_MINMAX,                         /**< Local Min/Max */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**

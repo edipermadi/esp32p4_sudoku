@@ -160,6 +160,7 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
     case VAR_PRIME:
     case VAR_CIRCLES:
     case VAR_HILO:
+    case VAR_MINMAX:
         return strlen(p->marks) == 81 && sudoku_geom_marks(p->variant, p->marks, out);
     case VAR_THERMO:
     case VAR_ARROW:

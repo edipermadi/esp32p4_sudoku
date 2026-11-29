@@ -49,6 +49,7 @@ static int64_t  g_started_at;    /**< Unix time the puzzle was opened/restarted,
 static uint32_t g_started_tick;  /**< lv_tick_get() then, to work it out once NTP sets the clock;
                                     0 = not this session (resumed with no known start) */
 static uint32_t g_last_tick;     /**< the clock's last tick, lv_tick_get() */
+static bool     g_clock_held;    /**< a puzzle just opened: the clock waits for its first frame on the screen */
 
 static game_history_t g_hist;    /**< undo and redo (game_core.h): UNDO_MAX boards each, PSRAM (31 KB) */
 static int      g_lock;          /**< digit-first: the digit locked on the pad (long press), 0 = none */
@@ -455,9 +456,28 @@ static void twin_notice(uint16_t id)
     sudoku_ui_notice(text, 6000);
 }
 
+/**
+ * @brief After each frame: a puzzle just opened is on the screen now, so its clock starts from here (the lookups
+ *        start_game() waits for, with sudoku.db busy, can hold the first frame back for seconds).
+ * @param[in] e  LV_EVENT_REFR_READY
+ */
+static void clock_frame_cb(lv_event_t *e)
+{
+    (void)e;
+    if (g_clock_held && lv_screen_active() == screen_game()) {
+        g_clock_held = false;
+        g_last_tick = lv_tick_get();
+    }
+}
+
 /* (documented in ui_internal.h) */
 void start_game(uint16_t id, bool resume)
 {
+    static bool frame_hooked;
+    if (!frame_hooked) {
+        lv_display_add_event_cb(lv_display_get_default(), clock_frame_cb, LV_EVENT_REFR_READY, NULL);
+        frame_hooked = true;
+    }
     g_practice = -1;                                /* (learn_open sets it after) */
     g_attack = false;                               /* (atk_open_next sets it after) */
     uint8_t given[81];
@@ -525,6 +545,7 @@ void start_game(uint16_t id, bool resume)
     if (!resume) {
         twin_notice(id);
     }
+    g_clock_held = true;                            /* (the clock starts with the first frame: clock_frame_cb) */
 }
 
 /* ---- accessors: the other UI files reach this file's state through these */
@@ -593,6 +614,7 @@ void game_set_start_stamp(int64_t v) { g_started_at = v; }
 uint32_t game_started_tick(void) { return g_started_tick; }
 void game_set_started_tick(uint32_t v) { g_started_tick = v; }
 uint32_t game_last_tick(void) { return g_last_tick; }
+bool is_game_clock_held(void) { return g_clock_held; }
 void game_set_last_tick(uint32_t v) { g_last_tick = v; }
 const board_t *game_undo(void) { return g_hist.undo; }
 void game_set_undo(board_t *v) { g_hist.undo = v; }

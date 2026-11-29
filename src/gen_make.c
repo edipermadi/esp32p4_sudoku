@@ -327,13 +327,13 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const bool outs = variant == VAR_OUTSIDE, ross = variant == VAR_ROSSINI;
     const bool edges = variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_GT, quad = variant == VAR_QUAD;
     const bool diffs = variant == VAR_DIFF;
-    const bool fort = variant == VAR_FORTRESS, mrx = variant == VAR_MATHRAX;
+    const bool fort = variant == VAR_FORTRESS, mrx = variant == VAR_MATHRAX, minmax = variant == VAR_MINMAX;
     const bool nroom = variant == VAR_NROOMS, skysum = variant == VAR_SKYSUM, b9 = variant == VAR_B9;
     const bool n9 = variant == VAR_N9, clone = variant == VAR_CLONE, s9 = variant == VAR_S9;
     const bool bf = variant == VAR_BF, batten = variant == VAR_BATTEN;
     const bool own = jigsaw || killer || marks || thermo || sandwich || edges || quad || lines || sky || lk || xsum || fort ||
                      pal || rsum || frame || zip || betw || grp || outs || ross || nroom || skysum || ends || sumless || dcons || prodk || calc || xregions || pill || psky ||
-                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs;
+                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax;
     if (sandwich) {
         gen_bread_tables();
     }
@@ -506,6 +506,21 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
             }
             text[81] = 0;
             sudoku_geom_marks(variant, text, jig);
+        } else if (minmax) {                        /* a grid, then most of its maxima and minima marked */
+            gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
+            char text[82];
+            const uint32_t keep = level >= GEN_HARD ? 45 : 60;   /* % of them marked (all: half the board) */
+            for (int c = 0; c < 81; c++) {
+                const int nb[4] = {c % 9 ? c - 1 : -1, c % 9 < 8 ? c + 1 : -1, c > 8 ? c - 9 : -1, c < 72 ? c + 9 : -1};
+                bool hi = true, lo = true;
+                for (int j = 0; j < 4; j++) {
+                    hi &= nb[j] < 0 || full[nb[j]] < full[c];
+                    lo &= nb[j] < 0 || full[nb[j]] > full[c];
+                }
+                text[c] = (hi || lo) && rnd(&rng) % 100 < keep ? (hi ? 'x' : 'n') : '.';
+            }
+            text[81] = 0;
+            sudoku_geom_marks(VAR_MINMAX, text, jig);
         } else if (fort) {                          /* a grid, then grey cells, each bigger than its white neighbours */
             gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
             char text[82];

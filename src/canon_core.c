@@ -63,7 +63,7 @@ static bool is_mark_variant(int variant)
 {
     return variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_GT || variant == VAR_CONSEC ||
            variant == VAR_EVENODD || variant == VAR_FORTRESS || variant == VAR_DIAGCONSEC || variant == VAR_PRIME ||
-           variant == VAR_CIRCLES || variant == VAR_HILO || variant == VAR_DIFF;
+           variant == VAR_CIRCLES || variant == VAR_HILO || variant == VAR_DIFF || variant == VAR_MINMAX;
 }
 
 /**
@@ -219,8 +219,8 @@ static int edge_mark(const sudoku_geom_t *G, int a, int b)
     if (G->variant == VAR_CONSEC) {                 /* a bar, or none */
         return (G->consec[lo] & (hi - lo == 1 ? CONSEC_RIGHT : CONSEC_DOWN)) != 0;
     }
-    if (G->edge_kind == EDGE_FORT) {
-        return 0;                                   /* (Fortress: its grey cells say it all) */
+    if (G->edge_kind == EDGE_FORT || G->edge_kind == EDGE_MINMAX) {
+        return 0;                                   /* (Fortress, Local Min/Max: their marked cells say it all) */
     }
     const int m = hi - lo == 1 ? EDGE_RIGHT(G->edge[lo]) : EDGE_DOWN(G->edge[lo]);
     return G->edge_kind == EDGE_GT && m && a != lo ? 3 - m : m;   /* (a sign seen from the other cell: turned round) */

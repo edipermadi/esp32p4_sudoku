@@ -110,6 +110,33 @@ static void do_open(open_seed_t *seed)
     xSemaphoreGive(s_opened);
 }
 
+#define DB_CACHE_PAGES 1024             /**< SQLite's page cache, in pages: 4 MiB of 4 KiB pages, in PSRAM (the whole of
+                                             a database of ten thousand solves or so) */
+
+/**
+ * @brief Gives SQLite a page cache of DB_CACHE_PAGES pages in PSRAM, once, before sqlite3_initialize() (sqlite3_config()
+ *        only works before SQLite starts: the worker calls this first). Without it the cache is SQLITE_DEFAULT_CACHE_SIZE (64 KiB, 16 pages) taken
+ *        from internal RAM page by page, and once the solves outgrow it every query that reads them goes back to the
+ *        card: about 10 ms a page, so the achievements' ~40 queries after each solve took 20 s at 640 solves.
+ * @return true if the pool is there (then PRAGMA cache_size can use it)
+ */
+static bool db_cache_pool(void)
+{
+    static int8_t done = -1;                        /* -1 not tried, 0 failed, 1 there */
+    if (done < 0) {
+        int hdr = 0;
+        sqlite3_config(SQLITE_CONFIG_PCACHE_HDRSZ, &hdr);
+        const int sz = 4096 + hdr;                  /* a page and its header (sudoku.db's pages are 4 KiB) */
+        void *pool = heap_caps_malloc((size_t)sz * DB_CACHE_PAGES, MALLOC_CAP_SPIRAM);
+        done = pool && sqlite3_config(SQLITE_CONFIG_PAGECACHE, pool, sz, DB_CACHE_PAGES) == SQLITE_OK;
+        if (pool && !done) {
+            heap_caps_free(pool);
+        }
+        printf("stats_db: page cache %s\n", done ? "4 MiB in PSRAM" : "the default (no PSRAM pool)");
+    }
+    return done > 0;
+}
+
 /**
  * @brief Opens (or creates) the database: the tables, the player, the settings and the cache.
  * @param[in] seed  what the board has (NULL: a reopen)
@@ -141,11 +168,17 @@ static void do_open_inner(open_seed_t *seed)
     if (seed && !existed) {
         seed->fresh = true;
     }
+    const bool pool = db_cache_pool();
     if (sqlite3_open_v2(DB_PATH, &s_db, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) {
         printf("stats_db: open failed: %s\n", s_db ? sqlite3_errmsg(s_db) : "no memory");
         db_close();
         s_state = ST_ERROR;
         return;
+    }
+    if (pool) {                                     /* (the cache's size in pages: all of the pool) */
+        char sql[40];
+        snprintf(sql, sizeof(sql), "PRAGMA cache_size = %d", DB_CACHE_PAGES);
+        sdb_exec(sql);
     }
     if (!sdb_schema_create() || !sdb_solves_prepare()) {
         printf("stats_db: setup failed: %s\n", sqlite3_errmsg(s_db));
@@ -210,6 +243,7 @@ static void do_reset(open_seed_t *seed)
  */
 static void worker(void *arg)
 {
+    db_cache_pool();                                /* (sqlite3_config() works only before this) */
     sqlite3_initialize();
     cmd_t c;
     for (;;) {

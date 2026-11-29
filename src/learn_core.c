@@ -74,6 +74,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Quadruple circles", "A circle's digits must be among its four cells: where else they can go narrows them down.", VAR_QUAD, TECH_QUAD, false},
     {"Mathrax circles", "Both diagonal pairs make the circle's sum, difference, product or quotient: few pairs can.", VAR_MATHRAX, TECH_MATHRAX, false},
     {"Fortress walls", "A grey cell is bigger than each white neighbour: grey cells go high, their neighbours low.", VAR_FORTRESS, TECH_EDGE, false},
+    {"Min/Max cells", "A grey maximum beats each neighbour, a blue minimum loses to each: the signs chain up.", VAR_MINMAX, TECH_EDGE, false},
     /* Lines */
     {"Thermometer", "Digits rise from the bulb: each cell lies between what the cells before and after it can be.", VAR_THERMO, TECH_THERMO, false},
     {"Arrow", "The shaft adds up to the circle: the circle bounds the shaft's digits, the shaft the circle.", VAR_ARROW, TECH_LINE, false},
@@ -189,6 +190,7 @@ int learn_group(int k)
     case VAR_GT:
     case VAR_QUAD:
     case VAR_FORTRESS:
+    case VAR_MINMAX:
     case VAR_FLATMATES:
     case VAR_MATHRAX:
     case VAR_QUADRO:

@@ -112,7 +112,8 @@ void back_cb(lv_event_t *e)
 void tick_cb(lv_timer_t *t)
 {
     uint32_t now = lv_tick_get();
-    bool running = game_id() != STORE_NO_GAME && lv_screen_active() == screen_game() && !is_game_solved() && !is_game_paused() && !is_tour_open();
+    bool running = game_id() != STORE_NO_GAME && lv_screen_active() == screen_game() && !is_game_solved() && !is_game_paused() && !is_tour_open() &&
+                   !is_game_clock_held();   /* (a puzzle not on the screen yet: no time counted) */
     if (running) {
         game_set_elapsed_ms(game_elapsed_ms() + (now - game_last_tick()));
         update_timer_label();

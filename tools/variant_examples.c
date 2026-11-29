@@ -518,6 +518,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_PRIME:
     case VAR_CIRCLES:
     case VAR_HILO:
+    case VAR_MINMAX:
         sudoku_marks_text(g, marks, len);
         break;
     case VAR_SANDWICH:
@@ -627,7 +628,7 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
             printf(", \"rule\": \"%s\", \"with\": %d, \"mark\": %d, \"cell_first\": %s",
                    why == FIT_CONSEC ? "consec" : G->edge_kind == EDGE_KROPKI ? "kropki" : G->edge_kind == EDGE_XV ? "xv" :
                    G->edge_kind == EDGE_DIFF ? "diff" :
-                   G->edge_kind == EDGE_FORT ? "fortress" : "gt",
+                   G->edge_kind == EDGE_FORT ? "fortress" : G->edge_kind == EDGE_MINMAX ? "minmax" : "gt",
                    o, m, first ? "false" : "true");
             return;
         }

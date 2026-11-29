@@ -216,6 +216,7 @@ typedef struct {
     const char *regions;                /**< w*h region letters: thick lines between them (Jigsaw), may be NULL */
     const char *parity;                 /**< w*h: 'e' shaded, 'o' ring, 'f' grey (Fortress), 'p' green (a prime), 'n' ring (not
                                          *   a prime), 'c' a blue circle (Count Circles), 'l' blue (low) and 'h' ring (high: High-Low);
+                                         *   'M' grey (a maximum) and 'm' blue (a minimum: Local Min/Max);
                                          *   may be NULL */
     const char *cross;                  /**< w*h: 'x' = can't be the digit (Anti-Knight), may be NULL */
     const uint8_t *bars;                /**< pairs of cells with a bar, ends with 0xFF, may be NULL */
@@ -523,6 +524,11 @@ void game_set_id(uint16_t v);
  * @return lv_tick_get() then
  */
 uint32_t game_last_tick(void);
+/**
+ * @brief Whether a puzzle just opened and its clock waits for its first frame on the screen.
+ * @return true: not running yet
+ */
+bool is_game_clock_held(void);
 /**
  * @brief Sets it.
  * @param[in] v  lv_tick_get()

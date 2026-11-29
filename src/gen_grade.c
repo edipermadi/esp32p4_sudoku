@@ -1677,7 +1677,7 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->edge_kind == EDGE_DIFF) {
         return 18;    /* every pair 1 apart has its dot, and some others say how far */
     }
-    if (G->edge_kind == EDGE_FORT) {
+    if (G->edge_kind == EDGE_FORT || G->edge_kind == EDGE_MINMAX) {
         return 26;
     }
     if (G->edge_kind == EDGE_GT) {

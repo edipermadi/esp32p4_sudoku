@@ -246,7 +246,7 @@ void draw_edge_mark(lv_layer_t *layer, int kind, int m, bool down, int cx, int c
         l.align = LV_TEXT_ALIGN_CENTER;
         lv_area_t t = {.x1 = cx - 9, .y1 = cy - 9, .x2 = cx + 9, .y2 = cy + 10};
         lv_draw_label(layer, &l, &t);
-    } else if (kind == EDGE_GT) {
+    } else if (kind == EDGE_GT || kind == EDGE_MINMAX) {   /* (Local Min/Max: its signs as Greater-Than's) */
         lv_draw_line_dsc_t l;
         lv_draw_line_dsc_init(&l);
         l.color = C_ORANGE;

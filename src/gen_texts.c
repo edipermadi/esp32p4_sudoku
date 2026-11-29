@@ -14,7 +14,8 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
 {
     const int ek = variant == VAR_KROPKI ? EDGE_KROPKI : variant == VAR_XV ? EDGE_XV : variant == VAR_GT ? EDGE_GT : 0;
     if (!text || strlen(text) != 81 || (variant != VAR_EVENODD && variant != VAR_CONSEC && variant != VAR_FORTRESS &&
-                                        variant != VAR_DIAGCONSEC && variant != VAR_PRIME && variant != VAR_CIRCLES && variant != VAR_HILO && !ek)) {
+                                        variant != VAR_DIAGCONSEC && variant != VAR_PRIME && variant != VAR_CIRCLES && variant != VAR_HILO &&
+                                        variant != VAR_MINMAX && !ek)) {
         return false;
     }
     if (variant == VAR_DIAGCONSEC) {                /* corner marks; unmarked corners aren't 1 apart */
@@ -58,6 +59,44 @@ bool sudoku_geom_marks(int variant, const char *text, sudoku_geom_t *out)
                 out->allow[out->parity[c] ? o : c] &= (uint16_t)~(1u << 9);
             }
             out->edge[c] = EDGE_PACK(m[0], m[1]);
+        }
+        return true;
+    }
+    if (variant == VAR_MINMAX) {                    /* the marked cells, then each of their sides as a sign */
+        out->edge_kind = EDGE_MINMAX;
+        for (int c = 0; c < 81; c++) {
+            if (text[c] != 'x' && text[c] != 'n' && text[c] != '.') {
+                return false;
+            }
+            out->parity[c] = text[c] == 'x' ? PARITY_MAX : text[c] == 'n' ? PARITY_MIN : PARITY_NONE;
+        }
+        for (int c = 0; c < 81; c++) {
+            int m[2] = {0, 0};
+            for (int k = 0; k < 2; k++) {
+                const int o = k ? c + 9 : c + 1;
+                if ((!k && c % 9 == 8) || o > 80) {
+                    continue;
+                }
+                const int pc = out->parity[c], po = out->parity[o];
+                if (pc && pc == po) {
+                    return false;                   /* (two maxima side by side: neither is bigger) */
+                }
+                m[k] = pc == PARITY_MAX || po == PARITY_MIN ? MARK_MORE : pc == PARITY_MIN || po == PARITY_MAX ? MARK_LESS : 0;
+            }
+            out->edge[c] = EDGE_PACK(m[0], m[1]);
+        }
+        for (int c = 0; c < 81; c++) {              /* a maximum is never 1, its neighbours never 9; a minimum the other way */
+            const int nb[4] = {c % 9 ? c - 1 : -1, c % 9 < 8 ? c + 1 : -1, c > 8 ? c - 9 : -1, c < 72 ? c + 9 : -1};
+            const int p = out->parity[c];
+            if (!p) {
+                continue;
+            }
+            out->allow[c] &= (uint16_t)~(1u << (p == PARITY_MAX ? 1 : 9));
+            for (int j = 0; j < 4; j++) {
+                if (nb[j] >= 0) {
+                    out->allow[nb[j]] &= (uint16_t)~(1u << (p == PARITY_MAX ? 9 : 1));
+                }
+            }
         }
         return true;
     }
@@ -998,6 +1037,8 @@ bool sudoku_marks_text(const sudoku_geom_t *g, char *buf, int len)
     for (int c = 0; c < 81; c++) {
         if (g->edge_kind == EDGE_FORT) {
             buf[c] = g->parity[c] == PARITY_FORT ? 'f' : '.';
+        } else if (g->edge_kind == EDGE_MINMAX) {
+            buf[c] = g->parity[c] == PARITY_MAX ? 'x' : g->parity[c] == PARITY_MIN ? 'n' : '.';
         } else if (g->edge_kind) {
             buf[c] = (char)('0' + EDGE_RIGHT(g->edge[c]) + 3 * EDGE_DOWN(g->edge[c]));
         } else if (g->variant == VAR_CONSEC) {

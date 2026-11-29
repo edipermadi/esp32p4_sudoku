@@ -65,7 +65,8 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "jigsaw-6x6": "Jigsaw 6", "jigsaw-8x8": "Jigsaw 8",
          "weak-palindrome": "Weak", "calcudoku-killer": "Calcudoku", "jigsaw-5x5": "Jigsaw 5",
          "prime-sudoku": "Prime", "count-circles": "Count", "kropki-lines": "Kropki L",
-         "difference-dots": "Difference", "high-low": "High", "toroidal-sudoku": "Toroidal"}
+         "difference-dots": "Difference", "high-low": "High", "toroidal-sudoku": "Toroidal",
+         "local-min-max": "Local"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -202,6 +203,14 @@ def rule_words(d, vals, c, v, r):
         if d["parity"][c] == 3:
             return "it's grey, so it's bigger than the white %d in %s next to it" % (w, at)
         return "it's white, so it's smaller than the grey %d in %s next to it" % (w, at)
+    if rule == "minmax":                                    # Local Min/Max: a marked cell against a neighbour
+        if d["parity"][c] == 9:
+            return "it's a maximum (grey), so it's bigger than the %d in %s next to it" % (w, at)
+        if d["parity"][c] == 10:
+            return "it's a minimum (blue), so it's smaller than the %d in %s next to it" % (w, at)
+        if d["parity"][r["with"]] == 9:
+            return "it's next to the maximum (grey) %d in %s, so it's smaller than %d" % (w, at, w)
+        return "it's next to the minimum (blue) %d in %s, so it's bigger than %d" % (w, at, w)
     if rule == "gt":
         smaller = (r["mark"] == 1) == r["cell_first"]       # LESS: the left / top one is the smaller
         return "the sign says it's %s than the %d in %s" % ("smaller" if smaller else "bigger", w, at)
@@ -274,6 +283,12 @@ def rule_words(d, vals, c, v, r):
             if d["parity"][c] == 3:
                 return "it's grey, bigger than a white cell next to it, so it isn't 1"
             return "it's next to a grey cell, which is bigger, so it isn't 9"
+        if d.get("edge_kind") == 6:                         # Local Min/Max: the signs round a marked cell
+            if d["parity"][c] == 9:
+                return "it's a maximum (grey), bigger than its neighbours, so it isn't 1"
+            if d["parity"][c] == 10:
+                return "it's a minimum (blue), smaller than its neighbours, so it isn't 9"
+            return "the signs of the maxima and minima next to it keep it between %d and %d" % (r["lo"], r["hi"])
         if d.get("line_kind") == 3 and v == 5:              # German Whispers: no 5 on a line
             return "it's on a green line, and nothing is 5 or more away from a 5"
         if d.get("line_kind") == 17:                        # Pill Arrows: the pill's tens
@@ -1094,8 +1109,10 @@ def make_drawer(d, fonts):
                 bg = TINT_BG
             if d["parity"][c] == 1:
                 bg = EVEN_BG
-            if d["parity"][c] == 3:                         # Fortress: a grey cell
+            if d["parity"][c] in (3, 9):                    # Fortress: a grey cell; Local Min/Max: a maximum
                 bg = FORT_BG
+            if d["parity"][c] == 10:                        # Local Min/Max: a minimum (the board's blue)
+                bg = LOW_BG
             if d["parity"][c] == 4:                         # Prime Sudoku: a prime cell
                 bg = PRIME_BG
             if d["parity"][c] == 7:                         # High-Low: a low cell

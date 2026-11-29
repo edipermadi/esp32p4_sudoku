@@ -68,6 +68,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_PRIME:
     case VAR_CIRCLES:
     case VAR_HILO:
+    case VAR_MINMAX:
         key = sudoku_marks_text(G, extra, sizeof(extra)) ? "marks" : NULL;
         break;
     case VAR_THERMO:
@@ -206,6 +207,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_PRIME:
     case VAR_CIRCLES:
     case VAR_HILO:
+    case VAR_MINMAX:
         if (sudoku_marks_text(G, extra, sizeof(extra))) {
             marks = extra;
         }

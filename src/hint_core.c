@@ -607,8 +607,10 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
             int ek = geo->edge_kind;
             snprintf(tech, sizeof(tech), "%s around row %d, column %d%s leave it only %s. ",
                      ek == EDGE_KROPKI ? "The dots" : ek == EDGE_DIFF ? "The difference dots" : ek == EDGE_XV ? "The X and V marks" :
-                     ek == EDGE_FORT ? "The grey cells (bigger than their white neighbours)" : "The signs",
-                     c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT ? "" : " (and where there are none)", digs);
+                     ek == EDGE_FORT ? "The grey cells (bigger than their white neighbours)" :
+                     ek == EDGE_MINMAX ? "The maxima and minima (bigger or smaller than each neighbour)" : "The signs",
+                     c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT || ek == EDGE_MINMAX ? "" : " (and where there are none)",
+                     digs);
         }
     } else if (t->kind == TECH_CAGE) {              /* Killer: the cage's cells */
         int k = t->unit;

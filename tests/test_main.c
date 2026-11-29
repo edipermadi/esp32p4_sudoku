@@ -117,6 +117,14 @@ static bool is_solved_ok(const sudoku_geom_t *g, const uint8_t givens[81], const
             seen |= 1u << sol[line[i]];
         }
     }
+    for (int c = 0; g->variant == VAR_MINMAX && c < 81; c++) {   /* Local Min/Max: a mark beats (or loses to) every neighbour */
+        const int nb[4] = {c % 9 ? c - 1 : -1, c % 9 < 8 ? c + 1 : -1, c > 8 ? c - 9 : -1, c < 72 ? c + 9 : -1};
+        for (int j = 0; g->parity[c] && j < 4; j++) {
+            if (nb[j] >= 0 && (g->parity[c] == PARITY_MAX ? sol[c] <= sol[nb[j]] : sol[c] >= sol[nb[j]])) {
+                return false;
+            }
+        }
+    }
     for (int c = 0; g->variant == VAR_FORTRESS && c < 81; c++) {   /* Fortress: grey beats a white neighbour */
         for (int k = 0; k < 2; k++) {
             int o = k ? c + 9 : c + 1;
@@ -650,6 +658,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_PRIME:
     case VAR_CIRCLES:
     case VAR_HILO:
+    case VAR_MINMAX:
         sudoku_marks_text(g, marks, len);
         break;
     case VAR_SANDWICH:
@@ -815,7 +824,7 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
     tg = *b;
     const int v = b->variant;
     if (v == VAR_KROPKI || v == VAR_XV || v == VAR_GT || v == VAR_CONSEC || v == VAR_EVENODD || v == VAR_FORTRESS ||
-            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_DIFF) {
+            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_DIFF || v == VAR_MINMAX) {
         memset(tg.parity, 0, 81);
         memset(tg.consec, 0, 81);
         memset(tg.edge, 0, 81);
@@ -833,7 +842,7 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
                     continue;
                 }
                 const int a = canon_cell(t, 9, c), z = canon_cell(t, 9, o), lo = a < z ? a : z, hi = a + z - lo;
-                if (b->edge_kind == EDGE_GT && a != lo) {
+                if ((b->edge_kind == EDGE_GT || b->edge_kind == EDGE_MINMAX) && a != lo) {
                     m = 3 - m;                      /* (the sign turned round with its cells) */
                 }
                 if (v == VAR_CONSEC) {
@@ -1189,8 +1198,9 @@ static void test_canon(void)
                 tb.quad_dig[0][0] = (uint8_t)(tb.quad_dig[0][0] % 9 + 1);
             } else if (board.nmx) {
                 tb.mx_val[0]++;
-            } else if (v == VAR_EVENODD || v == VAR_FORTRESS || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO) {
-                tb.parity[0] = (uint8_t)(tb.parity[0] ? PARITY_NONE : v == VAR_FORTRESS ? PARITY_FORT : v == VAR_PRIME ? PARITY_PRIME
+            } else if (v == VAR_EVENODD || v == VAR_FORTRESS || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO ||
+                       v == VAR_MINMAX) {
+                tb.parity[0] = (uint8_t)(tb.parity[0] ? PARITY_NONE : v == VAR_MINMAX ? PARITY_MAX : v == VAR_FORTRESS ? PARITY_FORT : v == VAR_PRIME ? PARITY_PRIME
                                          : v == VAR_CIRCLES ? PARITY_CIRCLE : v == VAR_HILO ? PARITY_LOW : PARITY_EVEN);
             } else if (v == VAR_CONSEC) {
                 tb.consec[0] ^= CONSEC_RIGHT;

@@ -66,8 +66,10 @@ lv_color_t cell_base_bg(const sudoku_geom_t *geo, int i, bool given)
     lv_color_t bg = given ? C_CELL_GIVEN : C_CELL;
     if (geo->parity[i] == PARITY_EVEN) {
         bg = lv_color_mix(C_GRID_THIN, bg, 150);    /* Even-Odd: even cells shaded */
-    } else if (geo->parity[i] == PARITY_FORT) {
-        bg = lv_color_mix(C_GRID_THIN, bg, 190);    /* Fortress: grey cells, a little darker */
+    } else if (geo->parity[i] == PARITY_FORT || geo->parity[i] == PARITY_MAX) {
+        bg = lv_color_mix(C_GRID_THIN, bg, 190);    /* Fortress, Local Min/Max's maxima: grey cells, a little darker */
+    } else if (geo->parity[i] == PARITY_MIN) {
+        bg = lv_color_mix(lv_color_hex(0x3E7BFA), bg, 60);   /* Local Min/Max: minima shaded blue */
     } else if (geo->parity[i] == PARITY_LOW) {
         bg = lv_color_mix(lv_color_hex(0x3E7BFA), bg, 60);   /* High-Low: low cells shaded blue */
     } else if (geo->parity[i] == PARITY_PRIME) {
