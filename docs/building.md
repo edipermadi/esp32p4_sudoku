@@ -52,7 +52,7 @@ The `Makefile` at the top runs the same commands (arduino-cli from `PATH`, else 
 
 ## The flash layout
 
-`partitions.csv` in the sketch folder replaces the core's table when **Partition Scheme** is **Custom**. Only the first 16 MiB of the 32 MB flash can be mapped (read as code or data in place), because the esp32 core's prebuilt bootloader and ESP-IDF map flash with 24 bits: an app above 0x1000000 fails its check, which is why a 12.5 MB second slot never worked for updates. Plain reads and writes reach the upper 16 MiB, though (32-bit addresses, tested on the 4B's GD25Q256), so the avatars' skin-tone versions go there and the board reads them into PSRAM at start-up (about a second).
+`partitions.csv` in the sketch folder replaces the core's table when **Partition Scheme** is **Custom**. Only the first 16 MiB of the 32 MB flash can be mapped (read as code or data in place), because the esp32 core's prebuilt bootloader and ESP-IDF map flash with 24 bits: an app above 0x1000000 fails its check, which is why a 12.5 MB second slot never worked for updates. Plain reads and writes reach the upper 16 MiB, though (32-bit addresses, tested on the 4B's GD25Q256), so the avatars' skin-tone versions go there and the board reads them into PSRAM at start-up (0.8 s). It does that before the panel starts: those plain reads pause the CPU cache, and while the panel is lit that makes it flicker cyan (the same as writing the flash during an install, which darkens the screen).
 
 | Partition | Offset | Size | |
 |---|---|---|---|

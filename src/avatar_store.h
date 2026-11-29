@@ -19,8 +19,9 @@ enum {
 };
 
 /**
- * @brief At start-up, before the UI: maps the set's emoji if the flash holds them (else they're blank), and starts
- *        reading the skin-tone versions into PSRAM in the background (blank until they're in: about a second).
+ * @brief At start-up, before the panel starts: maps the set's emoji if the flash holds them (else they're blank),
+ *        and reads the skin-tone versions into PSRAM (a second or two; reading the flash past 16 MiB makes a lit
+ *        panel flicker).
  * @return true if the set's emoji are in flash
  */
 bool avatars_init(void);

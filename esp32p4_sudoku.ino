@@ -106,6 +106,7 @@ void setup()
     esp_reset_reason_t reset = esp_reset_reason();
     Serial.printf("Reset reason: %d\n", (int)reset);
 
+    avatars_init();                    /* the avatars' pixels: before the panel is lit (see avatars_init) */
     esp_err_t err = bsp_lvgl_start();
     if (err != ESP_OK) {
         Serial.printf("BSP init failed: %s\n", esp_err_to_name(err));
@@ -115,7 +116,6 @@ void setup()
     }
     Serial.printf("Panel: %s\n", bsp_display_panel_kind() == BSP_PANEL_JD9365 ? "JD9365DA" : "ST7703");
 
-    avatars_init();                    /* the avatars' pixels in flash (else blank until installed) */
     store_init();
     err = bsp_sdcard_host_init();     /* before Wi-Fi: they share the SDMMC host */
     if (err != ESP_OK) {

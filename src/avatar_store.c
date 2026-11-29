@@ -26,6 +26,7 @@
 #include "esp_heap_caps.h"
 #include "esp_partition.h"
 #include "esp_rom_crc.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -34,6 +35,7 @@ _Static_assert(AVATAR_BASE_COUNT == AVATAR_COUNT, "avatar_tones.h is for another
 #define AV_HEADER  16                   /**< a file's header, bytes */
 #define AV_ONE     (AVATAR_SIZE * AVATAR_SIZE * 3)  /**< bytes per avatar: RGB565, then alpha */
 #define AV_CHUNK   (64 * 1024)          /**< bytes read and written at a time */
+#define AV_BOUNCE  (16 * 1024)          /**< the toned versions' read: bytes at a time, through internal RAM */
 
 /** a file's header (16 bytes) */
 typedef struct {
@@ -155,38 +157,52 @@ static bool map_main(void)
 }
 
 /**
- * @brief Reads the toned versions into PSRAM (a task on core 0, at start-up and after an install): checked against
- *        their CRC, then the descriptors point at them.
- * @param[in] arg  unused
+ * @brief Reads the toned versions into PSRAM, checked against their CRC, then points the descriptors at them. Through a
+ *        small internal buffer: reads past 16 MiB are plain flash reads, which pause the cache, and with the panel
+ *        lit those make it flicker (cyan), so this runs before the panel starts (avatars_init()) or with the screen
+ *        dark (after an install).
  */
-static void tones_task(void *arg)
+static void tones_read(void)
 {
+    const int64_t t0 = esp_timer_get_time();
     const esp_partition_t *p = partition_with_set(AV_SET_TONES);
     const uint32_t n = set_bytes(AV_SET_TONES);
     uint8_t *px = p ? heap_caps_malloc(n, MALLOC_CAP_SPIRAM) : NULL;
+    uint8_t *buf = px ? heap_caps_malloc(AV_BOUNCE, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) : NULL;
     uint32_t crc = 0;
-    bool ok = px != NULL;
-    for (uint32_t at = 0; ok && at < n; at += AV_CHUNK) {
-        const uint32_t k = n - at < AV_CHUNK ? n - at : AV_CHUNK;
-        ok = esp_partition_read(p, AV_HEADER + at, px + at, k) == ESP_OK;
-        crc = esp_rom_crc32_le(crc, px + at, k);
+    bool ok = buf != NULL;
+    for (uint32_t at = 0; ok && at < n; at += AV_BOUNCE) {
+        const uint32_t k = n - at < AV_BOUNCE ? n - at : AV_BOUNCE;
+        ok = esp_partition_read(p, AV_HEADER + at, buf, k) == ESP_OK;
+        memcpy(px + at, buf, k);
+        crc = esp_rom_crc32_le(crc, buf, k);
     }
+    heap_caps_free(buf);
     if (ok && crc == avatar_tones_crc()) {
         s_pixels[AV_SET_TONES] = px;                /* (then the descriptors: a pointer each, read by LVGL as is) */
         point_images(AV_SET_TONES);
-        printf("avatars: %d skin-tone versions read from avatars_hi\n", AVATAR_TONED);
+        printf("avatars: %d skin-tone versions read from avatars_hi (%d ms)\n", AVATAR_TONED,
+               (int)((esp_timer_get_time() - t0) / 1000));
     } else {
         heap_caps_free(px);
         printf("avatars: no skin-tone versions (%s): avatar_tones.bin on the card installs them\n",
                !partition(AV_SET_TONES) ? "no avatars_hi partition: flash the board over USB" : "not in flash");
     }
+}
+
+/**
+ * @brief tones_read() as a task on core 0 (after an install, the screen dark).
+ * @param[in] arg  unused
+ */
+static void tones_task(void *arg)
+{
+    (void)arg;
+    tones_read();
     s_tones_loading = false;
     vTaskDelete(NULL);
 }
 
-/**
- * @brief Starts reading the toned versions in, unless that's under way or done.
- */
+/** @brief Starts tones_task(), unless it runs or the toned versions are in. */
 static void tones_load(void)
 {
     if (s_tones_loading || s_pixels[AV_SET_TONES]) {
@@ -218,13 +234,13 @@ bool avatars_init(void)
     }
     bool ok = map_main();
     point_images(AV_SET_MAIN);
-    point_images(AV_SET_TONES);                     /* (blank until tones_task() has them) */
+    point_images(AV_SET_TONES);                     /* (blank unless tones_read() has them) */
     if (ok) {
         printf("avatars: %d from the flash's avatars partition\n", AVATAR_COUNT);
     } else {
         printf("avatars: not in flash (partition missing or another set): blank; avatars.bin on the card installs them\n");
     }
-    tones_load();
+    tones_read();                                   /* (now, before the panel is lit: see tones_read()) */
     return ok;
 }
 
