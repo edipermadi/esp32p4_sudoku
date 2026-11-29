@@ -11,6 +11,7 @@
 
 static int pl_offset;                               /**< the page shown's first row */
 static int pl_total;                                /**< rows in all */
+static int pl_rows;                                 /**< rows on the page shown */
 static int64_t pl_row_solve[STATS_MAX_DAY_ROWS];    /**< each row's solves.id */
 static char pl_query[GAMEPLAYS_QUERY_LEN + 1];      /**< the search ("": none) */
 
@@ -21,7 +22,22 @@ bool gameplays_ask(int offset)
         pl_total = 0;
         return false;
     }
-    stats_db_query_plays(offset < 0 ? 0 : offset, pl_query);
+    stats_db_query_plays(offset < 0 ? 0 : offset, pl_query, 0, 0);
+    return true;
+}
+
+/* (documented in gameplays_list.h) */
+bool gameplays_page(int dir)
+{
+    const int offset = pl_offset + dir * STATS_MAX_DAY_ROWS;
+    if (!is_stats_db_ready() || offset < 0 || (dir > 0 && offset >= pl_total)) {
+        return false;
+    }
+    /* without a search, from the page shown's edge row (by id: as quick at the end as at the start); back to the
+     * first page: from the top, so games solved meanwhile show too */
+    const int64_t edge = dir > 0 ? pl_row_solve[pl_rows - 1] : pl_row_solve[0];
+    const bool keyset = !is_gameplays_search() && offset > 0 && pl_rows > 0 && edge > 0;
+    stats_db_query_plays(offset, pl_query, keyset ? edge : 0, keyset ? dir : 0);
     return true;
 }
 
@@ -61,6 +77,7 @@ const stats_plays_t *gameplays_take(void)
     }
     pl_offset = p->offset;
     pl_total = p->total;
+    pl_rows = p->n;
     for (int i = 0; i < p->n; i++) {
         pl_row_solve[i] = p->rows[i].solve_id;
     }

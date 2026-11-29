@@ -23,6 +23,7 @@ static SemaphoreHandle_t s_lock;                /**< guards the results handed t
 static volatile db_state_t s_state = ST_OFF;    /**< where the database is */
 static volatile bool s_working;                 /**< the worker is on a command (is_stats_db_busy()) */
 static volatile int s_solves = -1;              /**< rows in solves (all players), -1 unknown */
+static uint32_t s_solves_gen;                   /**< worker: bumped whenever solves may have changed (sdb_solves_gen()) */
 static sqlite3 *s_db;                           /**< the database (NULL: not open) */
 static int32_t s_player;                        /**< worker: who is playing (players.id) */
 static char s_message[96];                      /**< a message for the user (stats_db_take_message()) */
@@ -211,6 +212,7 @@ static void do_open_inner(open_seed_t *seed)
     sdb_load_cache();
     sdb_ach_backfill();                                 /* earned before this firmware: recorded quietly */
     s_solves = sdb_query_int("SELECT COUNT(*) FROM solves");
+    s_solves_gen++;
     int players = sdb_query_int("SELECT COUNT(*) FROM players");
     s_state = ST_READY;
     printf("stats_db: %s open, %d player%s, playing as \"%s\", %d solves logged\n", DB_PATH,
@@ -236,6 +238,7 @@ static void do_reset(open_seed_t *seed)
     s_state = ST_OFF;
     s_player = 0;
     s_solves = -1;
+    s_solves_gen++;
     if (seed) {
         seed->fresh = true;
     }
@@ -324,13 +327,13 @@ static void worker(void *arg)
             do_reset(c.seed);
             break;
         case CMD_DAY:
-            sdb_do_day(c.year, c.month, c.day);
+            sdb_do_day(c.year, c.month, c.day, (int)c.ival);
             break;
         case CMD_REPLAY:
             sdb_do_replay(c.solve_id);
             break;
         case CMD_PLAYS:
-            sdb_do_plays((int)c.ival, c.text);
+            sdb_do_plays((int)c.ival, c.text, c.solve_id, c.level);
             break;
         case CMD_GEN_ADD:
             sdb_do_gen_add();
@@ -389,6 +392,7 @@ static void worker(void *arg)
             break;
         case CMD_SQL:
             sdb_do_sql();
+            s_solves_gen++;                         /* (devctl's SQL may have changed anything) */
             break;
         case CMD_WEEK:
             sdb_do_week(c.text);
@@ -728,6 +732,7 @@ void sdb_set_player(int32_t id)
 void sdb_set_solves(int n)
 {
     s_solves = n;
+    s_solves_gen++;
 }
 
 /* (documented in stats_db_internal.h) */
@@ -736,6 +741,13 @@ void sdb_solve_counted(void)
     if (s_solves >= 0) {
         s_solves++;
     }
+    s_solves_gen++;
+}
+
+/* (documented in stats_db_internal.h) */
+uint32_t sdb_solves_gen(void)
+{
+    return s_solves_gen;
 }
 
 /* (documented in stats_db_internal.h) */

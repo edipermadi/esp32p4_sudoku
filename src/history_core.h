@@ -73,7 +73,7 @@ uint8_t history_day_count(int day);
 /** @name The day picked
  *  @{ */
 /**
- * @brief Picks a day, and asks for its games (with sudoku.db).
+ * @brief Picks a day, and asks for its games (with sudoku.db): the newest page of them.
  * @param[in] year   the year (0: none picked)
  * @param[in] month  1..12
  * @param[in] day    1..31
@@ -88,10 +88,25 @@ void history_pick(int year, int month, int day);
  */
 bool is_history_picked(int year, int month, int day);
 /**
- * @brief The day sudoku.db answered with; its rows' replays are kept.
+ * @brief The day sudoku.db answered with (a page of its games); its rows' replays and its place are kept.
  * @return it, or NULL if none arrived since the last call
  */
 const stats_day_t *history_take_day(void);
+/**
+ * @brief The page before or after of the day picked: asks for it.
+ * @param[in] dir  -1 newer games, +1 older ones
+ */
+void history_page(int dir);
+/**
+ * @brief Whether the day picked has newer games than the page shown.
+ * @return true: there are
+ */
+bool is_history_newer(void);
+/**
+ * @brief Whether the day picked has older games than the page shown.
+ * @return true: there are
+ */
+bool is_history_older(void);
 /**
  * @brief A row's solve, if it can be replayed (solved, with a move log).
  * @param[in] i  the row

@@ -30,6 +30,13 @@ extern "C" {
  */
 bool gameplays_ask(int offset);
 /**
+ * @brief Asks sudoku.db for the page before or after the one shown (Newer, Older): without a search, the rows next to
+ *        the page's edge row by id, so a page far down costs no more than the first.
+ * @param[in] dir  -1 newer, +1 older
+ * @return false without sudoku.db, or when there's no such page
+ */
+bool gameplays_page(int dir);
+/**
  * @brief Sets the search the next pages are of: every word must be in a solve's player, puzzle name, variant,
  *        level or day ("ana killer", "nov 2026", "gnome 2"); spaces at either end go.
  * @param[in] query  what was typed (NULL or "": no search, every solve)

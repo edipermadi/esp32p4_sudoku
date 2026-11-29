@@ -23,6 +23,8 @@ static void render_month(const stats_month_t *m);
 static void history_cal_draw_cb(lv_event_t *e);
 static void history_day_cb(lv_event_t *e);
 static void history_back_cb(lv_event_t *e);
+static void history_page_cb(lv_event_t *e);
+static void history_pager(lv_obj_t *list, const stats_day_t *d);
 
 static lv_obj_t *hz_cal;                  /**< the calendar */
 static lv_obj_t *hz_title;                /**< the day picked, or what to do */
@@ -61,8 +63,9 @@ static void history_hint(const char *text)
 }
 
 /**
- * @brief Shows a day: its date, and a card per game (who, the puzzle, solved or in progress, the
- *        times, mistakes, hints, no notes); a solve with a move log can be tapped to replay it.
+ * @brief Shows a day: its date, and a card per game, newest first (who, the puzzle, solved or in progress, the
+ *        times, mistakes, hints, no notes); a solve with a move log can be tapped to replay it. A day of more games
+ *        than a page has Newer and Older under them.
  * @param[in] d  the day
  */
 static void render_day(const stats_day_t *d)
@@ -131,12 +134,47 @@ static void render_day(const stats_day_t *d)
             lv_label_set_text(rp, LV_SYMBOL_PLAY "  Tap to replay");
         }
     }
-    if (d->total > d->n) {
-        char more[48];
-        snprintf(more, sizeof(more), "... and %d more", d->total - d->n);
-        lv_obj_t *l = make_label(hz_list, &lv_font_montserrat_14, C_MUTED);
-        lv_label_set_text(l, more);
+    if (d->total > STATS_MAX_DAY_ROWS) {
+        history_pager(hz_list, d);
     }
+    lv_obj_scroll_to_y(hz_list, 0, LV_ANIM_OFF);
+}
+
+/**
+ * @brief Under a day's games, when they don't fit a page: Newer, which ones these are ("41-80 of 1601"), Older.
+ * @param[in] list  the day's list
+ * @param[in] d     the day (this page of it)
+ */
+static void history_pager(lv_obj_t *list, const stats_day_t *d)
+{
+    lv_obj_t *row = lv_obj_create(list);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, LV_PCT(100), 60);
+    lv_obj_set_scrollable(row, false);
+    static const struct {
+        int dir;
+        const char *text;
+        lv_align_t align;
+    } B[2] = {{-1, LV_SYMBOL_LEFT "  Newer", LV_ALIGN_LEFT_MID}, {1, "Older  " LV_SYMBOL_RIGHT, LV_ALIGN_RIGHT_MID}};
+    for (int k = 0; k < 2; k++) {
+        lv_obj_t *b = make_btn(row, 0, 0, 170, 52, B[k].text, &lv_font_montserrat_18, history_page_cb,
+                               (void *)(intptr_t)B[k].dir);
+        lv_obj_align(b, B[k].align, 0, 0);
+        lv_obj_set_style_text_opa(lv_obj_get_child(b, 0), LV_OPA_40, LV_STATE_DISABLED);
+        lv_obj_set_state(b, LV_STATE_DISABLED, k ? !is_history_older() : !is_history_newer());
+    }
+    lv_obj_t *l = make_label(row, &lv_font_montserrat_16, C_MUTED);
+    lv_label_set_text_fmt(l, "%d-%d of %d", d->offset + 1, d->offset + d->n, d->total);
+    lv_obj_align(l, LV_ALIGN_CENTER, 0, 0);
+}
+
+/**
+ * @brief Newer / Older under a day's games: the page before or after.
+ * @param[in] e  the event (user data: -1 newer, +1 older)
+ */
+static void history_page_cb(lv_event_t *e)
+{
+    history_page((int)(intptr_t)lv_event_get_user_data(e));
 }
 
 /**
@@ -209,13 +247,14 @@ static void history_cal_draw_cb(lv_event_t *e)
 
     char txt[4];
     if (count > 99) {
-        snprintf(txt, sizeof(txt), "99");
+        snprintf(txt, sizeof(txt), "99+");          /* (a day's count is kept up to 255) */
     } else {
         snprintf(txt, sizeof(txt), "%u", (unsigned)count);
     }
     lv_area_t a;                                    /* the day number's text area */
     lv_draw_task_get_area(t, &a);
-    int w = txt[1] ? 24 : 18, h = 18;
+    const size_t len = strlen(txt);
+    int w = len > 2 ? 32 : len > 1 ? 24 : 18, h = 18;
     lv_area_t pill = {.x1 = a.x2 + 3, .y1 = a.y1 - 10, .x2 = a.x2 + 3 + w - 1, .y2 = a.y1 - 10 + h - 1};
 
     lv_draw_rect_dsc_t rd;

@@ -25,6 +25,22 @@ static lv_obj_t *pl_count;                /**< "1-40 of 120" */
 static lv_obj_t *pl_newer;                /**< Newer (the page before) */
 static lv_obj_t *pl_older;                /**< Older (the page after) */
 static lv_obj_t *pl_search;               /**< the magnifier: search (lit while a search's results show) */
+static lv_obj_t *pl_hint;                 /**< a line of text instead of the rows (loading, nothing yet, why not) */
+
+/** @brief A row's card, made once and filled in for each page (rebuilding 40 cards each page made Older feel slow). */
+typedef struct {
+    lv_obj_t *card;                       /**< the card (hidden when the page has fewer rows) */
+    lv_obj_t *badge;                      /**< its player's avatar or dot (remade only when the player's look changes) */
+    lv_obj_t *who;                        /**< "player   -   puzzle" */
+    lv_obj_t *what;                       /**< when, the time, mistakes, hints, no notes */
+    char player[STORE_NAME_LEN];          /**< whose badge it shows */
+    int avatar;                           /**< ... with this avatar (0: a dot) */
+    int color;                            /**< ... and colour */
+} plays_card_t;
+static plays_card_t pl_cards[STATS_MAX_DAY_ROWS];   /**< the cards (card NULL: not made yet) */
+
+static plays_card_t *plays_card(int i);
+static void plays_card_fill(plays_card_t *c, const stats_day_row_t *r);
 
 /**
  * @brief Replaces the list with a line of text (loading, nothing yet, why not).
@@ -32,11 +48,94 @@ static lv_obj_t *pl_search;               /**< the magnifier: search (lit while 
  */
 static void plays_hint(const char *text)
 {
-    lv_obj_clean(pl_list);
-    lv_obj_t *l = make_label(pl_list, &lv_font_montserrat_16, C_MUTED);
-    lv_obj_set_width(l, LV_PCT(100));
-    lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_WRAP);
-    lv_label_set_text(l, text);
+    for (int i = 0; i < STATS_MAX_DAY_ROWS && pl_cards[i].card; i++) {
+        lv_obj_set_hidden(pl_cards[i].card, true);
+    }
+    lv_label_set_text(pl_hint, text);
+    lv_obj_set_hidden(pl_hint, false);
+}
+
+/**
+ * @brief A row's card, made the first time it's needed: the badge's place, who and what, the play mark and MP4
+ *        (their taps carry the row).
+ * @param[in] i  the row, 0..STATS_MAX_DAY_ROWS-1
+ * @return it
+ */
+static plays_card_t *plays_card(int i)
+{
+    plays_card_t *c = &pl_cards[i];
+    if (c->card) {
+        return c;
+    }
+    lv_obj_t *card = c->card = lv_obj_create(pl_list);
+    lv_obj_set_size(card, LV_PCT(100), 76);
+    lv_obj_set_style_bg_color(card, C_CARD, 0);
+    lv_obj_set_style_bg_color(card, C_CARD2, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(card, 0, 0);
+    lv_obj_set_style_radius(card, 10, 0);
+    lv_obj_set_style_pad_hor(card, 16, 0);
+    lv_obj_set_scrollable(card, false);
+    lv_obj_add_event_cb(card, plays_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+    c->who = make_label(card, &lv_font_montserrat_18, C_TEXT);
+    lv_obj_align(c->who, LV_ALIGN_LEFT_MID, 44, -13);
+    c->what = make_label(card, &lv_font_montserrat_14, C_MUTED);
+    lv_obj_align(c->what, LV_ALIGN_LEFT_MID, 44, 14);
+    lv_obj_t *play = make_label(card, &lv_font_montserrat_24, C_ACCENT);
+    lv_label_set_text(play, LV_SYMBOL_PLAY);
+    lv_obj_align(play, LV_ALIGN_RIGHT_MID, 0, 0);
+    lv_obj_t *mp4 = make_btn(card, 0, 0, 96, 52, LV_SYMBOL_DOWNLOAD "  MP4", &lv_font_montserrat_16,
+                             plays_export_cb, (void *)(intptr_t)i);   /* save as a video */
+    lv_obj_set_style_bg_color(mp4, C_CARD2, 0);
+    lv_obj_align(mp4, LV_ALIGN_RIGHT_MID, -44, 0);
+    c->player[0] = 0;
+    c->avatar = c->color = -1;                      /* (no badge yet: plays_card_fill() makes it) */
+    return c;
+}
+
+/**
+ * @brief Fills a card in with a solve: who (its badge, remade only when the player's look changed), the puzzle,
+ *        when, the time, mistakes, hints, no notes.
+ * @param[in,out] c  the card
+ * @param[in] r      the solve
+ */
+static void plays_card_fill(plays_card_t *c, const stats_day_row_t *r)
+{
+    const stats_player_t *pl = player_find(0, r->player);
+    const int avatar = pl ? pl->avatar : 0, color = pl ? pl->color : 0;
+    if (!c->badge || strcmp(c->player, r->player) || avatar != c->avatar || color != c->color) {
+        if (c->badge) {
+            lv_obj_delete(c->badge);
+        }
+        c->badge = player_badge(c->card, pl, -1, AVATAR_SIZE, 12);
+        lv_obj_align(c->badge, LV_ALIGN_LEFT_MID, -4, 0);
+        snprintf(c->player, sizeof(c->player), "%s", r->player);
+        c->avatar = avatar;
+        c->color = color;
+    }
+    char name[40], took[16], when[40], line[128];
+    puzzle_name(r->puzzle, name, sizeof(name));
+    fmt_time(took, sizeof(took), r->seconds);
+    if (r->finished_at) {
+        time_t tt = (time_t)r->finished_at;
+        struct tm tm;
+        localtime_r(&tt, &tm);
+        strftime(when, sizeof(when), "%a %d %b %Y, %H:%M", &tm);
+    } else {
+        snprintf(when, sizeof(when), "Date unknown");
+    }
+    lv_label_set_text_fmt(c->who, "%s   -   %s", r->player, name);
+    snprintf(line, sizeof(line), "%s   -   %s   -   %u mistake%s", when, took,
+             (unsigned)r->mistakes, r->mistakes == 1 ? "" : "s");
+    if (r->hints) {
+        size_t len = strlen(line);
+        snprintf(line + len, sizeof(line) - len, "   -   %u hint%s", (unsigned)r->hints, r->hints == 1 ? "" : "s");
+    }
+    if (r->flags & GAME_FLAG_NO_NOTES) {
+        size_t len = strlen(line);
+        snprintf(line + len, sizeof(line) - len, "   -   no notes");
+    }
+    lv_label_set_text(c->what, line);
+    lv_obj_set_hidden(c->card, false);
 }
 
 /**
@@ -85,55 +184,15 @@ static void render_plays(const stats_plays_t *p)
     } else {
         lv_label_set_text_fmt(pl_count, "%d-%d of %d%s", p->offset + 1, p->offset + p->n, p->total,
                               p->searched ? " found" : "");
-        lv_obj_clean(pl_list);
-    }
-    for (int i = 0; i < p->n; i++) {
-        const stats_day_row_t *r = &p->rows[i];
-        lv_obj_t *card = lv_obj_create(pl_list);
-        lv_obj_set_size(card, LV_PCT(100), 76);
-        lv_obj_set_style_bg_color(card, C_CARD, 0);
-        lv_obj_set_style_bg_color(card, C_CARD2, LV_STATE_PRESSED);
-        lv_obj_set_style_border_width(card, 0, 0);
-        lv_obj_set_style_radius(card, 10, 0);
-        lv_obj_set_style_pad_hor(card, 16, 0);
-        lv_obj_set_scrollable(card, false);
-        lv_obj_add_event_cb(card, plays_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
-
-        char name[40], took[16], when[40], line[128];
-        puzzle_name(r->puzzle, name, sizeof(name));
-        fmt_time(took, sizeof(took), r->seconds);
-        if (r->finished_at) {
-            time_t tt = (time_t)r->finished_at;
-            struct tm tm;
-            localtime_r(&tt, &tm);
-            strftime(when, sizeof(when), "%a %d %b %Y, %H:%M", &tm);
-        } else {
-            snprintf(when, sizeof(when), "Date unknown");
+        lv_obj_set_hidden(pl_hint, true);
+        /* (the cards are kept and filled in again: making 40 new ones each page kept the UI busy) */
+        for (int i = 0; i < STATS_MAX_DAY_ROWS; i++) {
+            if (i < p->n) {
+                plays_card_fill(plays_card(i), &p->rows[i]);
+            } else if (pl_cards[i].card) {
+                lv_obj_set_hidden(pl_cards[i].card, true);
+            }
         }
-        lv_obj_align(player_badge(card, player_find(0, r->player), -1, AVATAR_SIZE, 12), LV_ALIGN_LEFT_MID, -4, 0);
-        lv_obj_t *who = make_label(card, &lv_font_montserrat_18, C_TEXT);
-        lv_label_set_text_fmt(who, "%s   -   %s", r->player, name);
-        lv_obj_align(who, LV_ALIGN_LEFT_MID, 44, -13);
-        lv_obj_t *what = make_label(card, &lv_font_montserrat_14, C_MUTED);
-        snprintf(line, sizeof(line), "%s   -   %s   -   %u mistake%s", when, took,
-                 (unsigned)r->mistakes, r->mistakes == 1 ? "" : "s");
-        if (r->hints) {
-            size_t len = strlen(line);
-            snprintf(line + len, sizeof(line) - len, "   -   %u hint%s", (unsigned)r->hints, r->hints == 1 ? "" : "s");
-        }
-        if (r->flags & GAME_FLAG_NO_NOTES) {
-            size_t len = strlen(line);
-            snprintf(line + len, sizeof(line) - len, "   -   no notes");
-        }
-        lv_label_set_text(what, line);
-        lv_obj_align(what, LV_ALIGN_LEFT_MID, 44, 14);
-        lv_obj_t *play = make_label(card, &lv_font_montserrat_24, C_ACCENT);
-        lv_label_set_text(play, LV_SYMBOL_PLAY);
-        lv_obj_align(play, LV_ALIGN_RIGHT_MID, 0, 0);
-        lv_obj_t *mp4 = make_btn(card, 0, 0, 96, 52, LV_SYMBOL_DOWNLOAD "  MP4", &lv_font_montserrat_16,
-                                 plays_export_cb, (void *)(intptr_t)i);   /* save as a video */
-        lv_obj_set_style_bg_color(mp4, C_CARD2, 0);
-        lv_obj_align(mp4, LV_ALIGN_RIGHT_MID, -44, 0);
     }
     lv_obj_scroll_to_y(pl_list, 0, LV_ANIM_OFF);
     plays_pager_update();
@@ -158,8 +217,7 @@ void plays_ask(int offset)
  */
 static void plays_page_cb(lv_event_t *e)
 {
-    int dir = (int)(intptr_t)lv_event_get_user_data(e);   /* -1 newer, +1 older */
-    plays_ask(gameplays_offset() + dir * STATS_MAX_DAY_ROWS);
+    gameplays_page((int)(intptr_t)lv_event_get_user_data(e));   /* -1 newer, +1 older */
 }
 
 /** @brief The magnifier: lit (accent, white icon) while a search is on. */
@@ -236,6 +294,10 @@ void build_plays(void)
     lv_obj_set_flex_flow(pl_list, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(pl_list, 8, 0);
     lv_obj_set_scroll_dir(pl_list, LV_DIR_VER);
+    memset(pl_cards, 0, sizeof(pl_cards));          /* (a rebuild, the theme changed: new cards when needed) */
+    pl_hint = make_label(pl_list, &lv_font_montserrat_16, C_MUTED);
+    lv_obj_set_width(pl_hint, LV_PCT(100));
+    lv_label_set_long_mode(pl_hint, LV_LABEL_LONG_MODE_WRAP);
 
     pl_newer = make_btn(scr_plays, 12, SCR_W - 62, 200, 52, LV_SYMBOL_LEFT "  Newer", &lv_font_montserrat_18,
                         plays_page_cb, (void *)(intptr_t)-1);

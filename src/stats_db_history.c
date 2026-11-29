@@ -55,7 +55,7 @@ void sdb_do_month(int year, int month)
 }
 
 /* (documented in stats_db_internal.h) */
-void sdb_do_plays(int offset, const char *query)
+void sdb_do_plays(int offset, const char *query, int64_t anchor, int dir)
 {
     static stats_plays_t *p;
     if (!p) {
@@ -70,22 +70,32 @@ void sdb_do_plays(int offset, const char *query)
     memset(p, 0, sizeof(*p));
     p->offset = offset < 0 ? 0 : offset;
     const bool search = query && query[strspn(query, " ")];
+    /* a page next to the one shown, without a search: the 40 before (older) or after (newer) its edge row, by id,
+     * so it costs the same however deep it is (OFFSET walks every row above it) */
+    const bool keyset = !search && anchor > 0 && dir;
     sqlite3_stmt *st;
     /* every solve with a move log, newest first, with what its puzzle's name is made of (a puzzle made on the board:
      * generated; an imported one: its collection); a search reads them all and keeps the page of those that match */
-    if (sdb_db() && sqlite3_prepare_v2(sdb_db(),
-                                       "SELECT s.started_at, s.finished_at, p.name, s.puzzle, s.seconds, s.mistakes, s.hints, s.id,"
-                                       " s.flags, g.variant, g.level, g.source, g.number, g.day, i.name, s.puzzle - ?3 - i.first_id + 1"
-                                       " FROM solves s JOIN players p ON p.id = s.player_id"
-                                       " LEFT JOIN generated g ON s.puzzle >= ?3 AND s.puzzle < ?4 AND g.id = s.puzzle - ?3"
-                                       " LEFT JOIN imported i ON s.puzzle >= ?3 AND s.puzzle < ?4 AND s.puzzle - ?3 >= i.first_id"
-                                       " AND s.puzzle - ?3 < i.first_id + i.count"
-                                       " WHERE s.moves IS NOT NULL ORDER BY s.id DESC LIMIT ?1 OFFSET ?2",
-                                       -1, &st, NULL) == SQLITE_OK) {
+    char sql[900];
+    snprintf(sql, sizeof(sql), "%s%s",
+             "SELECT s.started_at, s.finished_at, p.name, s.puzzle, s.seconds, s.mistakes, s.hints, s.id,"
+             " s.flags, g.variant, g.level, g.source, g.number, g.day, i.name, s.puzzle - ?3 - i.first_id + 1"
+             " FROM solves s JOIN players p ON p.id = s.player_id"
+             " LEFT JOIN generated g ON s.puzzle >= ?3 AND s.puzzle < ?4 AND g.id = s.puzzle - ?3"
+             " LEFT JOIN imported i ON s.puzzle >= ?3 AND s.puzzle < ?4 AND s.puzzle - ?3 >= i.first_id"
+             " AND s.puzzle - ?3 < i.first_id + i.count WHERE s.moves IS NOT NULL",
+             !keyset ? " ORDER BY s.id DESC LIMIT ?1 OFFSET ?2"
+             : dir > 0 ? " AND s.id < ?5 ORDER BY s.id DESC LIMIT ?1"
+             : " AND s.id > ?5 ORDER BY s.id ASC LIMIT ?1");   /* (newer: the nearest first; turned round below) */
+    if (sdb_db() && sqlite3_prepare_v2(sdb_db(), sql, -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_int(st, 1, search ? -1 : STATS_MAX_DAY_ROWS);
-        sqlite3_bind_int(st, 2, search ? 0 : p->offset);
         sqlite3_bind_int(st, 3, PUZZLE_GEN_BASE);
         sqlite3_bind_int(st, 4, PUZZLE_GEN_RAM_BASE);
+        if (keyset) {
+            sqlite3_bind_int64(st, 5, anchor);
+        } else {
+            sqlite3_bind_int(st, 2, search ? 0 : p->offset);
+        }
         while (sqlite3_step(st) == SQLITE_ROW) {
             const char *name = (const char *)sqlite3_column_text(st, 2);
             if (search) {
@@ -120,9 +130,19 @@ void sdb_do_plays(int offset, const char *query)
             r->flags = (uint32_t)sqlite3_column_int64(st, 8);
         }
         sqlite3_finalize(st);
-        if (!search) {
-            p->total = sdb_query_int("SELECT COUNT(*) FROM solves WHERE moves IS NOT NULL");
-            p->total = p->total < 0 ? 0 : p->total;
+        for (int i = 0; keyset && dir < 0 && i < p->n / 2; i++) {   /* newer ones came oldest first: newest first */
+            const stats_day_row_t t = p->rows[i];
+            p->rows[i] = p->rows[p->n - 1 - i];
+            p->rows[p->n - 1 - i] = t;
+        }
+        if (!search) {                              /* (counted again only when solves changed) */
+            static int total = -1;
+            static uint32_t total_gen;
+            if (total < 0 || total_gen != sdb_solves_gen()) {
+                total = sdb_query_int("SELECT COUNT(*) FROM solves WHERE moves IS NOT NULL");
+                total_gen = sdb_solves_gen();
+            }
+            p->total = total < 0 ? 0 : total;
         }
     }
     p->searched = search;
@@ -133,25 +153,25 @@ void sdb_do_plays(int offset, const char *query)
 }
 
 /* (documented in stats_db_internal.h) */
-void sdb_do_day(int year, int month, int day)
+void sdb_do_day(int year, int month, int day, int offset)
 {
     static stats_day_t d;
     memset(&d, 0, sizeof(d));
     d.year = year;
     d.month = month;
     d.day = day;
+    d.offset = offset < 0 ? 0 : offset;
     char ymd[12];
     snprintf(ymd, sizeof(ymd), "%04d-%02d-%02d", year, month, day);
     sqlite3_stmt *st;
     if (sdb_db() && sqlite3_prepare_v2(sdb_db(),
                                        "SELECT started, finished, player, puzzle, seconds, mistakes, in_progress, hints, solve_id, has_moves, flags"
                                        " FROM ("
-                                       HISTORY_EVENTS ") WHERE date(t, 'unixepoch', 'localtime') = ?1 ORDER BY t",
+                                       HISTORY_EVENTS ") WHERE date(t, 'unixepoch', 'localtime') = ?1 ORDER BY t DESC",
                                        -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, ymd, -1, SQLITE_STATIC);
-        while (sqlite3_step(st) == SQLITE_ROW) {
-            d.total++;
-            if (d.n >= STATS_MAX_DAY_ROWS) {
+        while (sqlite3_step(st) == SQLITE_ROW) {       /* (all of them counted; the page's kept) */
+            if (d.total++ < d.offset || d.n >= STATS_MAX_DAY_ROWS) {
                 continue;
             }
             stats_day_row_t *r = &d.rows[d.n++];
@@ -176,9 +196,9 @@ void sdb_do_day(int year, int month, int day)
 }
 
 /* (documented in stats_db.h) */
-void stats_db_query_plays(int offset, const char *query)
+void stats_db_query_plays(int offset, const char *query, int64_t anchor, int dir)
 {
-    cmd_t c = {.type = CMD_PLAYS, .ival = offset};
+    cmd_t c = {.type = CMD_PLAYS, .ival = offset, .solve_id = anchor, .level = dir};
     snprintf(c.text, sizeof(c.text), "%s", query ? query : "");
     sdb_send(&c);
 }
@@ -223,9 +243,9 @@ bool stats_db_take_month(stats_month_t *out)
 }
 
 /* (documented in stats_db.h) */
-void stats_db_query_day(int year, int month, int day)
+void stats_db_query_day(int year, int month, int day, int offset)
 {
-    cmd_t c = {.type = CMD_DAY, .year = year, .month = month, .day = day};
+    cmd_t c = {.type = CMD_DAY, .year = year, .month = month, .day = day, .ival = offset < 0 ? 0 : offset};
     sdb_send(&c);
 }
 

@@ -18,6 +18,8 @@ static int hz_sel_year;                   /**< the day picked: its year (0: none
 static int hz_sel_month;                  /**< ... its month */
 static int hz_sel_day;                    /**< ... its day */
 static int64_t hz_row_solve[STATS_MAX_DAY_ROWS];   /**< each row's solve to replay (0: none) */
+static int hz_day_offset;                 /**< the page of the day shown: its first game (0: the newest) */
+static int hz_day_total;                  /**< the day shown's games in all */
 
 /**
  * @brief Asks sudoku.db for a month's games.
@@ -109,9 +111,31 @@ void history_pick(int year, int month, int day)
     hz_sel_year = year;
     hz_sel_month = month;
     hz_sel_day = day;
+    hz_day_offset = hz_day_total = 0;
     if (year && is_stats_db_ready()) {
-        stats_db_query_day(year, month, day);
+        stats_db_query_day(year, month, day, 0);
     }
+}
+
+/* (documented in history_core.h) */
+void history_page(int dir)
+{
+    const int offset = hz_day_offset + dir * STATS_MAX_DAY_ROWS;
+    if (hz_sel_year && is_stats_db_ready() && offset >= 0 && offset < hz_day_total) {
+        stats_db_query_day(hz_sel_year, hz_sel_month, hz_sel_day, offset);
+    }
+}
+
+/* (documented in history_core.h) */
+bool is_history_newer(void)
+{
+    return hz_day_offset > 0;
+}
+
+/* (documented in history_core.h) */
+bool is_history_older(void)
+{
+    return hz_day_offset + STATS_MAX_DAY_ROWS < hz_day_total;
 }
 
 /* (documented in history_core.h) */
@@ -127,6 +151,8 @@ const stats_day_t *history_take_day(void)
     if (!stats_db_take_day(&d)) {
         return NULL;
     }
+    hz_day_offset = d.offset;
+    hz_day_total = d.total;
     for (int i = 0; i < d.n; i++) {
         const stats_day_row_t *r = &d.rows[i];
         hz_row_solve[i] = !r->in_progress && r->has_moves && r->solve_id ? r->solve_id : 0;   /* tap to watch it again */

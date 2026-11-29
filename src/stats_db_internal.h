@@ -167,11 +167,11 @@ typedef struct {
     int64_t started;            /**< CMD_SOLVE: started, Unix time, 0 = unknown */
     uint8_t *blob;              /**< CMD_SOLVE: packed move log; CMD_IMPORT_FILE: the path (malloc'd, freed by the worker) */
     int blob_bytes;             /**< its size */
-    int64_t solve_id;           /**< CMD_REPLAY */
-    int level;                  /**< CMD_QUERY */
+    int64_t solve_id;           /**< CMD_REPLAY; CMD_PLAYS: the row the page is next to (0: by offset) */
+    int level;                  /**< CMD_QUERY; CMD_PLAYS: +1 the older page, -1 the newer one */
     int year;                   /**< CMD_MONTH, CMD_DAY */
     int month;                  /**< CMD_MONTH, CMD_DAY */
-    int day;                    /**< CMD_DAY */
+    int day;                    /**< CMD_DAY (its page: ival, the first game) */
     open_seed_t *seed;          /**< CMD_OPEN */
     char key[24];               /**< CMD_SET */
     bool is_text;               /**< CMD_SET: text holds the value (else ival) */
@@ -308,6 +308,12 @@ void sdb_set_player(int32_t id);
 void sdb_set_solves(int n);
 /** @brief Counts one more solve (if the count is known). */
 void sdb_solve_counted(void);
+/**
+ * @brief The solves table's change count: bumped on a solve, a player's solves deleted, an open or reset, and
+ *        devctl's SQL, so a count worked out from it can be kept until it moves (Gameplays' total).
+ * @return it
+ */
+uint32_t sdb_solves_gen(void);
 /**
  * @brief Whether the worker has been started (stats_db_start()).
  * @return true: its queue exists
@@ -647,12 +653,13 @@ void sdb_do_solved_list(void);
 
 /* ---- stats_db_history.c */
 /**
- * @brief CMD_DAY: who played what on a day (stats_db_take_day()).
- * @param[in] year   the year
- * @param[in] month  1..12
- * @param[in] day    1..31
+ * @brief CMD_DAY: who played what on a day, a page of it newest first (stats_db_take_day()).
+ * @param[in] year    the year
+ * @param[in] month   1..12
+ * @param[in] day     1..31
+ * @param[in] offset  the page's first game (0: the newest)
  */
-void sdb_do_day(int year, int month, int day);
+void sdb_do_day(int year, int month, int day, int offset);
 /** @brief CMD_INSIGHTS: the mistake insights (stats_db_take_insights()). */
 void sdb_do_insights(void);
 /**
@@ -664,10 +671,13 @@ void sdb_do_month(int year, int month);
 /**
  * @brief CMD_PLAYS: a page of recorded solves, newest first (Gameplays); with a search, a page of those that match
  *        (is_plays_search_match()).
- * @param[in] offset  the first row
+ * @param[in] offset  the first row (with an anchor: only the page's place, for the caller)
  * @param[in] query   what was typed ("" or only spaces: every solve)
+ * @param[in] anchor  no search: the page is the one next to this row (solves.id), found by id rather than skipping
+ *                    offset rows; 0: by offset
+ * @param[in] dir     with anchor: +1 the older rows below it, -1 the newer ones above
  */
-void sdb_do_plays(int offset, const char *query);
+void sdb_do_plays(int offset, const char *query, int64_t anchor, int dir);
 /**
  * @brief CMD_WEEK: a weekly challenge (stats_db_take_week()).
  * @param[in] monday  its Monday, 'YYYY-MM-DD'

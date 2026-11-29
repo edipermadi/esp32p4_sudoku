@@ -628,9 +628,10 @@ typedef struct {
     int year;                            /**< the day */
     int month;                           /**< ... */
     int day;                             /**< ... */
-    int n;                               /**< rows here */
+    int offset;                          /**< the first row's place among the day's games (a page of them) */
+    int n;                               /**< rows here: offset..offset+n-1 */
     int total;                           /**< rows that day (n <= STATS_MAX_DAY_ROWS) */
-    stats_day_row_t rows[STATS_MAX_DAY_ROWS];   /**< oldest first */
+    stats_day_row_t rows[STATS_MAX_DAY_ROWS];   /**< newest first */
 } stats_day_t;
 
 /**
@@ -646,12 +647,13 @@ void stats_db_query_month(int year, int month);
  */
 bool stats_db_take_month(stats_month_t *out);
 /**
- * @brief Asks who played what on a day (stats_db_take_day()).
- * @param[in] year   the year
- * @param[in] month  1..12
- * @param[in] day    1..31
+ * @brief Asks who played what on a day (stats_db_take_day()): a page of STATS_MAX_DAY_ROWS games, newest first.
+ * @param[in] year    the year
+ * @param[in] month   1..12
+ * @param[in] day     1..31
+ * @param[in] offset  the page's first game (0: the newest)
  */
-void stats_db_query_day(int year, int month, int day);
+void stats_db_query_day(int year, int month, int day, int offset);
 /**
  * @brief The day asked for.
  * @param[out] out  gets it
@@ -1138,10 +1140,13 @@ bool stats_db_sql(const char *sql, char *out, size_t cap, stats_sql_result_t *r)
 /**
  * @brief Asks for a page of Gameplays (stats_db_take_plays()): every solve with a move log, or those a search
  *        matches (who played, the puzzle's name, its variant and level, the day: plays_search_core.h).
- * @param[in] offset  the first row
+ * @param[in] offset  the first row (with an anchor: the page's place, handed back in stats_plays_t.offset)
  * @param[in] query   what was typed, at most STORE_TZ_LEN - 1 characters; NULL or "": no search
+ * @param[in] anchor  no search: the page is the one next to this row (solves.id) of the page shown, found by id (the
+ *                    same cost however deep); 0: by offset
+ * @param[in] dir     with anchor: +1 the older page (rows below it), -1 the newer one (above it)
  */
-void stats_db_query_plays(int offset, const char *query);
+void stats_db_query_plays(int offset, const char *query, int64_t anchor, int dir);
 /**
  * @brief The page asked for.
  * @param[out] out  gets it

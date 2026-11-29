@@ -357,6 +357,11 @@ enum { AV_CELL = 56, AV_COLS = 8 };
 /* the Statistics screen, top down: Home, the title, the player and the ⋮ menu; levels | table */
 #define X_DD_W    300                               /**< the player list's width, left of the ⋮ menu in the title row */
 #define X_BODY_Y  72                                /**< the level column and the pane, under the title row */
+#define X_COLL_W  196                               /**< Statistics' level column: narrower than the Puzzles one
+                                                         (COLL_W), its counts under the names */
+#define X_PANE_X  (12 + X_COLL_W + 12)              /**< Statistics' pane: its left edge */
+#define X_PANE_W  (SCR_W - X_PANE_X - 12)           /**< ... and its width (488) */
+#define X_TABLE_BAR 8                               /**< the table's right edge kept clear of its scrollbar */
 
 /* one settings row: a card with a title + hint on the left; returns the card
  * so the caller can put a control on its right */
