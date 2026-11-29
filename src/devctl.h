@@ -55,6 +55,10 @@ extern "C" {
  *                             row; the numbers after "fill" in pairs, any separators:
  *                             "fill 12:5 13:7", "fill (12,5),(13,7)"); all or nothing
  *                             -> "OK fill <entered>" or "ERR fill: <why>"
+ *   type <text>               text (spaces too) into the box of the on-screen keyboard showing,
+ *                             as if typed -> "OK type <added> \"<the box now>\"" or "ERR type: ..."
+ *   key <enter|ok|backspace|clear|cancel>   a key of that keyboard (enter: its OK key, the
+ *                             dialog's OK) -> "OK key <name>" or "ERR key: ..."
  *   heap [1]                  -> "HEAP internal <free>, largest <n>, ...; dma ...; psram ..." (1: per region too)
  *   genbench <variant|all> [level|all] [n]   the puzzle generator's time: n puzzles (default 5,
  *                             at most 200) of each, fixed seeds, on the worker core, the CPU at

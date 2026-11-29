@@ -1,8 +1,8 @@
 /**
  * @file ui_remote.c
  * @ingroup ui_sudoku
- * @brief What serial control (devctl) asks of the UI: digits typed into the game, the game as text, which
- *        screen is shown, what is using the card, the Benchmarking panel.
+ * @brief What serial control (devctl) asks of the UI: digits typed into the game, text and keys into the on-screen
+ *        keyboard, the game as text, which screen is shown, what is using the card, the Benchmarking panel.
  */
 #include "ui_internal.h"
 
@@ -217,5 +217,81 @@ bool sudoku_ui_state(sudoku_ui_state_t *st, char board[82])
     st->seconds = (game_elapsed_ms() + 500) / 1000;
     st->mistakes = game_mistakes();
     st->hints = game_hints();
+    return true;
+}
+
+/**
+ * @brief The on-screen keyboard showing, searched for under an object: the last one found, as the newest dialog is on
+ *        top.
+ * @param[in] obj  where to look (and under it)
+ * @return it, or NULL
+ */
+static lv_obj_t *find_keyboard(lv_obj_t *obj)
+{
+    if (!obj || lv_obj_is_hidden(obj)) {
+        return NULL;
+    }
+    lv_obj_t *found = lv_obj_check_type(obj, &lv_keyboard_class) ? obj : NULL;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(obj); i++) {
+        lv_obj_t *k = find_keyboard(lv_obj_get_child(obj, (int32_t)i));
+        found = k ? k : found;
+    }
+    return found;
+}
+
+/**
+ * @brief The keyboard showing (on the top layer, else on the screen) and its text box.
+ * @param[out] ta  gets the box (NULL: none)
+ * @return the keyboard, or NULL when there's none or it has no box
+ */
+static lv_obj_t *keyboard_box(lv_obj_t **ta)
+{
+    lv_obj_t *kb = find_keyboard(lv_layer_top());
+    kb = kb ? kb : find_keyboard(lv_screen_active());
+    *ta = kb ? lv_keyboard_get_textarea(kb) : NULL;
+    return kb && *ta ? kb : NULL;
+}
+
+/** @brief Why sudoku_ui_type() / sudoku_ui_key() found nothing to type into. */
+#define NO_KEYBOARD "no on-screen keyboard showing (open a search, a name or a password box first)"
+
+/* (documented in ui_sudoku.h) */
+int sudoku_ui_type(const char *text, char *out, size_t out_n)
+{
+    lv_obj_t *ta;
+    if (!keyboard_box(&ta)) {
+        snprintf(out, out_n, NO_KEYBOARD);
+        return -1;
+    }
+    const size_t before = strlen(lv_textarea_get_text(ta));
+    lv_textarea_add_text(ta, text);                 /* (as typed: the box's length limit and accepted characters hold) */
+    const char *now = lv_textarea_get_text(ta);
+    snprintf(out, out_n, "%s", now);
+    return (int)(strlen(now) - before);
+}
+
+/* (documented in ui_sudoku.h) */
+bool sudoku_ui_key(const char *name, char *why, size_t why_n)
+{
+    lv_obj_t *ta, *kb = keyboard_box(&ta);
+    if (!kb) {
+        snprintf(why, why_n, NO_KEYBOARD);
+        return false;
+    }
+    if (!strcmp(name, "enter") || !strcmp(name, "ok")) {
+        /* as the keyboard's OK key: READY to the keyboard (the dialogs listen there), then to its box if still there */
+        if (lv_obj_send_event(kb, LV_EVENT_READY, NULL) == LV_RESULT_OK && lv_obj_is_valid(ta)) {
+            lv_obj_send_event(ta, LV_EVENT_READY, NULL);
+        }
+    } else if (!strcmp(name, "cancel")) {
+        lv_obj_send_event(kb, LV_EVENT_CANCEL, NULL);
+    } else if (!strcmp(name, "backspace")) {
+        lv_textarea_delete_char(ta);
+    } else if (!strcmp(name, "clear")) {
+        lv_textarea_set_text(ta, "");
+    } else {
+        snprintf(why, why_n, "enter (or ok), backspace, clear or cancel");
+        return false;
+    }
     return true;
 }

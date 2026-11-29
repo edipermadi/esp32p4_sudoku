@@ -138,6 +138,14 @@ static void run(char *line)
         devctl_colldel(line);
         return;
     }
+    if (!strcmp(cmd, "type")) {                    /* type <text>: into the on-screen keyboard's box */
+        devctl_type(line);
+        return;
+    }
+    if (!strcmp(cmd, "key")) {                     /* key enter|backspace|clear|cancel: a key of that keyboard */
+        devctl_key(line);
+        return;
+    }
     if (!strcmp(cmd, "open")) {                    /* open builtin|saved|imported <name> <n> (serial only) */
         devctl_open(line);
         return;

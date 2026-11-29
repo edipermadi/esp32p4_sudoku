@@ -22,6 +22,10 @@ Commands (on the command line, or one per line in a script; # starts a comment):
     fill CELL:DIGIT ...     enter digits in the game shown, as if typed (cells 0-80, row by
                             row; any separators: "fill 12:5 13:7" or "fill (12,5), (13,7)");
                             all or nothing: a given, a cell off the board or no game -> ERR
+    type TEXT               add TEXT (spaces too) to the box of the on-screen keyboard showing
+                            (search, name, password), as if typed; ";" ends it
+    key enter|backspace|clear|cancel
+                            a key of that keyboard: enter = its OK key (Search, Save, Add ...)
     heap [1]                free memory (internal, DMA, PSRAM); 1: per heap region too
     bench [N]               redraw the whole screen N times (default 30), print the time per frame
     perf [MS]               let the UI run MS (default 5000) as usual, timing the screen saver

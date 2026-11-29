@@ -220,6 +220,19 @@ void devctl_colldel(const char *line);
  * @param[in] line  the command line
  */
 void devctl_open(const char *line);
+/**
+ * @brief type \<text\>: adds the text (spaces and all, to the end of the line) to the box of the on-screen keyboard
+ *        showing, as if typed (the box's length limit holds). Answers "OK type \<added\> \"\<the box now\>\"" or
+ *        "ERR type: no on-screen keyboard showing".
+ * @param[in] line  the command line
+ */
+void devctl_type(const char *line);
+/**
+ * @brief key \<enter|ok|backspace|clear|cancel\>: a key of the on-screen keyboard showing: enter (ok) as its OK key
+ *        (the dialog's OK: Search, Save ...), backspace, clear (the whole box), cancel. Answers "OK key \<name\>".
+ * @param[in] line  the command line
+ */
+void devctl_key(const char *line);
 /** @} */
 
 /** @} */

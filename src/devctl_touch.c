@@ -1,11 +1,13 @@
 /**
  * @file devctl_touch.c
  * @ingroup devctl
- * @brief tap, long, swipe, press, move, release: simulated touches on the screen.
+ * @brief tap, long, swipe, press, move, release: simulated touches on the screen; type, key: text into the
+ *        on-screen keyboard's box.
  */
 #include "devctl_internal.h"
 #include <string.h>
 #include "bsp/bsp_board.h"
+#include "ui_sudoku.h"
 
 #define TAP_MS       120                            /**< a tap: how long it's pressed */
 
@@ -89,4 +91,36 @@ bool devctl_touch_cmd(const char *cmd, const int *a, int n)
         return false;
     }
     return true;
+}
+
+/* ------------------------------------------------------------- type, key: the on-screen keyboard */
+
+/* (documented in devctl_internal.h) */
+void devctl_type(const char *line)
+{
+    const char *text = line + 4;                    /* (after "type") */
+    if (*text == ' ') {
+        text++;
+    }
+    char out[160];
+    const int n = sudoku_ui_type(text, out, sizeof(out));
+    if (n < 0) {
+        devctl_reply("ERR type: %s\n", out);
+        return;
+    }
+    devctl_pump(50);
+    devctl_reply("OK type %d \"%s\"\n", n, out);
+}
+
+/* (documented in devctl_internal.h) */
+void devctl_key(const char *line)
+{
+    char name[16] = "", why[96];
+    sscanf(line, "%*s %15s", name);
+    if (!sudoku_ui_key(name, why, sizeof(why))) {
+        devctl_reply("ERR key: %s\n", why);
+        return;
+    }
+    devctl_pump(300);                               /* (a search or a save runs; the dialog closes) */
+    devctl_reply("OK key %s\n", name);
 }

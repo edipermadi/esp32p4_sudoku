@@ -122,6 +122,24 @@ bool sudoku_ui_screen_saver(int mode);
  * @return how many were entered, or -1
  */
 int sudoku_ui_fill(const uint8_t *cells, const uint8_t *digits, int n, char *why, size_t why_n);
+/**
+ * @brief Text into the box of the on-screen keyboard showing (the name and search dialog, Wi-Fi's password, a file's
+ *        name), as if typed: added at the cursor, within the box's length limit. For serial control (devctl "type").
+ * @param[in] text   what to type
+ * @param[out] out    gets the box's text after it, or why not (on -1)
+ * @param[in] out_n  its size
+ * @return how many characters went in, or -1: no keyboard showing
+ */
+int sudoku_ui_type(const char *text, char *out, size_t out_n);
+/**
+ * @brief A key of the on-screen keyboard showing: "enter" (or "ok", as its OK key: the dialog's OK, Search, Save ...),
+ *        "backspace", "clear" (the whole box) or "cancel". For serial control (devctl "key").
+ * @param[in] name  the key
+ * @param[out] why   gets why not, on false
+ * @param[in] why_n  its size
+ * @return false: no keyboard showing, or no such key
+ */
+bool sudoku_ui_key(const char *name, char *why, size_t why_n);
 
 /** @brief The game on screen, for serial control (devctl "state"). */
 typedef struct {
