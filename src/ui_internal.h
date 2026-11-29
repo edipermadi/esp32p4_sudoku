@@ -1379,6 +1379,11 @@ void power_off_cb(lv_event_t *e);
 void usb_finish(void);
 void usb_btn_update(void);
 void history_cb(lv_event_t *e);
+/**
+ * @brief Home's Incognito (and its status eye): asks, then starts incognito, or leaves it (ui_incognito.c).
+ * @param[in] e  the event
+ */
+void incognito_cb(lv_event_t *e);
 void history_poll(void);
 void build_history(void);
 void plays_ask(int offset);
@@ -1391,6 +1396,12 @@ void trophy_cb(lv_event_t *e);
 void trophy_poll(void);
 void build_trophies(void);
 void trophy_toast_poll(void);
+/**
+ * @brief Incognito blocks writing files to the card (screenshots, MP4s, the Files screen's changes, exports): says
+ *        so with a notice.
+ * @return true: incognito is on (the caller stops), false: go ahead
+ */
+bool incognito_blocks_files(void);
 void nd_open_ex(const char *title, const char *current, const char *placeholder, int max_len, const char *ok_text,
                 void (*done)(const char *name));
 void stats_take_view(const stats_view_t *v);

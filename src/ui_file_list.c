@@ -9,6 +9,8 @@
 #include "ui_palette.h"
 #include "ui_media_view.h"
 #include "ui_ctx_menu.h"
+#include "ui_sudoku.h"
+#include "stats_db.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -67,11 +69,27 @@ static void do_restore(int idx)
 static int s_menu_row = -1;             /**< the entry whose ⋮ menu is open (the menu's items get no event) */
 
 /**
+ * @brief Incognito leaves the card's files as they are: says so (as incognito_blocks_files() does elsewhere).
+ * @return true: incognito is on (the caller stops)
+ */
+static bool files_incognito(void)
+{
+    if (!is_stats_db_incognito()) {
+        return false;
+    }
+    sudoku_ui_notice("Not while incognito: nothing is saved to the card.", 3000);
+    return true;
+}
+
+/**
  * @brief A row's menu: Rename (not while the folder is read again: the worker is rewriting the entries).
  * @param[in] e  the event (NULL: from the menu)
  */
 static void on_rename(lv_event_t *e)
 {
+    if (files_incognito()) {
+        return;    /* (incognito: the card's files stay as they are) */
+    }
     (void)e;
     if (!is_files_scanning() && !is_files_purging()) {
         file_dialog_open(s_menu_row, DLG_RENAME);
@@ -84,6 +102,9 @@ static void on_rename(lv_event_t *e)
  */
 static void on_delete(lv_event_t *e)
 {
+    if (files_incognito()) {
+        return;    /* (incognito: the card's files stay as they are) */
+    }
     (void)e;
     if (!is_files_scanning() && !is_files_purging()) {
         file_dialog_open(s_menu_row, is_files_in_trash() ? DLG_PURGE : DLG_TRASH);
@@ -96,6 +117,9 @@ static void on_delete(lv_event_t *e)
  */
 static void on_restore(lv_event_t *e)
 {
+    if (files_incognito()) {
+        return;    /* (incognito: the card's files stay as they are) */
+    }
     (void)e;
     if (!is_files_scanning() && !is_files_purging()) {
         do_restore(s_menu_row);
@@ -127,6 +151,9 @@ static void on_row_menu(lv_event_t *e)
  */
 static void on_empty(lv_event_t *e)
 {
+    if (files_incognito()) {
+        return;    /* (incognito: the card's files stay as they are) */
+    }
     if (!is_files_scanning() && !is_files_purging() && files_count() > 0) {
         file_dialog_open(-1, DLG_EMPTY);
     }

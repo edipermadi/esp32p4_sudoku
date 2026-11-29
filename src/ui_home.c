@@ -36,6 +36,8 @@ static lv_obj_t *h_player_avatar;         /**< its avatar (else the icon) */
 static lv_obj_t *h_st_wifi;               /**< status: Wi-Fi (hidden while it's switched off) */
 static lv_obj_t *h_st_card;               /**< status: the microSD card */
 static lv_obj_t *h_st_usb;                /**< status: a computer on the OTG port (hidden without one) */
+static lv_obj_t *h_st_incog;              /**< status: incognito on (an eye, closed; hidden when off) */
+static lv_obj_t *h_incog_sub;             /**< the Incognito button's line: on or off */
 
 static unsigned h_total_n;              /**< puzzles solved */
 
@@ -71,7 +73,9 @@ void home_player_update(void)
             av = players_all()[i].avatar;
         }
     }
-    if (players_count() < 0 && !asked && is_stats_db_ready()) {
+    if (players_count() >= 0) {
+        asked = false;                              /* (the list came: asked again once it's dropped, e.g. a reload) */
+    } else if (!asked && is_stats_db_ready()) {
         asked = true;
         stats_db_list_players();                    /* (render_players calls back here when it comes) */
     }
@@ -265,6 +269,7 @@ void build_home(void)
     h_st_wifi = status_icon(st, LV_SYMBOL_WIFI, settings_cb);
     h_st_card = status_icon(st, LV_SYMBOL_SD_CARD, status_data_cb);
     h_st_usb = status_icon(st, LV_SYMBOL_USB, status_data_cb);
+    h_st_incog = status_icon(st, LV_SYMBOL_EYE_CLOSE, incognito_cb);   /* (a tap: leave it, asked first) */
 
     lv_obj_t *col = lv_obj_create(screen_home());
     lv_obj_remove_style_all(col);
@@ -349,6 +354,7 @@ void build_home(void)
     home_btn(menu, LV_SYMBOL_SETTINGS "  Settings", settings_cb, NULL);              /* (the second page) */
     lv_obj_t *sb = home_btn(menu, SYMBOL_CHART "  System", sysmon_open_cb, NULL);    /* system monitor */
     lv_obj_set_style_text_font(lv_obj_get_child(sb, 0), &font_icons_24, 0);
+    home_btn(menu, LV_SYMBOL_EYE_CLOSE "  Incognito", incognito_cb, &h_incog_sub);  /* play without keeping it */
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
@@ -409,7 +415,8 @@ static void status_set(lv_obj_t *a, bool shown, lv_color_t c)
 
 /**
  * @brief The status icons: Wi-Fi (connected, joining, failed; none while switched off), the card
- *        (sudoku.db open, opening, no card) and a computer on the OTG port (only while there is one).
+ *        (sudoku.db open, opening, no card), a computer on the OTG port (only while there is one) and incognito
+ *        (only while on); and the Incognito button's line.
  */
 static void home_status_update(void)
 {
@@ -423,6 +430,10 @@ static void home_status_update(void)
                : (ws.state == WIFI_ST_FAILED || ws.state == WIFI_ST_NO_RADIO) ? C_RED : C_MUTED);
     status_set(h_st_card, true, !is_sd_present() ? C_RED : is_stats_db_ready() ? C_TEXT : C_MUTED);
     status_set(h_st_usb, is_usb_msc_host_connected(), C_TEXT);
+    status_set(h_st_incog, is_stats_db_incognito(), C_ORANGE);
+    if (h_incog_sub) {
+        lv_label_set_text(h_incog_sub, is_stats_db_incognito() ? "On: nothing you play is kept" : "Off");
+    }
 }
 
 /**

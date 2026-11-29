@@ -277,6 +277,23 @@ bool is_stats_db_opening(void);
  * @return true once, when they are new
  */
 bool stats_db_take_prefs(store_prefs_t *out);
+/**
+ * @brief Incognito on or off. On: a fresh, empty database in memory (PSRAM) that everything then uses, starting with
+ *        only sudoku.db's settings, players, what they've seen and the imported collections: no solves, games,
+ *        history, achievements, stars or saved collections, and what's played isn't kept; settings, players and what
+ *        was seen still go to sudoku.db too. Off (or the card going, a reset, a restart): it's dropped and sudoku.db is
+ *        used again. Waits for the database.
+ * @param[in] on     true to start, false to end
+ * @param[out] game  gets the game in progress now: none (starting), sudoku.db's from before incognito (ending), to
+ *                   carry on with (may be NULL)
+ * @return false: no database, or the copy couldn't be made (not enough memory)
+ */
+bool stats_db_set_incognito(bool on, saved_game_t *game);
+/**
+ * @brief Is incognito on (stats_db_set_incognito())? Then nothing is to be written to the card.
+ * @return true if so
+ */
+bool is_stats_db_incognito(void);
 
 /**
  * @brief Stores a number setting (queued; dropped without a database).

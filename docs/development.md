@@ -299,6 +299,7 @@ src/puzzles_solved.c    solved counts, the panel's numbers
 src/puzzles_starred.c   the starred puzzles
 src/puzzles_colls.c     delete or export a collection, take a puzzle out
 src/ui_home.c           Home: the clock, the menu, the solved line
+src/ui_incognito.c      Incognito: the start and leave dialogs (the fresh in-memory database: stats_db.c's incognito_start / _end)
 src/ui_home_week.c      Home's week: this week on the solved line, and this week against last
 src/ui_continue.c       Home's Continue button: its line, its tap, a game resumed (ui_continue_part.h)
 src/ui_continue_games.c the Unfinished games dialog: each game, to resume or discard

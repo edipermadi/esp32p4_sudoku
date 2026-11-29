@@ -24,7 +24,8 @@ static volatile db_state_t s_state = ST_OFF;    /**< where the database is */
 static volatile bool s_working;                 /**< the worker is on a command (is_stats_db_busy()) */
 static volatile int s_solves = -1;              /**< rows in solves (all players), -1 unknown */
 static uint32_t s_solves_gen;                   /**< worker: bumped whenever solves may have changed (sdb_solves_gen()) */
-static sqlite3 *s_db;                           /**< the database (NULL: not open) */
+static sqlite3 *s_db;                           /**< the database in use (NULL: not open); incognito: the fresh one */
+static sqlite3 *s_real_db;                      /**< incognito: sudoku.db, while s_db is a fresh one in PSRAM; NULL: not */
 static int32_t s_player;                        /**< worker: who is playing (players.id) */
 static char s_message[96];                      /**< a message for the user (stats_db_take_message()) */
 static gen_call_t *s_genp;                      /**< the waited-for call (PSRAM: internal RAM is tight), made with s_gen_done */
@@ -116,6 +117,100 @@ static void do_open(open_seed_t *seed)
     xSemaphoreGive(s_opened);
 }
 
+/**
+ * @brief SQLite's allocations: 512 bytes and more in PSRAM (pages, the incognito database's above all), smaller ones in
+ *        internal RAM; either way if the first has no room. Each block starts with its size (8 bytes, keeping the
+ *        8-byte alignment): sq_size() must say exactly what was asked for, and the heap's own sizes are rounded
+ *        up (with its poisoning, SQLite writing up to them broke the heap's guard bytes).
+ * @param[in] n  the bytes
+ * @return the memory, or NULL
+ */
+static void *sq_malloc(int n)
+{
+    if (n <= 0) {
+        return NULL;
+    }
+    const uint32_t first = n >= 512 ? MALLOC_CAP_SPIRAM : MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+    uint64_t *p = heap_caps_malloc((size_t)n + 8, first);
+    if (!p) {
+        p = heap_caps_malloc((size_t)n + 8, MALLOC_CAP_8BIT);
+    }
+    if (!p) {
+        return NULL;
+    }
+    p[0] = (uint64_t)n;
+    return p + 1;
+}
+
+/**
+ * @brief SQLite's frees.
+ * @param[in] p  the memory (sq_malloc()'s)
+ */
+static void sq_free(void *p)
+{
+    if (p) {
+        heap_caps_free((uint64_t *)p - 1);
+    }
+}
+
+/**
+ * @brief SQLite's reallocations (where sq_malloc() would put the new size; the contents copied).
+ * @param[in] p  the memory (sq_malloc()'s)
+ * @param[in] n  the new size
+ * @return the memory, or NULL (p kept)
+ */
+static void *sq_realloc(void *p, int n)
+{
+    if (!p) {
+        return sq_malloc(n);
+    }
+    void *q = sq_malloc(n);
+    if (q) {
+        const int old = (int)((uint64_t *)p)[-1];
+        memcpy(q, p, (size_t)(old < n ? old : n));
+        sq_free(p);
+    }
+    return q;
+}
+
+/**
+ * @brief An allocation's size: the bytes asked for.
+ * @param[in] p  the memory (sq_malloc()'s)
+ * @return its size
+ */
+static int sq_size(void *p)
+{
+    return p ? (int)((uint64_t *)p)[-1] : 0;
+}
+
+/**
+ * @brief A size rounded up as allocated.
+ * @param[in] n  the size
+ * @return it, to 8 bytes
+ */
+static int sq_roundup(int n)
+{
+    return (n + 7) & ~7;
+}
+
+/**
+ * @brief SQLite's allocator's start (nothing to do).
+ * @param[in] p  unused
+ * @return SQLITE_OK
+ */
+static int sq_init(void *p)
+{
+    return SQLITE_OK;
+}
+
+/**
+ * @brief SQLite's allocator's end (nothing to do).
+ * @param[in] p  unused
+ */
+static void sq_shutdown(void *p)
+{
+}
+
 #define DB_CACHE_PAGES 1024             /**< SQLite's page cache, in pages: 4 MiB of 4 KiB pages, in PSRAM (the whole of
                                              a database of ten thousand solves or so) */
 
@@ -130,6 +225,10 @@ static bool db_cache_pool(void)
 {
     static int8_t done = -1;                        /* -1 not tried, 0 failed, 1 there */
     if (done < 0) {
+        static const sqlite3_mem_methods MEM = {sq_malloc, sq_free, sq_realloc, sq_size, sq_roundup, sq_init,
+                                                sq_shutdown, NULL
+                                               };
+        sqlite3_config(SQLITE_CONFIG_MALLOC, &MEM);   /* (big allocations in PSRAM: the incognito database's pages) */
         int hdr = 0;
         sqlite3_config(SQLITE_CONFIG_PCACHE_HDRSZ, &hdr);
         const int sz = 4096 + hdr;                  /* a page and its header (sudoku.db's pages are 4 KiB) */
@@ -246,6 +345,340 @@ static void do_reset(open_seed_t *seed)
 }
 
 /**
+ * @brief Is a command one whose changes are kept while incognito (settings, players, what was seen)?
+ * @param[in] t  the command
+ * @return true if so: it runs on sudoku.db and on the copy
+ */
+static bool is_real_cmd(int t)
+{
+    return t == CMD_SET || t == CMD_ADD_PLAYER || t == CMD_RENAME_PLAYER || t == CMD_SWITCH_PLAYER ||
+           t == CMD_DELETE_PLAYER || t == CMD_PLAYER_COLOR || t == CMD_PLAYER_AVATAR || t == CMD_SEEN_SET;
+}
+
+/**
+ * @brief Incognito's start: copies a table's rows from sudoku.db (attached as "disk") into the fresh database, by the
+ *        fresh table's column names (an upgraded sudoku.db may have them in another order); the fresh table's own
+ *        rows (the schema's default player) go first.
+ * @param[in] table  the table
+ * @param[in] where  which rows ("": all)
+ * @return true if copied
+ */
+static bool incognito_copy(const char *table, const char *where)
+{
+    char cols[1024] = "", sql[1400];
+    sqlite3_stmt *st;
+    snprintf(sql, sizeof(sql), "PRAGMA main.table_info(%s)", table);
+    if (sqlite3_prepare_v2(s_db, sql, -1, &st, NULL) != SQLITE_OK) {
+        return false;
+    }
+    while (sqlite3_step(st) == SQLITE_ROW) {
+        const size_t n = strlen(cols);
+        snprintf(cols + n, sizeof(cols) - n, "%s\"%s\"", n ? ", " : "", (const char *)sqlite3_column_text(st, 1));
+    }
+    sqlite3_finalize(st);
+    snprintf(sql, sizeof(sql), "DELETE FROM main.%s; INSERT INTO main.%s (%s) SELECT %s FROM disk.%s %s", table,
+             table, cols, cols, table, where);
+    return cols[0] && sdb_exec(sql);
+}
+
+/**
+ * @brief Starts incognito: a fresh, empty database in memory (PSRAM) that everything then uses, with only what isn't
+ *        play copied in from sudoku.db: the settings, the players and what they've seen (kept real as they change:
+ *        is_real_cmd()), and the imported collections with their puzzles (the Puzzles screen's). No solves, games,
+ *        history, achievements, stars, saved collections or puzzles made on the board. sudoku.db stays open for the
+ *        settings and players.
+ * @return true if it started
+ */
+static bool incognito_start(void)
+{
+    if (!s_db || s_real_db) {
+        return s_real_db != NULL;
+    }
+    sdb_flush_game();                               /* (the game so far: into sudoku.db, kept for after) */
+    sqlite3 *fresh = NULL;
+    if (sqlite3_open_v2(":memory:", &fresh, SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE, NULL) != SQLITE_OK) {
+        printf("stats_db: incognito: no in-memory database (%s)\n", fresh ? sqlite3_errmsg(fresh) : "no memory");
+        sqlite3_close(fresh);
+        return false;
+    }
+    sdb_solves_finalize();                          /* (the prepared statements: on the fresh one from now) */
+    s_real_db = s_db;
+    s_db = fresh;
+    bool ok = sdb_schema_create() && sdb_exec("ATTACH '" DB_PATH "' AS disk");
+    ok = ok && incognito_copy("settings", "") && incognito_copy("players", "") && incognito_copy("seen", "") &&
+         incognito_copy("imported", "") &&
+         incognito_copy("generated", "WHERE id IN (SELECT g.id FROM disk.generated g JOIN disk.imported i"
+                        " ON g.id >= i.first_id AND g.id < i.first_id + i.count)");
+    sdb_exec("DETACH disk");
+    if (!ok || !sdb_solves_prepare()) {
+        printf("stats_db: incognito: the fresh database failed (%s)\n", sqlite3_errmsg(fresh));
+        sdb_solves_finalize();
+        sqlite3_close(fresh);
+        s_db = s_real_db;
+        s_real_db = NULL;
+        sdb_solves_prepare();
+        return false;
+    }
+    sdb_load_cache();                               /* (nothing solved: the UI's marks and counts go) */
+    s_solves = 0;
+    s_solves_gen++;
+    sdb_ach_sync(sdb_player(), false);              /* (no achievements) */
+    printf("stats_db: incognito: a fresh database in PSRAM (%d pages: settings, players, imported collections); "
+           "sudoku.db keeps settings and players\n", sdb_query_int("PRAGMA page_count"));
+    return true;
+}
+
+/**
+ * @brief Ends incognito: the fresh database and all that was played on it are dropped, sudoku.db is used again (its caches,
+ *        the solve count and the achievements reloaded from it).
+ */
+static void incognito_end(void)
+{
+    if (!s_real_db) {
+        return;
+    }
+    sdb_game_forget();                              /* (the incognito game's pending save: dropped with it) */
+    sdb_solves_finalize();
+    sqlite3_close(s_db);
+    s_db = s_real_db;
+    s_real_db = NULL;
+    sdb_solves_prepare();
+    sdb_load_cache();
+    s_solves = sdb_query_int("SELECT COUNT(*) FROM solves");
+    s_solves_gen++;
+    sdb_ach_sync(sdb_player(), false);              /* (the Trophies' counts: sudoku.db's again) */
+    printf("stats_db: incognito ended: back on sudoku.db\n");
+}
+
+/**
+ * @brief Runs a command on the database in use (sudoku.db, or the incognito one).
+ * @param[in] c  the command
+ */
+static void run_cmd(cmd_t c)
+{
+    switch (c.type) {
+    case CMD_OPEN:
+        do_open(c.seed);
+        break;
+    case CMD_SET:
+        if (s_db) {
+            sdb_set_setting(c.key, c.is_text, c.ival, c.text);
+        }
+        break;
+    case CMD_LEARNED:
+        sdb_do_learned(c.ival);
+        break;
+    case CMD_INSIGHTS:
+        sdb_do_insights();
+        break;
+    case CMD_WEEKSUM:
+        sdb_do_weeksum();
+        break;
+    case CMD_BM_GET:
+    case CMD_BM_LIST:
+    case CMD_SEEN_GET:
+    case CMD_ATTACK_BOARD:
+        sdb_do_small_get(c.type);
+        break;
+    case CMD_BM_SET:
+    case CMD_SEEN_SET:
+    case CMD_ATTACK:
+        sdb_do_small_set(&c);
+        break;
+    case CMD_GAME:
+        sdb_flush_game();
+        break;
+    case CMD_SOLVE:
+        sdb_do_solve(&c);
+        free(c.blob);
+        break;
+    case CMD_QUERY:
+        sdb_do_query(c.level);
+        break;
+    case CMD_PLAYERS:
+        sdb_do_list();
+        break;
+    case CMD_ADD_PLAYER:
+        sdb_do_add(c.text);
+        break;
+    case CMD_RENAME_PLAYER:
+        sdb_do_rename(c.ival, c.text);
+        break;
+    case CMD_SWITCH_PLAYER:
+        if (c.ival != s_player) {
+            sdb_do_switch(c.ival);
+        }
+        break;
+    case CMD_DELETE_PLAYER:
+        sdb_do_delete(c.ival);
+        break;
+    case CMD_MONTH:
+        sdb_do_month(c.year, c.month);
+        break;
+    case CMD_RESET:
+        incognito_end();
+        do_reset(c.seed);
+        break;
+    case CMD_DAY:
+        sdb_do_day(c.year, c.month, c.day, (int)c.ival);
+        break;
+    case CMD_REPLAY:
+        sdb_do_replay(c.solve_id);
+        break;
+    case CMD_PLAYS:
+        sdb_do_plays((int)c.ival, c.text, c.solve_id, c.level);
+        break;
+    case CMD_GEN_ADD:
+        sdb_do_gen_add();
+        break;
+    case CMD_GEN_GET:
+        sdb_do_gen_get();
+        break;
+    case CMD_DAILY:
+        sdb_do_daily();
+        break;
+    case CMD_RANK:
+        sdb_do_rank();
+        break;
+    case CMD_BOARD:
+        sdb_do_board(c.text);
+        break;
+    case CMD_ACH:
+        sdb_do_achievements();
+        break;
+    case CMD_GAME_SPILL:
+        if (s_db && c.spill) {
+            sdb_save_game(&c.spill->g, c.spill->moves, c.spill->n);
+        }
+        free(c.spill);
+        break;
+    case CMD_CLEAR_GAME:
+        sdb_clear_game(c.puzzle);
+        break;
+    case CMD_LIST_GAMES:
+        sdb_flush_game();
+        sdb_do_list_games();
+        break;
+    case CMD_LOAD_GAME:
+        sdb_flush_game();
+        sdb_load_game_of(&s_gen.game, s_gen.puzzle);
+        s_gen.ok = s_db != NULL && s_gen.game.id != STORE_NO_GAME;
+        sdb_gen_reply();
+        break;
+    case CMD_RECORDS:
+        sdb_do_records();
+        break;
+    case CMD_PRANK:
+        sdb_do_puzzle_rank();
+        break;
+    case CMD_TWIN:
+        sdb_do_twin();
+        break;
+    case CMD_GEN_ROWS:
+        sdb_do_gen_rows();
+        break;
+    case CMD_EXPORT:
+    case CMD_BACKUP:
+        if (s_real_db) {                            /* (incognito: nothing is written to the card) */
+            sdb_post_message("Not while incognito: nothing is saved to the card.");
+        } else if (c.type == CMD_EXPORT) {
+            sdb_do_export();
+        } else {
+            sdb_do_backup();
+        }
+        break;
+    case CMD_SQL:
+        sdb_do_sql();
+        s_solves_gen++;                         /* (devctl's SQL may have changed anything) */
+        break;
+    case CMD_WEEK:
+        sdb_do_week(c.text);
+        break;
+    case CMD_IMPORT_FILE:
+        sdb_do_import_file((const char *)c.blob, (uint32_t)c.ival);
+        free(c.blob);
+        break;
+    case CMD_IMPORT:
+        sdb_do_import();
+        break;
+    case CMD_LIST_IMPORTS:
+        sdb_do_list_imports();
+        break;
+    case CMD_SOLVED_IN:
+        sdb_do_solved_in();
+        break;
+    case CMD_SAVED_LIST:
+        sdb_do_saved_list();
+        break;
+    case CMD_SAVED_ADD:
+        sdb_do_saved_add();
+        break;
+    case CMD_SAVED_REMOVE:
+        sdb_do_saved_remove();
+        break;
+    case CMD_SOLVED_LIST:
+        sdb_do_solved_list();
+        break;
+    case CMD_SAVED_EXPORT:
+        sdb_do_saved_export();
+        break;
+    case CMD_COLL_DELETE:
+        sdb_do_coll_delete();
+        break;
+    case CMD_GEN_SOURCE:
+        s_gen.ok = s_db != NULL && sdb_gen_source_of(s_gen.id, s_gen.source, &s_gen.number);
+        sdb_gen_reply();
+        break;
+    case CMD_PLAYER_COLOR:
+        if (s_db) {
+            sqlite3_stmt *st;
+            if (sqlite3_prepare_v2(s_db, "UPDATE players SET color = ?1 WHERE id = ?2", -1, &st, NULL) == SQLITE_OK) {
+                sqlite3_bind_int(st, 1, c.level);
+                sqlite3_bind_int(st, 2, c.ival);
+                sdb_step_done(st, "player colour");
+                sqlite3_finalize(st);
+            }
+            sdb_do_list();
+        }
+        break;
+    case CMD_PLAYER_AVATAR:
+        if (s_db) {
+            sqlite3_stmt *st;
+            if (sqlite3_prepare_v2(s_db, "UPDATE players SET avatar = ?1 WHERE id = ?2", -1, &st, NULL) == SQLITE_OK) {
+                if (c.level) {
+                    sqlite3_bind_int(st, 1, c.level);
+                } else {
+                    sqlite3_bind_null(st, 1);
+                }
+                sqlite3_bind_int(st, 2, c.ival);
+                sdb_step_done(st, "player avatar");
+                sqlite3_finalize(st);
+            }
+            sdb_do_list();
+        }
+        break;
+    case CMD_INCOGNITO:                             /* (waited for: s_gen.flag on or off, s_gen.ok) */
+        if (s_gen.flag) {
+            s_gen.ok = incognito_start();
+        } else {
+            incognito_end();
+            s_gen.ok = true;
+        }
+        sdb_load_game(&s_gen.game);                 /* (the game in progress now: none in a fresh one; sudoku.db's after) */
+        sdb_gen_reply();
+        break;
+    case CMD_SUSPEND:
+        incognito_end();                            /* (the card goes: incognito with it) */
+        sdb_flush_game();
+        db_close();
+        bsp_sdcard_unmount();
+        s_state = ST_OFF;
+        xSemaphoreGive(s_suspended);
+        break;
+    }
+}
+
+/**
  * @brief The worker task: runs the queued commands, one at a time.
  * @param[in] arg  unused
  */
@@ -264,210 +697,17 @@ static void worker(void *arg)
         }
         s_gen_running = c.gen_seq;
         s_working = true;
-        switch (c.type) {
-        case CMD_OPEN:
-            do_open(c.seed);
-            break;
-        case CMD_SET:
-            if (s_db) {
-                sdb_set_setting(c.key, c.is_text, c.ival, c.text);
-            }
-            break;
-        case CMD_LEARNED:
-            sdb_do_learned(c.ival);
-            break;
-        case CMD_INSIGHTS:
-            sdb_do_insights();
-            break;
-        case CMD_WEEKSUM:
-            sdb_do_weeksum();
-            break;
-        case CMD_BM_GET:
-        case CMD_BM_LIST:
-        case CMD_SEEN_GET:
-        case CMD_ATTACK_BOARD:
-            sdb_do_small_get(c.type);
-            break;
-        case CMD_BM_SET:
-        case CMD_SEEN_SET:
-        case CMD_ATTACK:
-            sdb_do_small_set(&c);
-            break;
-        case CMD_GAME:
+        if (s_real_db && is_real_cmd(c.type)) {
+            /* incognito: settings and players are real. The game's pending save goes into the fresh database first (a
+             * player switch or delete would save it), then the command runs on sudoku.db, then on the fresh one, so
+             * both have it (and what it posts comes from the fresh one, in use) */
             sdb_flush_game();
-            break;
-        case CMD_SOLVE:
-            sdb_do_solve(&c);
-            free(c.blob);
-            break;
-        case CMD_QUERY:
-            sdb_do_query(c.level);
-            break;
-        case CMD_PLAYERS:
-            sdb_do_list();
-            break;
-        case CMD_ADD_PLAYER:
-            sdb_do_add(c.text);
-            break;
-        case CMD_RENAME_PLAYER:
-            sdb_do_rename(c.ival, c.text);
-            break;
-        case CMD_SWITCH_PLAYER:
-            if (c.ival != s_player) {
-                sdb_do_switch(c.ival);
-            }
-            break;
-        case CMD_DELETE_PLAYER:
-            sdb_do_delete(c.ival);
-            break;
-        case CMD_MONTH:
-            sdb_do_month(c.year, c.month);
-            break;
-        case CMD_RESET:
-            do_reset(c.seed);
-            break;
-        case CMD_DAY:
-            sdb_do_day(c.year, c.month, c.day, (int)c.ival);
-            break;
-        case CMD_REPLAY:
-            sdb_do_replay(c.solve_id);
-            break;
-        case CMD_PLAYS:
-            sdb_do_plays((int)c.ival, c.text, c.solve_id, c.level);
-            break;
-        case CMD_GEN_ADD:
-            sdb_do_gen_add();
-            break;
-        case CMD_GEN_GET:
-            sdb_do_gen_get();
-            break;
-        case CMD_DAILY:
-            sdb_do_daily();
-            break;
-        case CMD_RANK:
-            sdb_do_rank();
-            break;
-        case CMD_BOARD:
-            sdb_do_board(c.text);
-            break;
-        case CMD_ACH:
-            sdb_do_achievements();
-            break;
-        case CMD_GAME_SPILL:
-            if (s_db && c.spill) {
-                sdb_save_game(&c.spill->g, c.spill->moves, c.spill->n);
-            }
-            free(c.spill);
-            break;
-        case CMD_CLEAR_GAME:
-            sdb_clear_game(c.puzzle);
-            break;
-        case CMD_LIST_GAMES:
-            sdb_flush_game();
-            sdb_do_list_games();
-            break;
-        case CMD_LOAD_GAME:
-            sdb_flush_game();
-            sdb_load_game_of(&s_gen.game, s_gen.puzzle);
-            s_gen.ok = s_db != NULL && s_gen.game.id != STORE_NO_GAME;
-            sdb_gen_reply();
-            break;
-        case CMD_RECORDS:
-            sdb_do_records();
-            break;
-        case CMD_PRANK:
-            sdb_do_puzzle_rank();
-            break;
-        case CMD_TWIN:
-            sdb_do_twin();
-            break;
-        case CMD_GEN_ROWS:
-            sdb_do_gen_rows();
-            break;
-        case CMD_EXPORT:
-            sdb_do_export();
-            break;
-        case CMD_BACKUP:
-            sdb_do_backup();
-            break;
-        case CMD_SQL:
-            sdb_do_sql();
-            s_solves_gen++;                         /* (devctl's SQL may have changed anything) */
-            break;
-        case CMD_WEEK:
-            sdb_do_week(c.text);
-            break;
-        case CMD_IMPORT_FILE:
-            sdb_do_import_file((const char *)c.blob, (uint32_t)c.ival);
-            free(c.blob);
-            break;
-        case CMD_IMPORT:
-            sdb_do_import();
-            break;
-        case CMD_LIST_IMPORTS:
-            sdb_do_list_imports();
-            break;
-        case CMD_SOLVED_IN:
-            sdb_do_solved_in();
-            break;
-        case CMD_SAVED_LIST:
-            sdb_do_saved_list();
-            break;
-        case CMD_SAVED_ADD:
-            sdb_do_saved_add();
-            break;
-        case CMD_SAVED_REMOVE:
-            sdb_do_saved_remove();
-            break;
-        case CMD_SOLVED_LIST:
-            sdb_do_solved_list();
-            break;
-        case CMD_SAVED_EXPORT:
-            sdb_do_saved_export();
-            break;
-        case CMD_COLL_DELETE:
-            sdb_do_coll_delete();
-            break;
-        case CMD_GEN_SOURCE:
-            s_gen.ok = s_db != NULL && sdb_gen_source_of(s_gen.id, s_gen.source, &s_gen.number);
-            sdb_gen_reply();
-            break;
-        case CMD_PLAYER_COLOR:
-            if (s_db) {
-                sqlite3_stmt *st;
-                if (sqlite3_prepare_v2(s_db, "UPDATE players SET color = ?1 WHERE id = ?2", -1, &st, NULL) == SQLITE_OK) {
-                    sqlite3_bind_int(st, 1, c.level);
-                    sqlite3_bind_int(st, 2, c.ival);
-                    sdb_step_done(st, "player colour");
-                    sqlite3_finalize(st);
-                }
-                sdb_do_list();
-            }
-            break;
-        case CMD_PLAYER_AVATAR:
-            if (s_db) {
-                sqlite3_stmt *st;
-                if (sqlite3_prepare_v2(s_db, "UPDATE players SET avatar = ?1 WHERE id = ?2", -1, &st, NULL) == SQLITE_OK) {
-                    if (c.level) {
-                        sqlite3_bind_int(st, 1, c.level);
-                    } else {
-                        sqlite3_bind_null(st, 1);
-                    }
-                    sqlite3_bind_int(st, 2, c.ival);
-                    sdb_step_done(st, "player avatar");
-                    sqlite3_finalize(st);
-                }
-                sdb_do_list();
-            }
-            break;
-        case CMD_SUSPEND:
-            sdb_flush_game();
-            db_close();
-            bsp_sdcard_unmount();
-            s_state = ST_OFF;
-            xSemaphoreGive(s_suspended);
-            break;
+            sqlite3 *fresh = s_db;
+            s_db = s_real_db;
+            run_cmd(c);
+            s_db = fresh;
         }
+        run_cmd(c);
         s_gen_running = 0;
     }
 }
@@ -772,4 +1012,26 @@ void sdb_gen_reply(void)
 {
     s_gen_answered = s_gen_running;                 /* (whose answer this is: sdb_gen_call() checks it) */
     xSemaphoreGive(s_gen_done);
+}
+
+/* (documented in stats_db.h) */
+bool stats_db_set_incognito(bool on, saved_game_t *game)
+{
+    if (!sdb_gen() || !is_stats_db_ready()) {
+        return false;
+    }
+    s_gen.flag = on;
+    if (!sdb_gen_call(CMD_INCOGNITO)) {
+        return false;
+    }
+    if (game) {
+        *game = s_gen.game;
+    }
+    return true;
+}
+
+/* (documented in stats_db.h) */
+bool is_stats_db_incognito(void)
+{
+    return s_real_db != NULL;
 }

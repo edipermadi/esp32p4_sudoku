@@ -40,8 +40,8 @@ static void ss_poll_cb(lv_timer_t *t)
  */
 void screenshot_cb(lv_event_t *e)
 {
-    if (screenshot_state() != SCREENSHOT_IDLE) {
-        return;    /* (one at a time) */
+    if (screenshot_state() != SCREENSHOT_IDLE || incognito_blocks_files()) {
+        return;    /* (one at a time; incognito: nothing on the card) */
     }
     if (!is_stats_db_ready()) {
         sudoku_ui_notice("Screenshots go on the microSD card: there's none to write to.", 3000);

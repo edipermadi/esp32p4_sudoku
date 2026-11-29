@@ -320,6 +320,10 @@ bool stats_db_saved_export(int collection, char *msg, size_t msg_n)
     if (!sdb_gen()) {
         return false;
     }
+    if (is_stats_db_incognito()) {
+        snprintf(msg, msg_n, "Not while incognito: nothing is saved to the card.");
+        return false;
+    }
     s_gen.id = collection;
     s_gen.why[0] = 0;
     bool ok = sdb_gen_call(CMD_SAVED_EXPORT);

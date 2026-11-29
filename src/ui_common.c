@@ -158,3 +158,13 @@ void msgbox_button(lv_obj_t *m, const char *text, lv_event_cb_t cb, bool primary
     lv_obj_set_style_pad_top(foot, 10, 0);
     lv_obj_set_style_pad_bottom(foot, 18, 0);                  /* room under the buttons */
 }
+
+/* (documented in ui_internal.h) */
+bool incognito_blocks_files(void)
+{
+    if (!is_stats_db_incognito()) {
+        return false;
+    }
+    sudoku_ui_notice("Not while incognito: nothing is saved to the card.", 3000);
+    return true;
+}

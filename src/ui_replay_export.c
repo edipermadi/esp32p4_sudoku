@@ -109,7 +109,7 @@ static void rx_timer_cb(lv_timer_t *t)
 /* (documented in ui_replay_part.h) */
 void replay_export_start(const stats_replay_t *r)
 {
-    if (is_replay_busy()) {
+    if (is_replay_busy() || incognito_blocks_files()) {
         return;
     }
     if (!is_stats_db_ready()) {

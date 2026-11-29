@@ -143,6 +143,7 @@ typedef enum {
     CMD_COLL_DELETE,            /**< delete a collection (waited for) */
     CMD_BACKUP,                 /**< back up the database */
     CMD_SQL,                    /**< devctl's SQL (waited for) */
+    CMD_INCOGNITO,              /**< incognito on or off (waited for) */
 } cmd_type_t;
 
 /**
@@ -203,7 +204,7 @@ typedef struct {
     int rank;                    /**< CMD_RANK result */
     int of;                      /**< CMD_RANK result */
     uint16_t puzzle;             /**< CMD_LOAD_GAME: which one */
-    saved_game_t game;           /**< CMD_LOAD_GAME result */
+    saved_game_t game;           /**< CMD_LOAD_GAME result; CMD_INCOGNITO off: sudoku.db's game in progress */
     stats_h2h_t h2h;             /**< CMD_PRANK result */
     stats_twin_t twin;           /**< CMD_TWIN result */
     int nimports;                /**< CMD_LIST_IMPORTS result */
@@ -215,7 +216,7 @@ typedef struct {
     int number;                  /**< CMD_GEN_SOURCE result; CMD_GEN_ADD's number in own */
     int nids;                    /**< CMD_BM_LIST result */
     uint16_t ids[STATS_MAX_BOOKMARKS];   /**< CMD_BM_LIST result */
-    bool flag;                   /**< CMD_BM_GET / CMD_SEEN_GET result */
+    bool flag;                   /**< CMD_BM_GET / CMD_SEEN_GET result; CMD_INCOGNITO: on (in) */
     char what[16];               /**< CMD_SEEN_GET */
     int nattack;                 /**< CMD_ATTACK_BOARD result */
     stats_attack_row_t attack[STATS_ATTACK_ROWS];   /**< CMD_ATTACK_BOARD result */
