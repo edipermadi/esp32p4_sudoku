@@ -23,6 +23,7 @@
 #include "canon_core.h"
 #include "search_core.h"
 #include "plays_search_core.h"
+#include "avatar_search_core.h"
 #include "store.h"
 #include "learn_core.h"
 #include "puzzles.h"
@@ -1336,6 +1337,28 @@ static void test_search(void)
     CHECK(!is_search_match("#2", "Gnome 2 Easy #14 Classic"));   /* ("#" first: a puzzle number) */
     CHECK(!is_search_match("#1", "Gnome 2 Easy #14 Classic"));
     CHECK(is_search_match("18 nov", "Daily X-Sudoku Hard, 18 Nov X-Sudoku Hard"));
+}
+
+/* avatar_search_core: an emoji found by its name or a keyword, from the start of a word */
+static void test_avatar_search(void)
+{
+    static uint16_t found[AVATAR_WORD_COUNT];
+    CHECK(!strcmp(avatar_words(0), "grinning face: cheerful, cheery, grin, happy, laugh, nice, smile, smiling, teeth"));
+    CHECK(!strcmp(avatar_words(-1), "") && !strcmp(avatar_words(AVATAR_WORD_COUNT), ""));
+    int n = avatar_search("robot", found, AVATAR_WORD_COUNT);
+    CHECKF(n == 1 && !strncmp(avatar_words(found[0]), "robot", 5), "robot: %d found", n);
+    n = avatar_search("happy", found, AVATAR_WORD_COUNT);
+    CHECKF(n >= 10 && found[0] == 0, "happy: %d found, the grinning face first", n);   /* (a keyword, not a name) */
+    n = avatar_search("flag japan", found, AVATAR_WORD_COUNT);
+    CHECKF(n >= 1, "flag japan: %d found", n);
+    CHECK(avatar_search("FLAG Jap", found, AVATAR_WORD_COUNT) == n);   /* (any case, a word's start) */
+    CHECK(is_avatar_match("cat", "cat face: animal, face"));
+    CHECK(!is_avatar_match("cat", "duplicate: copy"));                 /* (inside a word: no) */
+    CHECK(!is_avatar_match("ant", "elephant: animal"));
+    CHECK(is_avatar_match("ant", "ant: insect"));
+    CHECK(!is_avatar_match("", "robot") && !is_avatar_match("   ", "robot"));
+    CHECK(avatar_search("zzzqqq", found, AVATAR_WORD_COUNT) == 0);
+    CHECK(avatar_search("face", found, 3) > 3);                        /* (all counted, max kept) */
 }
 
 /* plays_search_core: a recorded solve found by its player, puzzle, variant, level and day */
@@ -3634,7 +3657,7 @@ static void test_galaxy(void)
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
-        {"bit tables", test_bits},           {"canonical hash", test_canon},       {"search", test_search},           {"gameplays search", test_plays_search},           {"geometry", test_geometry},         {"built-in puzzles", test_builtin},
+        {"bit tables", test_bits},           {"canonical hash", test_canon},       {"search", test_search},           {"gameplays search", test_plays_search},      {"avatar search", test_avatar_search},           {"geometry", test_geometry},         {"built-in puzzles", test_builtin},
         {"generator", test_generate},        {"determinism (golden)", test_determinism},
         {"layout texts and .sdx", test_texts_and_sdx}, {".sdx edge cases", test_sdx_edges},
         {"hints", test_hints},               {"learn", test_learn},

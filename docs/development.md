@@ -330,6 +330,8 @@ src/ui_gameplays.c      Gameplays: the pages of recorded solves
 src/gameplays_core.h    Gameplays and Replay without LVGL (a header for the three parts below)
 src/gameplays_list.c    the Gameplays pages and their search, opening a row's replay or video
 src/plays_search_core.c the Gameplays search: the words a recorded solve is found by (player, puzzle, variant, level, day)
+src/avatar_search_core.c the avatar picker's search: the emoji whose name or keywords start with every word typed
+src/avatar_words.c      each avatar's name and keywords, for that search (generated: tools/gen_avatar_words.py)
 src/replay_timeline.c   a move log played back: the board at any step, play times, speed
 src/replay_video.c      a replay as an MP4: the file name, frames, the encoder
 src/ui_trophies.c       Trophies: the screen around the tabs, the tab bar, the unlock toast (ui_trophies_tab.h)
@@ -417,6 +419,7 @@ src/bsp/                display (ST7703 / JD9365), GT911 touch, ES8311 speaker, 
 tools/gen_puzzles.py    regenerates src/puzzles_data.c from tools/opensudoku/
 tools/gen_canon.c       regenerates src/puzzles_canon.c from the built-in puzzles (make -C tests canon)
 tools/gen_avatars.py    regenerates extras/avatars.bin and src/avatars.c / .h from Noto Color Emoji (Pillow with raqm)
+tools/gen_avatar_words.py regenerates src/avatar_words.c: each avatar's Unicode name and CLDR keywords (--cldr DIR)
 tools/avatars_order.txt the avatars' order (sudoku.db keeps their numbers: only add at the end)
 tools/devctl.py         screenshots (PNG) and touches over the serial port
 tools/make_flasher_site.sh  the GitHub Pages site: web flasher + docs + code docs (Doxygen)
@@ -428,6 +431,6 @@ tools/opensudoku/       the downloaded .opensudoku collections
 
 To change the embedded puzzles, edit `COLLECTIONS` in `tools/gen_puzzles.py` and run `python3 tools/gen_puzzles.py`, then `make -C tests canon`: it works out their canonical hashes once and writes `src/puzzles_canon.c` (the PC tests fail on a stale table).
 
-To regenerate the avatars (a newer Noto Color Emoji, or a different size), run `python3 tools/gen_avatars.py --keep tools/avatars_order.txt`: it needs Pillow with raqm, `NotoColorEmoji.ttf` and Unicode's `emoji-test.txt` (Debian: `fonts-noto-color-emoji`, `unicode-data`), and `--keep` keeps the numbers players already have (new emoji go at the end). It writes `extras/avatars.bin` (the pixels) and a small `src/avatars.c`; `AVATAR_CRC` in `src/avatars.h` changes with the pixels, so boards ignore an older set in flash and need the new `avatars.bin` installed (see [Building](building.md)).
+To regenerate the avatars (a newer Noto Color Emoji, or a different size), run `python3 tools/gen_avatars.py --keep tools/avatars_order.txt`: it needs Pillow with raqm, `NotoColorEmoji.ttf` and Unicode's `emoji-test.txt` (Debian: `fonts-noto-color-emoji`, `unicode-data`), and `--keep` keeps the numbers players already have (new emoji go at the end). It writes `extras/avatars.bin` (the pixels) and a small `src/avatars.c`; `AVATAR_CRC` in `src/avatars.h` changes with the pixels, so boards ignore an older set in flash and need the new `avatars.bin` installed (see [Building](building.md)). Then run `python3 tools/gen_avatar_words.py --cldr DIR` too: it writes the search's words for the new order into `src/avatar_words.c`, with the names from `emoji-test.txt` and the keywords from CLDR's English annotations. The CLDR files aren't kept in the repository: download them into `DIR` first, as `annotations-en.xml` and `annotationsDerived-en.xml`, from `https://raw.githubusercontent.com/unicode-org/cldr/release-46/common/annotations/en.xml` and `.../common/annotationsDerived/en.xml` (the script's header has the `curl` lines). `AVATAR_WORD_COUNT` in `src/avatar_search_core.h` must match the count it prints.
 
 **Start-up screen**: while the board starts, a loading bar and a line saying what it's doing ("Reading the microSD card", "Opening sudoku.db", "Building the statistics" ...), drawn by `src/ui_splash.c` on the dark scheme (the settings aren't read yet). The bar's share of each step is its time on the board (`SPLASH_BUILD` there, and the `SPLASH_*` milestones in `src/ui_internal.h`); a new screen in `apply_theme()` gets a row there too. Until 2026-11-23 it was a picture, decoded by the hardware JPEG decoder from a 150 KB copy in the firmware.
