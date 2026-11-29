@@ -23,11 +23,11 @@ static int s_unlocked_n;             /**< how many */
 /** SQL: how many different variants the player (?1) solved (the built-in collections are Classic) */
 #define VARIANTS_SOLVED \
     "SELECT COUNT(*) FROM (SELECT 0 FROM solves WHERE player_id = ?1 AND puzzle < 2000" \
-    " UNION SELECT g.variant FROM solves s JOIN generated g ON s.puzzle = 2000 + g.id WHERE s.player_id = ?1)"
+    " UNION SELECT g.variant FROM solves s JOIN generated g ON g.id = s.puzzle - 2000 WHERE s.player_id = ?1)"
 
 /** SQL: the days the player (?1) solved the daily puzzle of, oldest first */
 #define DAILY_DAYS \
-    "SELECT DISTINCT g.day FROM solves s JOIN generated g ON s.puzzle = 2000 + g.id" \
+    "SELECT DISTINCT g.day FROM solves s JOIN generated g ON g.id = s.puzzle - 2000" \
     " WHERE s.player_id = ?1 AND g.day IS NOT NULL ORDER BY g.day"
 
 /** The achievements (the keys are stored: don't rename them). */
@@ -127,7 +127,7 @@ static const ach_def_t ACH[] = {
     },
     {
         "fresh_10", "Fresh off the press", "Solve 10 puzzles made with New puzzle.", 10, ACH_UNIT_COUNT,
-        "SELECT COUNT(*) FROM solves s JOIN generated g ON s.puzzle = 2000 + g.id"
+        "SELECT COUNT(*) FROM solves s JOIN generated g ON g.id = s.puzzle - 2000"
         " WHERE s.player_id = ?1 AND g.day IS NULL AND g.source IS NULL"
     },
     {

@@ -178,6 +178,7 @@ typedef struct {
     int64_t ival;               /**< CMD_SET value; player id for the player commands; CMD_IMPORT_FILE: its ticket */
     char text[STORE_TZ_LEN];    /**< CMD_SET text; player name; CMD_PLAYS: the search */
     game_spill_t *spill;        /**< CMD_GAME_SPILL */
+    uint32_t gen_seq;           /**< a waited-for command: its call's number (sdb_gen_call()); 0: not one */
 } cmd_t;
 
 /**
@@ -313,11 +314,12 @@ void sdb_solve_counted(void);
  */
 bool is_sdb_started(void);
 /**
- * @brief The call to the worker that is waited for (s_gen).
+ * @brief The call to the worker that is waited for (s_gen). Outside the worker, it first waits (up to 3 s) while the
+ *        worker is still on an earlier call whose caller gave up, so arguments filled in now aren't read by it.
  * @return it (NULL: not started)
  */
 gen_call_t *sdb_gen(void);
-/** @brief Wakes the caller waiting on s_gen: the worker has answered. */
+/** @brief Wakes the caller waiting on s_gen: the worker has answered (this call: the number it's on). */
 void sdb_gen_reply(void);
 /**
  * @brief Runs SQL without results; an error is logged.
@@ -327,7 +329,8 @@ void sdb_gen_reply(void);
 bool sdb_exec(const char *sql);
 /**
  * @brief Runs a waited-for command (arguments and results in s_gen) and waits for the worker (up
- *        to 3 s).
+ *        to 3 s). Each call has a number: the worker drops a call still queued once a newer one is made (its
+ *        caller gave up), and a late answer to an earlier call doesn't count as this one's.
  * @param[in] type  the command
  * @return false: no database, timed out, or the call failed (s_gen.ok)
  */

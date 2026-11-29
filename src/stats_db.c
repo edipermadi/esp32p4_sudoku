@@ -28,6 +28,11 @@ static int32_t s_player;                        /**< worker: who is playing (pla
 static char s_message[96];                      /**< a message for the user (stats_db_take_message()) */
 static gen_call_t *s_genp;                      /**< the waited-for call (PSRAM: internal RAM is tight), made with s_gen_done */
 static SemaphoreHandle_t s_gen_done;            /**< given when the worker has answered it */
+static SemaphoreHandle_t s_gen_mtx;             /**< one waited-for call at a time (whichever task makes it) */
+static TaskHandle_t s_worker;                   /**< the worker task (sdb_gen() doesn't wait for itself) */
+static volatile uint32_t s_gen_seq;             /**< the newest waited-for call's number (cmd_t.gen_seq) */
+static volatile uint32_t s_gen_running;         /**< worker: the call it's on now, 0: none */
+static volatile uint32_t s_gen_answered;        /**< worker: the call it last answered (sdb_gen_reply()) */
 
 /* (documented in stats_db_internal.h) */
 void *sdb_psram_buf(void **p, size_t size)
@@ -251,6 +256,10 @@ static void worker(void *arg)
         if (xQueueReceive(s_q, &c, portMAX_DELAY) != pdTRUE) {
             continue;
         }
+        if (c.gen_seq && c.gen_seq != s_gen_seq) {
+            continue;                               /* (a waited-for call its caller gave up on: a newer one was made) */
+        }
+        s_gen_running = c.gen_seq;
         s_working = true;
         switch (c.type) {
         case CMD_OPEN:
@@ -358,7 +367,7 @@ static void worker(void *arg)
             sdb_flush_game();
             sdb_load_game_of(&s_gen.game, s_gen.puzzle);
             s_gen.ok = s_db != NULL && s_gen.game.id != STORE_NO_GAME;
-            xSemaphoreGive(s_gen_done);
+            sdb_gen_reply();
             break;
         case CMD_RECORDS:
             sdb_do_records();
@@ -417,7 +426,7 @@ static void worker(void *arg)
             break;
         case CMD_GEN_SOURCE:
             s_gen.ok = s_db != NULL && sdb_gen_source_of(s_gen.id, s_gen.source, &s_gen.number);
-            xSemaphoreGive(s_gen_done);
+            sdb_gen_reply();
             break;
         case CMD_PLAYER_COLOR:
             if (s_db) {
@@ -455,6 +464,7 @@ static void worker(void *arg)
             xSemaphoreGive(s_suspended);
             break;
         }
+        s_gen_running = 0;
     }
 }
 
@@ -492,6 +502,7 @@ static void start(bool fresh)
         s_genp = heap_caps_calloc(1, sizeof(gen_call_t), MALLOC_CAP_SPIRAM);
         if (s_genp) {
             s_gen_done = xSemaphoreCreateBinary();
+            s_gen_mtx = xSemaphoreCreateMutex();
         }
         s_opened = xSemaphoreCreateBinary();
         s_lock = xSemaphoreCreateMutex();
@@ -500,7 +511,7 @@ static void start(bool fresh)
          * would not stay so: on the P4 a task is pinned to the core it is on when it
          * first uses the FPU, and created from setup() that is core 1. */
         if (!s_q || !s_suspended || !s_opened || !s_lock ||
-                xTaskCreatePinnedToCore(worker, "stats_db", 16384, NULL, 3, NULL, 0) != pdPASS) {
+                xTaskCreatePinnedToCore(worker, "stats_db", 16384, NULL, 3, &s_worker, 0) != pdPASS) {
             s_state = ST_ERROR;
             return;
         }
@@ -591,15 +602,29 @@ void stats_db_record_solve(uint16_t puzzle, uint32_t seconds, uint32_t mistakes,
 /* (documented in stats_db_internal.h) */
 bool sdb_gen_call(cmd_type_t type)
 {
-    if (!is_stats_db_ready() || !s_gen_done) {
+    if (!is_stats_db_ready() || !s_gen_done || !s_gen_mtx) {
         return false;
     }
+    xSemaphoreTake(s_gen_mtx, portMAX_DELAY);
+    const uint32_t seq = ++s_gen_seq ? s_gen_seq : ++s_gen_seq;   /* (never 0: 0 is no call) */
     xSemaphoreTake(s_gen_done, 0);                         /* clear a stale give */
-    cmd_t c = {.type = type};
-    if (!sdb_send(&c)) {
-        return false;
+    cmd_t c = {.type = type, .gen_seq = seq};
+    bool ok = false;
+    if (sdb_send(&c)) {
+        /* wait for this call's answer: a late one to an earlier call (its caller gave up) is skipped */
+        const TickType_t t0 = xTaskGetTickCount(), limit = pdMS_TO_TICKS(3000);
+        for (TickType_t used = 0; used < limit; used = xTaskGetTickCount() - t0) {
+            if (xSemaphoreTake(s_gen_done, limit - used) != pdTRUE) {
+                break;                                      /* timed out: the worker drops it if it's still queued */
+            }
+            if (s_gen_answered == seq) {
+                ok = s_genp->ok;
+                break;
+            }
+        }
     }
-    return xSemaphoreTake(s_gen_done, pdMS_TO_TICKS(3000)) == pdTRUE && s_gen.ok;
+    xSemaphoreGive(s_gen_mtx);
+    return ok;
 }
 
 /* (documented in stats_db.h) */
@@ -722,11 +747,17 @@ bool is_sdb_started(void)
 /* (documented in stats_db_internal.h) */
 gen_call_t *sdb_gen(void)
 {
+    /* A caller fills in its arguments before sdb_gen_call(): first let the worker finish a call it is still on whose
+     * caller gave up (the late answer would land on them), for as long as a call may take */
+    for (int ms = 0; s_gen_running && xTaskGetCurrentTaskHandle() != s_worker && ms < 3000; ms += 2) {
+        vTaskDelay(pdMS_TO_TICKS(2) ? pdMS_TO_TICKS(2) : 1);
+    }
     return s_genp;
 }
 
 /* (documented in stats_db_internal.h) */
 void sdb_gen_reply(void)
 {
+    s_gen_answered = s_gen_running;                 /* (whose answer this is: sdb_gen_call() checks it) */
     xSemaphoreGive(s_gen_done);
 }

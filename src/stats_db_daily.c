@@ -42,7 +42,7 @@ void sdb_do_daily(void)
         sqlite3_finalize(st);
     }
     if (sdb_db() && sqlite3_prepare_v2(sdb_db(),
-                                       "SELECT DISTINCT g.day FROM solves s JOIN generated g ON s.puzzle = 2000 + g.id"
+                                       "SELECT DISTINCT g.day FROM solves s JOIN generated g ON g.id = s.puzzle - 2000"
                                        " WHERE s.player_id = ?1 AND g.day IS NOT NULL AND g.day <= ?2 ORDER BY g.day DESC",
                                        -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_int(st, 1, sdb_player());

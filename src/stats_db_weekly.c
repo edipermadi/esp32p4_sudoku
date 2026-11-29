@@ -76,7 +76,7 @@ void sdb_do_week(const char *monday)
     }
     /* each player's best on each day's daily puzzle */
     if (sdb_db() && sqlite3_prepare_v2(sdb_db(), "SELECT s.player_id, g.day, MIN(s.seconds) FROM solves s JOIN generated g"
-                                       " ON s.puzzle = 2000 + g.id WHERE g.day >= ?1 AND g.day <= ?2"
+                                       " ON g.id = s.puzzle - 2000 WHERE g.day >= ?1 AND g.day <= ?2"
                                        " GROUP BY s.player_id, g.day", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_text(st, 1, days[0], -1, SQLITE_STATIC);
         sqlite3_bind_text(st, 2, days[6], -1, SQLITE_STATIC);

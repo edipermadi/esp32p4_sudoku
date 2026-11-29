@@ -20,7 +20,7 @@ void sdb_do_insights(void)
     memset(in, 0, sizeof(*in));
     sqlite3_stmt *st;
     if (sdb_db() && sqlite3_prepare_v2(sdb_db(),
-                                       "SELECT s.moves FROM solves s LEFT JOIN generated g ON s.puzzle = 2000 + g.id"
+                                       "SELECT s.moves FROM solves s LEFT JOIN generated g ON g.id = s.puzzle - 2000"
                                        " WHERE s.player_id = ?1 AND s.moves IS NOT NULL AND COALESCE(g.variant, 0) != 2"   /* (not 6x6) */
                                        " ORDER BY s.id DESC LIMIT ?2", -1, &st, NULL) == SQLITE_OK) {
         sqlite3_bind_int(st, 1, sdb_player());
