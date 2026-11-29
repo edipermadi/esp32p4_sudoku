@@ -3,9 +3,10 @@
 #
 #   - checks the app fits its slot in partitions.csv (Partition Scheme "Custom" lets
 #     the IDE accept up to 16 MB, more than a slot holds)
-#   - copies extras/avatars.bin into BUILD_DIR and adds it to BUILD_DIR/flash_args at
-#     the avatars partition's offset, so the release files and the web flasher write
-#     the avatars too (once there, they stay: firmware updates don't touch them)
+#   - copies extras/avatars.bin and extras/avatar_tones.bin into BUILD_DIR and adds them to
+#     BUILD_DIR/flash_args at the avatars and avatars_hi partitions' offsets, so the release
+#     files and the web flasher write the avatars too (once there, they stay: firmware
+#     updates don't touch them)
 #
 # Safe to run more than once. Used by tools/package_release.sh and make_flasher_site.sh.
 set -euo pipefail
@@ -30,15 +31,16 @@ print("app: %d bytes of a %d-byte slot (%d%%)" % (app, slot, app * 100 // slot))
 if app > slot:
     sys.exit("the app doesn't fit its slot in partitions.csv")
 
-av = os.path.join(here, "extras", "avatars.bin")
-off, size = parts["avatars"]
-if os.path.getsize(av) > size:
-    sys.exit("extras/avatars.bin is bigger than the avatars partition")
-shutil.copy(av, os.path.join(build, "avatars.bin"))
 fa = os.path.join(build, "flash_args")
-lines = open(fa).read().splitlines()
-if not any(l.split()[-1:] == ["avatars.bin"] for l in lines):
-    lines.append("0x%x avatars.bin" % off)
-    open(fa, "w").write("\n".join(lines) + "\n")
-print("flash_args: avatars.bin @ 0x%x" % off)
+for name, part in (("avatars.bin", "avatars"), ("avatar_tones.bin", "avatars_hi")):
+    av = os.path.join(here, "extras", name)
+    off, size = parts[part]
+    if os.path.getsize(av) > size:
+        sys.exit("extras/%s is bigger than the %s partition" % (name, part))
+    shutil.copy(av, os.path.join(build, name))
+    lines = open(fa).read().splitlines()
+    if not any(l.split()[-1:] == [name] for l in lines):
+        lines.append("0x%x %s" % (off, name))
+        open(fa, "w").write("\n".join(lines) + "\n")
+    print("flash_args: %s @ 0x%x" % (name, off))
 PY

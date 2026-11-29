@@ -61,7 +61,7 @@ void players_switch(int32_t id);
 void players_next_color(int32_t id);
 /**
  * @brief Who plays now gets an avatar.
- * @param[in] k  1..AVATAR_COUNT (avatars.h), 0 = none
+ * @param[in] k  1..AVATAR_ALL (avatar_tones.h: the set's emoji, then their skin-tone versions), 0 = none
  * @return false if who plays now isn't in the list
  */
 bool players_set_avatar(int k);

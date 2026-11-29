@@ -12,7 +12,7 @@
     "  name TEXT NOT NULL UNIQUE COLLATE NOCASE,"                               \
     "  created_at INTEGER,"                 /* Unix time UTC; NULL = clock not set */ \
     "  color INTEGER,"                      /* 0..7; NULL = by id (PLAYER_COLOR) */      \
-    "  avatar INTEGER)"                     /* 1..AVATAR_COUNT (avatars.h); NULL = none */
+    "  avatar INTEGER)"                     /* 1..AVATAR_ALL (avatar_tones.h); NULL = none */
 
 /** solves' layout */
 #define T_SOLVES \

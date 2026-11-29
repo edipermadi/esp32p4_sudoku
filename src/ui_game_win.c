@@ -210,7 +210,7 @@ static void solve_commit_cb(lv_timer_t *t)
         lv_obj_delete(lv_obj_get_child(g_win_h2h_row, 0));
     }
     const stats_player_t *lead = line[0] && h.leader[0] ? player_find(0, h.leader) : NULL;
-    if (lead && lead->avatar && lead->avatar <= AVATAR_COUNT) {   /* the one ahead (or behind): their avatar */
+    if (lead && lead->avatar && lead->avatar <= AVATAR_ALL) {   /* the one ahead (or behind): their avatar */
         lv_obj_t *b = player_badge(g_win_h2h_row, lead, -1, 26, 8);
         lv_obj_move_to_index(b, 0);
     }

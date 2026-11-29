@@ -1,6 +1,7 @@
 /**
  * @file avatar_store.h
- * @brief The avatars' pixels in the flash's "avatars" partition.
+ * @brief The avatars' pixels in flash: the set's emoji in the "avatars" partition (mapped), their skin-tone versions
+ *        in "avatars_hi" past the first 16 MiB (read into PSRAM); installing either from the card.
  */
 #pragma once
 #include <stdbool.h>
@@ -10,40 +11,49 @@
 extern "C" {
 #endif
 
+/** @brief The two sets of avatar pixels (each with its partition and its file on the card). */
+enum {
+    AV_SET_MAIN = 0,                    /**< the set's emoji: "avatars", avatars.bin */
+    AV_SET_TONES,                       /**< their skin-tone versions: "avatars_hi", avatar_tones.bin */
+    AV_SETS                             /**< how many */
+};
+
 /**
- * @brief
- * @return true: they're in flash
+ * @brief At start-up, before the UI: maps the set's emoji if the flash holds them (else they're blank), and starts
+ *        reading the skin-tone versions into PSRAM in the background (blank until they're in: about a second).
+ * @return true if the set's emoji are in flash
  */
-/** @brief Finds the avatars in flash (true), else they're blank (false). At start-up, before the UI. */
 bool avatars_init(void);
 /**
- * @brief The avatars are in flash (avatars_init() found them, or an install finished).
+ * @brief The set's emoji are in flash (avatars_init() found them, or an install finished).
  * @return true if so
  */
 bool is_avatars_ready(void);
-
 /**
- * @brief
+ * @brief The skin-tone versions are read in (their partition holds this firmware's avatar_tones.bin).
  * @return true if so
  */
-/** @brief The avatars aren't in flash and the card has a matching avatars.bin in its root (mounted). */
-bool is_avatars_installable(void);
+bool is_avatar_tones_ready(void);
 /**
- * @brief
+ * @brief A set isn't in flash and the card has its file (this firmware's) in its root (mounted).
+ * @param[in] set  AV_SET_MAIN or AV_SET_TONES
+ * @return true if so
+ */
+bool is_avatars_installable(int set);
+/**
+ * @brief Then: writes the file into the set's partition in the background (a minute or so), true when started.
+ *        (Writing the flash makes the panel flicker: the caller darkens the screen first.)
+ * @param[in] set  AV_SET_MAIN or AV_SET_TONES
  * @return true when started
  */
-/** @brief Then: writes it into the partition in the background (about a minute), true when started.
- * (Writing the flash makes the panel flicker: the caller darkens the screen first.) */
-bool avatars_install(void);
-
+bool avatars_install(int set);
 /**
- * @brief
- * @param[out] done  gets the bytes written
- * @param[out] total  gets the bytes to write
+ * @brief The install: 0 none, 1 running (done of total bytes), 2 just finished (the avatars are there now: redraw),
+ *        3 just failed. Call from the LVGL task; 2 and 3 are reported once.
+ * @param[out] done   gets the bytes written (may be NULL)
+ * @param[out] total  gets the bytes to write (may be NULL)
  * @return 0, 1, 2 or 3
  */
-/** @brief The install: 0 none, 1 running (done of total bytes), 2 just finished (the avatars are there
- * now: redraw), 3 just failed. Call from the LVGL task; 2 and 3 are reported once. */
 int avatars_install_poll(uint32_t *done, uint32_t *total);
 
 #ifdef __cplusplus

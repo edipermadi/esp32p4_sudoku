@@ -175,7 +175,7 @@ lv_obj_t *replay_screen_build(uint16_t id, const char *sub, const char *player)
     rp_sub = make_label(scr, &lv_font_montserrat_14, C_MUTED);
     lv_label_set_text(rp_sub, sub);
     const stats_player_t *who = player_find(0, player);
-    if (who && who->avatar && who->avatar <= AVATAR_COUNT) {   /* whose game: their avatar first */
+    if (who && who->avatar && who->avatar <= AVATAR_ALL) {   /* whose game: their avatar first */
         lv_obj_set_pos(player_badge(scr, who, -1, 22, 8), 126, 32);
         lv_obj_set_pos(rp_sub, 126 + 22 + 6, 36);
     } else {

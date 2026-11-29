@@ -54,6 +54,7 @@
 #include "moves.h"
 #include "sdx.h"
 #include "avatars.h"
+#include "avatar_tones.h"
 #include "qrcode/qrcodegen.h"
 #include "esp_ota_ops.h"
 #include "esp_app_desc.h"

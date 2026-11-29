@@ -2,10 +2,12 @@
  * @file ui_avatar_picker.c
  * @ingroup ui_players
  * @brief The avatar picker (Players > ⋮ > Avatar): every emoji in a scrolling grid, a row of group buttons, None,
- *        and a search by name or keyword ("robot", "happy", "flag japan": avatar_search_core.h).
+ *        a search by name or keyword ("robot", "happy", "flag japan": avatar_search_core.h), and a row of skin tones
+ *        the people and hands are shown in (avatar_tones.h).
  */
 #include "ui_internal.h"
 #include "avatar_search_core.h"
+#include "avatar_store.h"
 #include "esp_heap_caps.h"
 
 _Static_assert(AVATAR_WORD_COUNT == AVATAR_COUNT, "avatar_words.c is for another avatar set: tools/gen_avatar_words.py");
@@ -20,13 +22,18 @@ static void av_group_cb(lv_event_t *e);
 static void av_search_cb(lv_event_t *e);
 static void av_search_done(const char *text);
 static void av_search_show(void);
+static void av_tone_cb(lv_event_t *e);
+static void av_tone_marks(void);
+static int av_shown(int k);
 static int av_rows(void);
 static int av_at(int row, int col);
 
 static lv_obj_t *av_scroll;               /**< the picker's emoji, scrolling */
 static lv_obj_t *av_grid;                 /**< ... drawn on this */
 static lv_obj_t *av_group_btn[AVATAR_GROUPS];   /**< the groups' buttons (each one's first emoji) */
-static int av_cur;                        /**< the player's avatar, 0 = none */
+static int av_cur;                        /**< the player's avatar, 0 = none (1..AVATAR_ALL: toned ones too) */
+static int av_tone;                       /**< the skin tone the grid shows, 0 as they come, 1 light .. 5 dark */
+static lv_obj_t *av_tone_btn[AVATAR_TONES + 1];   /**< the tones' swatches (as they come, then light .. dark) */
 static lv_obj_t *av_search_btn;           /**< the magnifier: search (lit while a search's emoji show) */
 static lv_obj_t *av_found_lbl;            /**< instead of the group buttons while searching: how many were found */
 static uint16_t *av_found;                /**< the emoji a search found, in the set's order (PSRAM) */
@@ -40,6 +47,17 @@ static char av_query[33];                 /**< the search */
 static int av_rows(void)
 {
     return av_nfound < 0 ? players_av_rows() : (av_nfound + AV_COLS - 1) / AV_COLS;
+}
+
+/**
+ * @brief The image an emoji of the grid shows: in the tone picked, if it comes in that tone (and the toned ones are
+ *        in: else as it is).
+ * @param[in] k  the emoji, 0..AVATAR_COUNT-1
+ * @return its image (avatar_image()), 0..AVATAR_ALL-1
+ */
+static int av_shown(int k)
+{
+    return av_tone && is_avatar_tones_ready() ? avatar_in_tone(k, av_tone) : k;
 }
 
 /**
@@ -91,7 +109,7 @@ static void av_grid_click_cb(lv_event_t *e)
     lv_obj_get_coords(av_grid, &a);
     int k = av_at((p.y - a.y1) / AV_CELL, (p.x - a.x1) / AV_CELL);
     if (k >= 0) {
-        player_avatar_set(k + 1);    /* (not the empty end of a group's last row) */
+        player_avatar_set(av_shown(k) + 1);   /* (in the tone picked; not the empty end of a group's last row) */
     }
 }
 
@@ -120,7 +138,8 @@ static void av_grid_draw_cb(lv_event_t *e)
             lv_area_t cell = {a.x1 + c * AV_CELL, a.y1 + r * AV_CELL, a.x1 + (c + 1) * AV_CELL - 1,
                               a.y1 + (r + 1) * AV_CELL - 1
                              };
-            if (k + 1 == av_cur) {                   /* the one they have */
+            const int shown = av_shown(k);
+            if (shown + 1 == av_cur) {               /* the one they have */
                 lv_draw_rect_dsc_t rd;
                 lv_draw_rect_dsc_init(&rd);
                 rd.bg_opa = LV_OPA_TRANSP;
@@ -131,7 +150,7 @@ static void av_grid_draw_cb(lv_event_t *e)
             }
             int o = (AV_CELL - AVATAR_SIZE) / 2;
             lv_area_t im = {cell.x1 + o, cell.y1 + o, cell.x1 + o + AVATAR_SIZE - 1, cell.y1 + o + AVATAR_SIZE - 1};
-            d.src = avatar_image(k);
+            d.src = avatar_image(shown);
             lv_draw_image(layer, &d, &im);
         }
     }
@@ -220,6 +239,25 @@ static void av_search_cb(lv_event_t *e)
                av_search_done);
 }
 
+/** @brief The tone swatches: the one picked outlined. */
+static void av_tone_marks(void)
+{
+    for (int t = 0; t <= AVATAR_TONES; t++) {
+        lv_obj_set_style_border_width(av_tone_btn[t], t == av_tone ? 3 : 0, 0);
+    }
+}
+
+/**
+ * @brief A tone's swatch: the people and hands in that tone (the first swatch: as they come).
+ * @param[in] e  the event (user data: the tone, 0..AVATAR_TONES)
+ */
+static void av_tone_cb(lv_event_t *e)
+{
+    av_tone = (int)(intptr_t)lv_event_get_user_data(e);
+    av_tone_marks();
+    lv_obj_invalidate(av_grid);
+}
+
 /* (documented in ui_internal.h) */
 void player_avatar_cb(lv_event_t *e)
 {
@@ -227,7 +265,10 @@ void player_avatar_cb(lv_event_t *e)
     if (!pl) {
         return;
     }
-    av_cur = pl->avatar <= AVATAR_COUNT ? pl->avatar : 0;
+    av_cur = pl->avatar <= AVATAR_ALL ? pl->avatar : 0;
+    int cur_tone = 0;
+    const int cur_base = av_cur ? avatar_untoned(av_cur - 1, &cur_tone) : -1;   /* (theirs: its tone picked) */
+    av_tone = cur_tone;
     av_nfound = -1;                                 /* (a new picker: every emoji, no search) */
     av_query[0] = 0;
     players_av_layout(AV_COLS);
@@ -279,6 +320,30 @@ void player_avatar_cb(lv_event_t *e)
     lv_obj_set_width(av_found_lbl, inner - 12);
     lv_label_set_long_mode(av_found_lbl, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_set_hidden(av_found_lbl, true);
+    /* the skin tones: the people and hands in the one picked (the first: as they come, yellow) */
+    static const uint32_t TONE_RGB[AVATAR_TONES + 1] = {0xFFC83D, 0xF7DECE, 0xF3D2A2, 0xD5AB88, 0xAF7E57, 0x7C533E};
+    lv_obj_t *tr = lv_obj_create(card);
+    lv_obj_remove_style_all(tr);
+    lv_obj_set_size(tr, inner, 40);
+    lv_obj_set_flex_flow(tr, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(tr, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(tr, 12, 0);
+    lv_obj_set_style_pad_left(tr, 6, 0);
+    lv_obj_t *tl = make_label(tr, &lv_font_montserrat_16, C_MUTED);
+    lv_label_set_text(tl, "Skin tone");
+    for (int t = 0; t <= AVATAR_TONES; t++) {
+        lv_obj_t *b = lv_button_create(tr);
+        lv_obj_set_size(b, 32, 32);
+        lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_shadow_width(b, 0, 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(TONE_RGB[t]), 0);
+        lv_obj_set_style_bg_color(b, lv_color_hex(TONE_RGB[t]), LV_STATE_PRESSED);
+        lv_obj_set_style_border_color(b, C_ACCENT, 0);
+        lv_obj_add_event_cb(b, av_tone_cb, LV_EVENT_CLICKED, (void *)(intptr_t)t);
+        av_tone_btn[t] = b;
+    }
+    av_tone_marks();
+
     lv_obj_t *line = lv_obj_create(card);
     lv_obj_remove_style_all(line);
     lv_obj_set_size(line, inner, 1);
@@ -301,8 +366,8 @@ void player_avatar_cb(lv_event_t *e)
     lv_obj_add_event_cb(av_grid, av_grid_draw_cb, LV_EVENT_DRAW_MAIN, NULL);
     lv_obj_add_event_cb(av_grid, av_grid_click_cb, LV_EVENT_CLICKED, NULL);
     lv_obj_update_layout(card);
-    if (av_cur) {                                    /* to theirs */
-        lv_obj_scroll_to_y(av_scroll, players_av_row_of(av_cur - 1) * AV_CELL, LV_ANIM_OFF);
+    if (av_cur) {                                    /* to theirs (a toned one: where its emoji is) */
+        lv_obj_scroll_to_y(av_scroll, players_av_row_of(cur_base) * AV_CELL, LV_ANIM_OFF);
     }
     av_scroll_cb(NULL);
 }

@@ -11,7 +11,7 @@ CFLAGS  ?= -O2 -g -Wall -Wextra -Wno-unused-parameter -Wno-sign-compare -std=gnu
 CPPFLAGS = -I$(SRC) -DSTATS_CAGES_LEN_T=1024
 GEN      = $(SRC)/gen_geometry.c $(SRC)/gen_texts.c $(SRC)/gen_solver.c $(SRC)/gen_grade.c $(SRC)/gen_make.c $(SRC)/gen_regions.c $(SRC)/gen_lines.c $(SRC)/gen_hints.c
 CORES    = $(SRC)/canon_core.c $(SRC)/search_core.c $(SRC)/plays_search_core.c $(SRC)/avatar_search_core.c $(SRC)/learn_core.c $(SRC)/game_core.c $(SRC)/hint_core.c $(SRC)/share_core.c $(SRC)/daily_core.c $(SRC)/import_parse.c $(SRC)/saver_rain_core.c $(SRC)/saver_attractor_core.c $(SRC)/saver_boids_core.c $(SRC)/saver_lissajous_core.c $(SRC)/saver_pendulum_core.c $(SRC)/saver_automata_core.c $(SRC)/saver_automata3d_core.c $(SRC)/saver_stars_core.c $(SRC)/saver_mandel_core.c $(SRC)/saver_fluid_core.c $(SRC)/saver_ripple_core.c $(SRC)/saver_galaxy_core.c
-OBJS     = test_main.c $(GEN) $(SRC)/puzzles_data.c $(SRC)/puzzles_canon.c $(SRC)/sdx.c $(CORES) $(SRC)/avatar_words.c
+OBJS     = test_main.c $(GEN) $(SRC)/puzzles_data.c $(SRC)/puzzles_canon.c $(SRC)/sdx.c $(CORES) $(SRC)/avatar_words.c $(SRC)/avatar_tones.c
 
 run: sudoku_tests
 	./sudoku_tests

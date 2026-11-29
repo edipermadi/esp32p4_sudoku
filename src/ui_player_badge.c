@@ -48,7 +48,7 @@ lv_obj_t *player_badge(lv_obj_t *parent, const stats_player_t *pl, int color, in
     if (color < 0) {
         color = pl ? pl->color : 0;
     }
-    if (pl && pl->avatar && pl->avatar <= AVATAR_COUNT) {
+    if (pl && pl->avatar && pl->avatar <= AVATAR_ALL) {
         lv_obj_t *im = lv_image_create(box);
         lv_image_set_src(im, avatar_image(pl->avatar - 1));
         if (size < AVATAR_SIZE) {

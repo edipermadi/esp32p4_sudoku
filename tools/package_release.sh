@@ -46,7 +46,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/$base"
 cp "$build/$name.ino.bin" "$build/$name.ino.bootloader.bin" "$build/$name.ino.partitions.bin" \
-   "$build/boot_app0.bin" "$build/avatars.bin" "$build/flash_args" "$tmp/$base/"
+   "$build/boot_app0.bin" "$build/avatars.bin" "$build/avatar_tones.bin" "$build/flash_args" "$tmp/$base/"
 (cd "$tmp" && zip -qr "$out/$base-flash.zip" "$base")
 (cd "$build" && zip -qj "$out/$base-elf.zip" "$name.ino.elf")
 

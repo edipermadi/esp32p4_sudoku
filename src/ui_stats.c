@@ -160,7 +160,7 @@ static void table_columns(int n, const int32_t *w, const char *const *head)
 static lv_obj_t *player_avatar_obj(lv_obj_t *parent, const stats_player_t *pl)
 {
     lv_obj_t *o;
-    if (pl && pl->avatar && pl->avatar <= AVATAR_COUNT) {
+    if (pl && pl->avatar && pl->avatar <= AVATAR_ALL) {
         o = lv_image_create(parent);
         lv_image_set_src(o, avatar_image(pl->avatar - 1));
     } else {
@@ -201,7 +201,7 @@ void stats_player_dd_update(void)
 
     /* the closed box: the avatar of who plays now left of the name, or the person icon */
     const stats_player_t *cur = db ? &players_all()[sel] : NULL;
-    bool av = cur && cur->avatar && cur->avatar <= AVATAR_COUNT;
+    bool av = cur && cur->avatar && cur->avatar <= AVATAR_ALL;
     if (x_player_av) {
         lv_obj_delete(x_player_av);
     }
@@ -239,7 +239,7 @@ static void stats_player_list_draw_cb(lv_event_t *e)
     for (int i = 0; i < players_count(); i++) {
         const stats_player_t *pl = &players_all()[i];
         int y = y0 + i * (fh + X_DD_LS) + (fh - AVATAR_SIZE) / 2;
-        if (pl->avatar && pl->avatar <= AVATAR_COUNT) {
+        if (pl->avatar && pl->avatar <= AVATAR_ALL) {
             lv_draw_image_dsc_t d;
             lv_draw_image_dsc_init(&d);
             d.src = avatar_image(pl->avatar - 1);

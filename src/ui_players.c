@@ -166,7 +166,7 @@ void render_players(void)
         lv_obj_add_event_cb(r, player_row_cb, LV_EVENT_CLICKED, (void *)(intptr_t)pl->id);
 
         /* their avatar (on a circle of their colour) or, without one, a dot of it: tap it for the next colour */
-        int av = db && pl->avatar <= AVATAR_COUNT ? pl->avatar : 0;
+        int av = db && pl->avatar <= AVATAR_ALL ? pl->avatar : 0;
         lv_obj_t *cb = make_btn(r, 0, 0, 56, 56, NULL, NULL, db ? player_color_cb : NULL, (void *)(intptr_t)pl->id);
         lv_obj_set_style_radius(cb, LV_RADIUS_CIRCLE, 0);
         lv_obj_set_style_bg_color(cb, player_color(db ? pl->color : 0), 0);

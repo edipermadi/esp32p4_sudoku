@@ -3,7 +3,7 @@
 #   make                the firmware, into build/ (as CI: arduino-cli, the FQBN below), and
 #                       checks the app fits its slot in partitions.csv
 #   make upload         builds, then flashes it over the UART port (PORT=/dev/ttyACM0)
-#   make avatars        flashes extras/avatars.bin into its partition (once per board)
+#   make avatars        flashes extras/avatars.bin and extras/avatar_tones.bin into their partitions (once per board)
 #   make release        the release files into dist/ (tools/package_release.sh; VERSION=...)
 #   make site           the web flasher, docs and code docs site into site/ (tools/make_flasher_site.sh)
 #   make doxygen        the code's documentation (Doxyfile) into build/doxygen/html/index.html;
@@ -37,8 +37,9 @@ PORT    ?= /dev/ttyACM0
 BAUD    ?= 921600
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ESPTOOL ?= $(lastword $(sort $(wildcard $(HOME)/.arduino15/packages/esp32/tools/esptool_py/*/esptool)))
-# where the avatars go: their partition's offset in partitions.csv
-AVATARS_AT = $(shell awk -F, '$$1 ~ /^avatars/ {gsub(/ /, "", $$4); print $$4}' partitions.csv)
+# where the avatars go: their partitions' offsets in partitions.csv (the set's emoji; their skin tones)
+AVATARS_AT = $(shell awk -F, '$$1 == "avatars" {gsub(/ /, "", $$4); print $$4}' partitions.csv)
+AVATAR_TONES_AT = $(shell awk -F, '$$1 == "avatars_hi" {gsub(/ /, "", $$4); print $$4}' partitions.csv)
 
 SOURCES := $(filter-out \
 	src/avatars.c src/avatars.h src/puzzles_data.c src/puzzles_count.h src/puzzles_canon.c, \
@@ -63,7 +64,8 @@ upload: build
 
 avatars:
 	@[ -x "$(ESPTOOL)" ] || { echo "no esptool (set ESPTOOL)"; exit 1; }
-	$(ESPTOOL) --chip esp32p4 --port $(PORT) --baud $(BAUD) write-flash $(AVATARS_AT) extras/avatars.bin
+	$(ESPTOOL) --chip esp32p4 --port $(PORT) --baud $(BAUD) write-flash $(AVATARS_AT) extras/avatars.bin \
+		$(AVATAR_TONES_AT) extras/avatar_tones.bin
 
 release: build
 	ESPTOOL="$(ESPTOOL)" tools/package_release.sh $(BUILD) dist $(VERSION)

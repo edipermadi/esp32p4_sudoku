@@ -24,6 +24,7 @@
 #include "search_core.h"
 #include "plays_search_core.h"
 #include "avatar_search_core.h"
+#include "avatar_tones.h"
 #include "store.h"
 #include "learn_core.h"
 #include "puzzles.h"
@@ -1359,6 +1360,37 @@ static void test_avatar_search(void)
     CHECK(!is_avatar_match("", "robot") && !is_avatar_match("   ", "robot"));
     CHECK(avatar_search("zzzqqq", found, AVATAR_WORD_COUNT) == 0);
     CHECK(avatar_search("face", found, 3) > 3);                        /* (all counted, max kept) */
+}
+
+/* avatar_tones: each toned version back to its avatar and tone, and each avatar in a tone to it */
+static void test_avatar_tones(void)
+{
+    CHECK(AVATAR_BASE_COUNT == AVATAR_WORD_COUNT);
+    int bad = 0, prev_base = -1, prev_tone = 0;
+    for (int t = 0; t < AVATAR_TONED; t++) {
+        const int b = avatar_tone_base(t), tone = avatar_tone_of(t);
+        bad += b < 0 || b >= AVATAR_BASE_COUNT || tone < 1 || tone > AVATAR_TONES;
+        bad += b < prev_base || (b == prev_base && tone <= prev_tone);   /* (sorted: the lookup's search) */
+        bad += avatar_in_tone(b, tone) != AVATAR_BASE_COUNT + t;
+        int got;
+        bad += avatar_untoned(AVATAR_BASE_COUNT + t, &got) != b || got != tone;
+        prev_base = b;
+        prev_tone = tone;
+    }
+    CHECKF(bad == 0, "every toned version and back: %d wrong", bad);
+    CHECK(avatar_in_tone(0, 3) == 0);                  /* (the grinning face: no tones, itself) */
+    CHECK(avatar_in_tone(5, 0) == 5);                  /* (tone 0: as it is) */
+    int tone = -1;
+    CHECK(avatar_untoned(7, &tone) == 7 && tone == 0);
+    CHECK(avatar_tone_base(-1) == -1 && avatar_tone_of(AVATAR_TONED) == 0);
+    /* the waving hand (the People group's first) has all five */
+    int wave = -1;
+    for (int i = 0; i < AVATAR_WORD_COUNT && wave < 0; i++) {
+        wave = !strncmp(avatar_words(i), "waving hand", 11) ? i : -1;
+    }
+    for (int k = 1; wave >= 0 && k <= AVATAR_TONES; k++) {
+        CHECKF(avatar_in_tone(wave, k) >= AVATAR_BASE_COUNT, "waving hand in tone %d", k);
+    }
 }
 
 /* plays_search_core: a recorded solve found by its player, puzzle, variant, level and day */
@@ -3657,7 +3689,7 @@ static void test_galaxy(void)
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
-        {"bit tables", test_bits},           {"canonical hash", test_canon},       {"search", test_search},           {"gameplays search", test_plays_search},      {"avatar search", test_avatar_search},           {"geometry", test_geometry},         {"built-in puzzles", test_builtin},
+        {"bit tables", test_bits},           {"canonical hash", test_canon},       {"search", test_search},           {"gameplays search", test_plays_search},      {"avatar search", test_avatar_search},      {"avatar tones", test_avatar_tones},           {"geometry", test_geometry},         {"built-in puzzles", test_builtin},
         {"generator", test_generate},        {"determinism (golden)", test_determinism},
         {"layout texts and .sdx", test_texts_and_sdx}, {".sdx edge cases", test_sdx_edges},
         {"hints", test_hints},               {"learn", test_learn},

@@ -135,42 +135,59 @@ void setup()
     }
 }
 
-/** @brief The avatars, if they aren't in flash: installed from avatars.bin on the card, once the card is
- * mounted (sudoku.db open), with the screen dark meanwhile (writing the flash makes the panel
- * flicker); it comes back with them. */
+/** @brief The avatars, if they aren't in flash: installed from the card once it's mounted (sudoku.db open), the set's
+ * emoji from avatars.bin, then their skin-tone versions from avatar_tones.bin, with the screen dark meanwhile (writing
+ * the flash makes the panel flicker); it comes back with them. */
 static void avatars_poll(void)
 {
+    static const char *const FILE_OF[AV_SETS] = {"avatars.bin", "avatar_tones.bin"};
+    static const char *const WHAT[AV_SETS] = {"the avatars", "the avatars' skin tones"};
     static uint32_t next, dark_at;
-    static bool tried;
+    static bool tried[AV_SETS];
+    static int set = -1;                            /* the one being installed */
     if (millis() < next) {
         return;
     }
     next = millis() + 500;
-    if (!tried && !is_avatars_ready() && is_stats_db_ready()) {
-        tried = true;
-        if (is_avatars_installable()) {
-            sudoku_ui_flash_busy("Installing the avatars",
-                                 "From avatars.bin on the card. The screen goes dark meanwhile (about a minute), "
-                                 "then comes back with them.");
+    for (int k = 0; set < 0 && !dark_at && k < AV_SETS && is_stats_db_ready(); k++) {
+        if (tried[k] || (k == AV_SET_MAIN ? is_avatars_ready() : is_avatar_tones_ready())) {
+            continue;
+        }
+        if (k == AV_SET_TONES && !is_avatars_ready()) {
+            break;                                  /* (the set's emoji first) */
+        }
+        tried[k] = true;
+        if (is_avatars_installable(k)) {
+            char text[160];
+            snprintf(text, sizeof(text), "From %s on the card. The screen goes dark meanwhile (about a minute), "
+                     "then comes back with them.", FILE_OF[k]);
+            sudoku_ui_flash_busy(k == AV_SET_MAIN ? "Installing the avatars" : "Installing the avatars' skin tones", text);
             dark_at = millis() + 3000;
+            set = k;
         }
     }
     if (dark_at && millis() >= dark_at) {
         dark_at = 0;
         sudoku_ui_flash_dark();
-        if (!avatars_install()) {
+        if (!avatars_install(set)) {
             sudoku_ui_flash_done();
-            sudoku_ui_notice("Couldn't install the avatars from avatars.bin.", 5000);
+            char text[96];
+            snprintf(text, sizeof(text), "Couldn't install %s from %s.", WHAT[set], FILE_OF[set]);
+            sudoku_ui_notice(text, 5000);
+            set = -1;
         }
     }
     int st = avatars_install_poll(NULL, NULL);
-    if (st == 2 || st == 3) {
+    if (set >= 0 && (st == 2 || st == 3)) {
         sudoku_ui_flash_done();    /* (the screen is redrawn as it comes back) */
-    }
-    if (st == 2) {
-        sudoku_ui_notice("Avatars installed.", 3000);
-    } else if (st == 3) {
-        sudoku_ui_notice("Couldn't install the avatars from avatars.bin.", 5000);
+        char text[96];
+        if (st == 2) {
+            snprintf(text, sizeof(text), "Installed %s.", WHAT[set]);
+        } else {
+            snprintf(text, sizeof(text), "Couldn't install %s from %s.", WHAT[set], FILE_OF[set]);
+        }
+        sudoku_ui_notice(text, st == 2 ? 3000 : 5000);
+        set = -1;
     }
 }
 

@@ -520,7 +520,7 @@ typedef struct {
     uint8_t color;                       /**< the player's colour, 0..STATS_PLAYER_COLORS-1 */
     uint16_t solved;                     /**< puzzles solved */
     uint32_t solves;                     /**< solves logged */
-    uint16_t avatar;                     /**< 1..AVATAR_COUNT (avatars.h); 0 = none */
+    uint16_t avatar;                     /**< 1..AVATAR_ALL (avatar_tones.h); 0 = none */
 } stats_player_t;
 
 /** @brief Who plays now, after an add, rename or switch. */
@@ -543,7 +543,7 @@ void stats_db_set_player_color(int32_t id, int color);
 /**
  * @brief Sets a player's avatar.
  * @param[in] id      players.id
- * @param[in] avatar  1..AVATAR_COUNT (avatars.h), 0 = none
+ * @param[in] avatar  1..AVATAR_ALL (avatar_tones.h: the set's emoji, then their skin-tone versions), 0 = none
  */
 void stats_db_set_player_avatar(int32_t id, int avatar);
 /** @brief Asks for the player list (stats_db_take_players()). */

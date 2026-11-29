@@ -67,7 +67,7 @@ void home_player_update(void)
     static bool asked;
     int av = 0;
     for (int i = 0; i < players_count(); i++) {
-        if (players_all()[i].id == store_player_id() && players_all()[i].avatar <= AVATAR_COUNT) {
+        if (players_all()[i].id == store_player_id() && players_all()[i].avatar <= AVATAR_ALL) {
             av = players_all()[i].avatar;
         }
     }
