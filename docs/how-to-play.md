@@ -6,7 +6,7 @@ Each table is one screen: what you can do there and how. The general rules of pl
 
 ## Home screen
 
-The first screen, and its menu (swipe it to the second page for Files, System and Settings).
+The first screen, and its menu (swipe it to the second page for Settings, System and Files).
 
 | Action | How |
 |---|---|

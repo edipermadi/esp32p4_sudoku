@@ -198,7 +198,10 @@ shot docs/screenshots/time-attack.png
 tap 214 448                 # Close (with no runs yet; the leaderboard's rows move it down)
 wait 500
 expect home1
-tap 513 637                 # Files (Home, page 1): the card's root
+swipe 600 450 120 450 300   # the menu's second page
+wait 800
+expect home2
+tap 206 355                 # Files (Home, page 2): the card's root
 wait 1500
 expect files
 shot docs/screenshots/files.png
@@ -213,9 +216,7 @@ wait 500
 tap 581 36                  # Up, back to the card's root (Files opens where it was left)
 wait 1200
 expect files
-tap 80 36                   # Home
-wait 500
-swipe 600 450 120 450 300   # the menu's second page
+tap 80 36                   # Home (the menu stays on its second page)
 wait 800
 expect home2
 shot docs/screenshots/home-page2.png

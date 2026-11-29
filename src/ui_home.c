@@ -350,11 +350,11 @@ void build_home(void)
     lv_obj_set_style_text_font(lv_obj_get_child(tb, 0), &font_icons_24, 0);
     lv_label_set_text(home_trophy_sub(), is_stats_db_ready() ? "Achievements and daily leaderboard" : "Needs a microSD card");
     home_btn(menu, LV_SYMBOL_CHARGE "  Time attack", attack_cb, NULL);              /* 10 minutes of Easy puzzles */
-    home_btn(menu, LV_SYMBOL_DIRECTORY "  Files", files_open_cb, NULL);              /* the microSD card */
+    home_btn(menu, LV_SYMBOL_EYE_CLOSE "  Incognito", incognito_cb, &h_incog_sub);  /* play without keeping it */
     home_btn(menu, LV_SYMBOL_SETTINGS "  Settings", settings_cb, NULL);              /* (the second page) */
     lv_obj_t *sb = home_btn(menu, SYMBOL_CHART "  System", sysmon_open_cb, NULL);    /* system monitor */
     lv_obj_set_style_text_font(lv_obj_get_child(sb, 0), &font_icons_24, 0);
-    home_btn(menu, LV_SYMBOL_EYE_CLOSE "  Incognito", incognito_cb, &h_incog_sub);  /* play without keeping it */
+    home_btn(menu, LV_SYMBOL_DIRECTORY "  Files", files_open_cb, NULL);              /* the microSD card */
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
