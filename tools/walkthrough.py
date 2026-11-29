@@ -65,7 +65,7 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "jigsaw-6x6": "Jigsaw 6", "jigsaw-8x8": "Jigsaw 8",
          "weak-palindrome": "Weak", "calcudoku-killer": "Calcudoku", "jigsaw-5x5": "Jigsaw 5",
          "prime-sudoku": "Prime", "count-circles": "Count", "kropki-lines": "Kropki L",
-         "difference-dots": "Difference", "high-low": "High"}
+         "difference-dots": "Difference", "high-low": "High", "toroidal-sudoku": "Toroidal"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -1221,17 +1221,29 @@ def make_drawer(d, fonts):
                     g.line([x1, y1, x2 + CELL, y2 + CELL], fill=ARGYLE, width=3)
                 else:
                     g.line([x1 + CELL, y1, x2, y2 + CELL], fill=ARGYLE, width=3)
+        torus = d["variant"] == "Toroidal Sudoku"           # (its frame pale where a region wraps across it)
         for c in cells:                                     # thick lines between regions, and the frame
             x, y = xy(c)
             col, row = c % 9, c // 9
-            if col == n - 1 or d["region"][c] != d["region"][c + 1]:
-                g.line([x + CELL, y - 1, x + CELL, y + CELL + 1], fill=LINE, width=THICK)
-            if row == n - 1 or d["region"][c] != d["region"][c + 9]:
-                g.line([x - 1, y + CELL, x + CELL + 1, y + CELL], fill=LINE, width=THICK)
+            reg = d["region"]
+            across = reg[c] != reg[c - col] if col == n - 1 else reg[c] != reg[c + n - 1] if col == 0 else True
+            down = reg[c] != reg[col] if row == n - 1 else reg[c] != reg[c + (n - 1) * 9] if row == 0 else True
+            edge_x = LINE if not torus or across else LINE_THIN
+            edge_y = LINE if not torus or down else LINE_THIN
+            if col == n - 1 or reg[c] != reg[c + 1]:
+                g.line([x + CELL, y - 1, x + CELL, y + CELL + 1], fill=edge_x if col == n - 1 else LINE, width=THICK)
+            if row == n - 1 or reg[c] != reg[c + 9]:
+                g.line([x - 1, y + CELL, x + CELL + 1, y + CELL], fill=edge_y if row == n - 1 else LINE, width=THICK)
             if col == 0:
-                g.line([x, y - 1, x, y + CELL + 1], fill=LINE, width=THICK)
+                g.line([x, y - 1, x, y + CELL + 1], fill=edge_x, width=THICK)
             if row == 0:
-                g.line([x - 1, y, x + CELL + 1, y], fill=LINE, width=THICK)
+                g.line([x - 1, y, x + CELL + 1, y], fill=edge_y, width=THICK)
+        if torus:                                           # the corners dark, as on the board
+            for c in (0, n - 1, (n - 1) * 9, (n - 1) * 9 + n - 1):
+                x, y = xy(c)
+                x += CELL if c % 9 else 0
+                y += CELL if c // 9 else 0
+                g.rectangle([x - 1, y - 1, x + 1, y + 1], fill=LINE)
         for k, cage in enumerate(d["cages"]):               # dashed cages, their sums at the top left
             if d["variant"] == "Extra Regions":
                 continue                                    # (shaded instead: the tint)

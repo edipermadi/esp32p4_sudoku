@@ -34,7 +34,8 @@ static const char *const VARIANT_NAMES[VAR_COUNT] = {"Classic", "X-Sudoku", "Min
                                                      "Jigsaw 7x7", "Jigsaw 6x6", "Jigsaw 8x8",
                                                      "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5",
                                                      "Prime Sudoku", "Count Circles",
-                                                     "Kropki Lines", "Difference Dots", "High-Low"
+                                                     "Kropki Lines", "Difference Dots", "High-Low",
+                                                     "Toroidal Sudoku"
                                                     };
 
 const char *gen_level_name(int level) { return GEN_LEVEL_NAMES[level]; }
@@ -438,7 +439,7 @@ void sudoku_geom_init(void)
     g[VAR_SANDWICH].variant = VAR_SANDWICH;
     g[VAR_JIGSAW] = g[VAR_CLASSIC];                 /* placeholders: these boards come with their puzzle */
     g[VAR_JIGSAW].variant = VAR_JIGSAW;
-    static const uint8_t JIGS[] = {VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8};
+    static const uint8_t JIGS[] = {VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_TORUS};
     for (size_t i = 0; i < sizeof(JIGS); i++) {
         g[JIGS[i]] = g[VAR_CLASSIC];
         g[JIGS[i]].variant = JIGS[i];
@@ -1341,6 +1342,16 @@ bool sudoku_geom_jigsaw_n(int n, const uint8_t regions[81], sudoku_geom_t *out)
 }
 
 /* (documented in generator.h) */
+bool sudoku_geom_torus(const uint8_t regions[81], sudoku_geom_t *out)
+{
+    if (!sudoku_geom_jigsaw(regions, out)) {
+        return false;
+    }
+    out->variant = VAR_TORUS;
+    return true;
+}
+
+/* (documented in generator.h) */
 bool sudoku_geom_jigsaw7(const uint8_t regions[81], sudoku_geom_t *out)
 {
     return sudoku_geom_jigsaw_n(7, regions, out);
@@ -1351,6 +1362,9 @@ bool sudoku_geom_jigsaw_of(int variant, const uint8_t regions[81], sudoku_geom_t
 {
     if (!is_jigsaw_variant(variant)) {
         return false;
+    }
+    if (variant == VAR_TORUS) {
+        return sudoku_geom_torus(regions, out);
     }
     return variant == VAR_JIGSAW ? sudoku_geom_jigsaw(regions, out) : sudoku_geom_jigsaw_n(jigsaw_side(variant), regions, out);
 }

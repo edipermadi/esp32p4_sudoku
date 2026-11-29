@@ -70,11 +70,12 @@ static void nd_btn_cb(lv_event_t *e)
  * @brief The name dialog: a title, a text box with a keyboard, Cancel and OK.
  * @param[in] title    the title
  * @param[in] current  the text to start with (NULL: none)
+ * @param[in] placeholder  the grey hint in the empty box ("Name"; a search: what it looks in)
  * @param[in] max_len  the longest name
  * @param[in] ok_text  the OK button's text
  * @param[out] done     gets the name (NULL: a player's, added or renamed: nd_open())
  */
-void nd_open_ex(const char *title, const char *current, int max_len, const char *ok_text,
+void nd_open_ex(const char *title, const char *current, const char *placeholder, int max_len, const char *ok_text,
                 void (*done)(const char *name))
 {
     nd_close();
@@ -103,7 +104,7 @@ void nd_open_ex(const char *title, const char *current, int max_len, const char 
     lv_obj_set_width(nd_ta, LV_PCT(100));
     lv_textarea_set_one_line(nd_ta, true);
     lv_textarea_set_max_length(nd_ta, (uint32_t)max_len);
-    lv_textarea_set_placeholder_text(nd_ta, "Name");
+    lv_textarea_set_placeholder_text(nd_ta, placeholder ? placeholder : "");
     lv_textarea_set_text(nd_ta, current ? current : "");
     lv_obj_set_style_text_font(nd_ta, &lv_font_montserrat_24, 0);
     lv_obj_set_style_text_color(nd_ta, C_TEXT, 0);
@@ -151,7 +152,7 @@ void nd_open_ex(const char *title, const char *current, int max_len, const char 
 /* (documented in ui_internal.h) */
 void nd_open(int32_t rename_id, const char *current)
 {
-    nd_open_ex(rename_id ? "Rename player" : "New player", current, STORE_NAME_LEN - 1, rename_id ? "Rename" : "Add",
-               NULL);
+    nd_open_ex(rename_id ? "Rename player" : "New player", current, "Name", STORE_NAME_LEN - 1,
+               rename_id ? "Rename" : "Add", NULL);
     nd_rename_id = rename_id;
 }

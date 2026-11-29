@@ -121,7 +121,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
     case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG7:
-    case VAR_JIG8: {
+    case VAR_JIG8:
+    case VAR_TORUS: {
         uint8_t reg[81];
         if (strlen(p->regions) != 81) {
             return false;

@@ -125,6 +125,7 @@ uint8_t canon_symmetries(int variant)
     case VAR_JIG5:
     case VAR_JIG6:
     case VAR_JIG8:
+    case VAR_TORUS:
     case VAR_KILLER:                    /* (its cages turned too; and these two's) */
     case VAR_SUMLESS:
     case VAR_REGIONS:

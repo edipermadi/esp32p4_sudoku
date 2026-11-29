@@ -359,7 +359,9 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
         sudoku_gen_yield();
         if (jigsaw) {                               /* a new shape every few tries */
             if (t % 4 == 0) {
-                if (variant != VAR_JIGSAW) {
+                if (variant == VAR_TORUS) {
+                    gen_torus_map(map, &rng);
+                } else if (variant != VAR_JIGSAW) {
                     gen_jigsaw_n_map(jigsaw_side(variant), map, &rng);
                 } else {
                     gen_jigsaw_map(map, &rng);

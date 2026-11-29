@@ -35,6 +35,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
+    case VAR_TORUS:
         for (int i = 0; i < 81; i++) {
             extra[i] = (char)('0' + G->region[i]);
         }
@@ -165,6 +166,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
+    case VAR_TORUS:
         for (int i = 0; i < 81; i++) {
             regions[i] = (char)('0' + G->region[i]);
         }

@@ -287,7 +287,7 @@ static void worker(void *arg)
             sdb_do_replay(c.solve_id);
             break;
         case CMD_PLAYS:
-            sdb_do_plays(c.ival);
+            sdb_do_plays((int)c.ival, c.text);
             break;
         case CMD_GEN_ADD:
             sdb_do_gen_add();

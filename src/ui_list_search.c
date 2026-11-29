@@ -45,7 +45,8 @@ static void search_done(const char *text)
 void list_search_cb(lv_event_t *e)
 {
     (void)e;
-    nd_open_ex("Search puzzles", puzzles_search_query(), 32, "Search", search_done);
+    nd_open_ex("Search puzzles", puzzles_search_query(), "Collection, variant, level, #number", 32, "Search",
+               search_done);
 }
 
 /* (documented in ui_list_part.h) */

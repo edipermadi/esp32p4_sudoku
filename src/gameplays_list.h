@@ -20,12 +20,31 @@ extern "C" {
  * @{
  */
 
+#define GAMEPLAYS_QUERY_LEN 32          /**< a search's length at most, in characters */
+
 /**
- * @brief Asks sudoku.db for a page.
+ * @brief Asks sudoku.db for a page: of every recorded solve, or of those the search matches
+ *        (gameplays_set_query()).
  * @param[in] offset  its first row (\<0: 0)
  * @return false without sudoku.db (the list then has no rows)
  */
 bool gameplays_ask(int offset);
+/**
+ * @brief Sets the search the next pages are of: every word must be in a solve's player, puzzle name, variant,
+ *        level or day ("ana killer", "nov 2026", "gnome 2"); spaces at either end go.
+ * @param[in] query  what was typed (NULL or "": no search, every solve)
+ */
+void gameplays_set_query(const char *query);
+/**
+ * @brief The search the pages are of.
+ * @return it ("": none)
+ */
+const char *gameplays_query(void);
+/**
+ * @brief Whether the pages are a search's.
+ * @return true: a search is on
+ */
+bool is_gameplays_search(void);
 /**
  * @brief The page sudoku.db answered with; the list's place and rows follow it.
  * @return it, or NULL if none arrived since the last call

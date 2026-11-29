@@ -38,6 +38,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Jigsaw 5x5 regions", "Five irregular regions on a 5x5 board: count a digit's places region by region.", VAR_JIG5, TECH_NONE, false},
     {"Jigsaw 6x6 regions", "Six irregular regions on a 6x6 board: count a digit's places region by region.", VAR_JIG6, TECH_NONE, false},
     {"Jigsaw 8x8 regions", "Eight irregular regions on an 8x8 board: count a digit's places region by region.", VAR_JIG8, TECH_NONE, false},
+    {"Toroidal regions", "Regions wrap around the edges: a region's cells at the far side count as one region.", VAR_TORUS, TECH_NONE, false},
     {"Disjoint groups", "The cells in the same place in each box hold 1-9 too: a digit can have one place left in a group.", VAR_DISJOINT, TECH_NONE, false},
     {"Asterisk", "The nine asterisk cells hold 1-9 too: a digit can have one place left among them.", VAR_ASTERISK, TECH_NONE, false},
     {"Center Dot", "The nine box centres hold 1-9 too: a digit can have one place left among them.", VAR_CENTERDOT, TECH_NONE, false},
@@ -158,6 +159,7 @@ int learn_group(int k)
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
+    case VAR_TORUS:
     case VAR_DISJOINT:
     case VAR_ASTERISK:
     case VAR_CENTERDOT:

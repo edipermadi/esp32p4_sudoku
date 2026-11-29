@@ -74,6 +74,10 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
         5, 5, 0, 0, "....." "....." "....." "....." ".....", NULL, "aabbb" "aabbc" "adccc" "ddcee" "dddee",
         NULL, NULL, NULL, NULL, NULL, -1
     },
+    [VAR_TORUS] = {
+        .w = 5, .h = 5, .digits = ".1..." "....." "....." "2...." "34..5", .tint = "01000" "00000" "00000" "10000" "11001",
+        .regions = "edeee" "bbaaa" "bbaca" "dbccc" "ddecd", .left_clue = -1, .torus = true
+    },
     [VAR_KILLER] = {4, 2, 0, 0, "92.." "....", NULL, NULL, NULL, NULL, NULL, NULL, PIC_CAGES, -1},
     [VAR_KNIGHT] = {
         5, 5, 0, 0, "....." "....." "..5.." "....." ".....", NULL, NULL, NULL,
@@ -220,6 +224,9 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_HYPER] = "Classic rules, and the four tinted 3x3 windows also hold 1 to 9, each once.",
     [VAR_JIGSAW] = "Classic rules, but the boxes are irregular regions of nine cells, outlined with thick lines. "
     "Every region holds 1 to 9, each once.",
+    [VAR_TORUS] = "Jigsaw rules, but the board wraps around: a region may run off one edge and carry on at the other "
+    "side, as the tinted one does here. The frame stays pale where a region crosses it and is dark where one ends. "
+    "Every row, column and region holds 1 to 9, each once.",
     [VAR_KILLER] = "Classic rules, plus cages (dashed outlines): the digits in a cage add up to the small number "
     "in its corner, and no digit repeats in a cage. Hold a cell to see which digits can make up "
     "its cage.",
@@ -456,10 +463,28 @@ static void rules_pic_draw_cb(lv_event_t *e)
     }
     lv_draw_rect_dsc_init(&r);
     r.bg_opa = LV_OPA_TRANSP;
-    r.border_color = C_GRID_THICK;
+    r.border_color = p->torus ? C_GRID_THIN : C_GRID_THICK;
     r.border_width = 3;
     lv_area_t fr = {.x1 = x0 - 1, .y1 = y0 - 1, .x2 = x0 + w + 1, .y2 = y0 + h + 1};
     lv_draw_rect(layer, &r, &fr);
+    for (int i = 0; p->torus && i < p->w; i++) {   /* Toroidal: dark where a row's or column's two ends differ */
+        if (p->regions[i * p->w] != p->regions[i * p->w + p->w - 1]) {
+            l.p1.y = y0 + i * cs - 1;
+            l.p2.y = y0 + (i + 1) * cs + 1;
+            l.p1.x = l.p2.x = x0;
+            lv_draw_line(layer, &l);
+            l.p1.x = l.p2.x = x0 + w;
+            lv_draw_line(layer, &l);
+        }
+        if (p->regions[i] != p->regions[(p->h - 1) * p->w + i]) {
+            l.p1.x = x0 + i * cs - 1;
+            l.p2.x = x0 + (i + 1) * cs + 1;
+            l.p1.y = l.p2.y = y0;
+            lv_draw_line(layer, &l);
+            l.p1.y = l.p2.y = y0 + h;
+            lv_draw_line(layer, &l);
+        }
+    }
     for (int k = 0; p == &RULES_PIC[VAR_ARGYLE] && k < ARGYLE_LINES; k++) {   /* Argyle: its lines */
         uint8_t line[9];
         const int n = sudoku_argyle_line(k, line);

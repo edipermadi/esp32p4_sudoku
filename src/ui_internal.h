@@ -234,6 +234,7 @@ typedef struct {
     const char *batten;                 /**< Battenburg: w*h, '1' a mark at the cell's bottom-right corner; may be NULL */
     const char *const *cage_labels;     /**< Calcudoku Killer: each cage's label as drawn ("12x"), in cages' order,
                                          *   instead of its sum; may be NULL */
+    bool torus;                         /**< Toroidal: the frame pale, dark only where a region ends at the edge */
 } rules_pic_t;
 
 /* ------------------------------------------------------------- send a puzzle by sound (the format: share_core.h) */
@@ -1369,6 +1370,8 @@ void history_cb(lv_event_t *e);
 void history_poll(void);
 void build_history(void);
 void plays_ask(int offset);
+/** @brief Gameplays: the search off (every solve), its magnifier unlit; the next plays_ask() shows them all. */
+void plays_search_clear(void);
 void plays_poll(void);
 void build_plays(void);
 void tr_ask(void);
@@ -1376,7 +1379,8 @@ void trophy_cb(lv_event_t *e);
 void trophy_poll(void);
 void build_trophies(void);
 void trophy_toast_poll(void);
-void nd_open_ex(const char *title, const char *current, int max_len, const char *ok_text, void (*done)(const char *name));
+void nd_open_ex(const char *title, const char *current, const char *placeholder, int max_len, const char *ok_text,
+                void (*done)(const char *name));
 void stats_take_view(const stats_view_t *v);
 void players_take(const stats_player_t *list, int n);
 void render_players(void);

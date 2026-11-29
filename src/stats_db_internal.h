@@ -176,7 +176,7 @@ typedef struct {
     char key[24];               /**< CMD_SET */
     bool is_text;               /**< CMD_SET: text holds the value (else ival) */
     int64_t ival;               /**< CMD_SET value; player id for the player commands; CMD_IMPORT_FILE: its ticket */
-    char text[STORE_TZ_LEN];    /**< CMD_SET text; player name */
+    char text[STORE_TZ_LEN];    /**< CMD_SET text; player name; CMD_PLAYS: the search */
     game_spill_t *spill;        /**< CMD_GAME_SPILL */
 } cmd_t;
 
@@ -659,10 +659,12 @@ void sdb_do_insights(void);
  */
 void sdb_do_month(int year, int month);
 /**
- * @brief CMD_PLAYS: a page of recorded solves, newest first (Gameplays).
+ * @brief CMD_PLAYS: a page of recorded solves, newest first (Gameplays); with a search, a page of those that match
+ *        (is_plays_search_match()).
  * @param[in] offset  the first row
+ * @param[in] query   what was typed ("" or only spaces: every solve)
  */
-void sdb_do_plays(int offset);
+void sdb_do_plays(int offset, const char *query);
 /**
  * @brief CMD_WEEK: a weekly challenge (stats_db_take_week()).
  * @param[in] monday  its Monday, 'YYYY-MM-DD'

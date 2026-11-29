@@ -200,6 +200,8 @@
  *                far apart their digits are (a plain dot: 1); every pair 1 apart has its dot
  *   VAR_HILO     High-Low: Classic rules, and some cells are marked: a shaded cell holds a low
  *                digit (1-4), a ringed one a high digit (6-9)
+ *   VAR_TORUS    Toroidal Sudoku: a 9x9 Jigsaw whose regions may wrap around the edges (the board is a
+ *                torus: the right edge meets the left, the bottom the top)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -341,6 +343,7 @@ typedef enum {
     VAR_KLINE,                          /**< Kropki Lines */
     VAR_DIFF,                           /**< Difference Dots */
     VAR_HILO,                           /**< High-Low */
+    VAR_TORUS,                          /**< Toroidal Sudoku */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -360,7 +363,7 @@ typedef enum {
  *         "Mathrax", "Point Symmetry", "Before Nine", "Quadro", "Anti-Queen 9s", "Next to Nine", "Clone Sudoku",
  *         "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7",
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
- *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low"
+ *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku"
  */
 const char *variant_name(int variant);
 
@@ -682,8 +685,17 @@ bool sudoku_geom_jigsaw7(const uint8_t regions[81], sudoku_geom_t *out);
  */
 bool sudoku_geom_jigsaw_n(int n, const uint8_t regions[81], sudoku_geom_t *out);
 /**
- * @brief A Jigsaw board of any size from its region map (sudoku_geom_jigsaw(), sudoku_geom_jigsaw_n()).
- * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7 or VAR_JIG8
+ * @brief A Toroidal Sudoku board from its region map (as sudoku_geom_jigsaw(): 81 cells, region 0..8 each, 9 cells per
+ * region; a region may wrap around the edges) into out.
+ * @param[in] regions  the region of each cell
+ * @param[out] out  gets the board
+ * @return false if the map isn't one
+ */
+bool sudoku_geom_torus(const uint8_t regions[81], sudoku_geom_t *out);
+/**
+ * @brief A Jigsaw board of any size from its region map (sudoku_geom_jigsaw(), sudoku_geom_jigsaw_n(),
+ * sudoku_geom_torus()).
+ * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8 or VAR_TORUS
  * @param[in] regions  the region of each cell
  * @param[out] out  gets the board
  * @return false if the map isn't one (or the variant isn't a Jigsaw)
@@ -692,17 +704,17 @@ bool sudoku_geom_jigsaw_of(int variant, const uint8_t regions[81], sudoku_geom_t
 /**
  * @brief Is it a Jigsaw variant (irregular regions instead of boxes, kept in regions)?
  * @param[in] variant  sudoku_variant_t
- * @return true for VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7 and VAR_JIG8
+ * @return true for VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8 and VAR_TORUS
  */
 static inline bool is_jigsaw_variant(int variant)
 {
     return variant == VAR_JIGSAW || variant == VAR_JIG7 || variant == VAR_JIG6 || variant == VAR_JIG8 ||
-           variant == VAR_JIG5;
+           variant == VAR_JIG5 || variant == VAR_TORUS;
 }
 /**
  * @brief A Jigsaw variant's side.
- * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7 or VAR_JIG8
- * @return 5, 6, 7, 8, or 9 (Jigsaw, and anything else)
+ * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8 or VAR_TORUS
+ * @return 5, 6, 7, 8, or 9 (Jigsaw, Toroidal, and anything else)
  */
 static inline int jigsaw_side(int variant)
 {

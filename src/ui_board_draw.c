@@ -14,6 +14,8 @@ static void board_clone_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_
 static void board_thermos_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
 static void board_s9_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
 static void board_batten_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
+static void board_torus_frame_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer,
+                                   const lv_draw_rect_dsc_t *d);
 
 /**
  * @brief Killer: each cage outlined with a dashed line just inside its cells, and
@@ -752,6 +754,47 @@ void board_regions_draw_cb(lv_event_t *e)
             r = (lv_area_t) {.x1 = a.x1 - LINE_THIN, .x2 = a.x2 + LINE_THIN, .y1 = a.y2 - 1, .y2 = b.y1 + 1};
             lv_draw_rect(layer, &d, &r);
         }
+    }
+    if (geo->variant == VAR_TORUS) {
+        board_torus_frame_draw(grid, geo, layer, &d);
+    }
+}
+
+/**
+ * @brief Toroidal: the frame's dark parts (the rest stays pale): beside a row whose two end cells are in different
+ *        regions, at both ends, and the same for a column; the corners always.
+ * @param[in] grid  the board's grid
+ * @param[in] geo  its board
+ * @param[in] layer  the layer to draw on
+ * @param[in] d  the thick lines' style
+ */
+static void board_torus_frame_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer,
+                                   const lv_draw_rect_dsc_t *d)
+{
+    lv_area_t g, a, r;
+    lv_obj_get_coords(grid, &g);
+    for (int i = 0; i < 9; i++) {
+        if (geo->region[i * 9] != geo->region[i * 9 + 8]) {     /* row i: left and right */
+            lv_obj_get_coords(lv_obj_get_child(grid, 9 + i * 9), &a);
+            r = (lv_area_t) {.x1 = g.x1, .x2 = g.x1 + LINE_THICK - 1, .y1 = a.y1 - LINE_THIN, .y2 = a.y2 + LINE_THIN};
+            lv_draw_rect(layer, d, &r);
+            r.x1 = g.x2 - LINE_THICK + 1;
+            r.x2 = g.x2;
+            lv_draw_rect(layer, d, &r);
+        }
+        if (geo->region[i] != geo->region[72 + i]) {            /* column i: top and bottom */
+            lv_obj_get_coords(lv_obj_get_child(grid, 9 + i), &a);
+            r = (lv_area_t) {.x1 = a.x1 - LINE_THIN, .x2 = a.x2 + LINE_THIN, .y1 = g.y1, .y2 = g.y1 + LINE_THICK - 1};
+            lv_draw_rect(layer, d, &r);
+            r.y1 = g.y2 - LINE_THICK + 1;
+            r.y2 = g.y2;
+            lv_draw_rect(layer, d, &r);
+        }
+    }
+    for (int k = 0; k < 4; k++) {                               /* the corners */
+        const int x = k & 1 ? g.x2 - LINE_THICK + 1 : g.x1, y = k & 2 ? g.y2 - LINE_THICK + 1 : g.y1;
+        r = (lv_area_t) {.x1 = x, .x2 = x + LINE_THICK - 1, .y1 = y, .y2 = y + LINE_THICK - 1};
+        lv_draw_rect(layer, d, &r);
     }
 }
 

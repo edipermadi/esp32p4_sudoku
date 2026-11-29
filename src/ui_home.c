@@ -466,6 +466,7 @@ static void stats_cb(lv_event_t *e)
  */
 static void plays_cb(lv_event_t *e)
 {
+    plays_search_clear();                           /* (from Home: every solve again) */
     plays_ask(0);
     lv_screen_load(screen_plays());
 }

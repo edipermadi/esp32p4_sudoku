@@ -114,7 +114,7 @@ static void sv_new_done(const char *text)
 static void sv_new_cb(lv_event_t *e)
 {
     sv_close_cb(NULL);
-    nd_open_ex("New collection", "", STATS_IMPORT_NAME - 1, "Save", sv_new_done);
+    nd_open_ex("New collection", "", "Collection name", STATS_IMPORT_NAME - 1, "Save", sv_new_done);
 }
 
 /**

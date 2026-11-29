@@ -768,6 +768,14 @@ void gen_jigsaw_map(uint8_t map[81], uint32_t *rng);
  */
 void gen_jigsaw_n_map(int n, uint8_t map[81], uint32_t *rng);
 /**
+ * @brief A random Toroidal map: the 3x3 boxes moved by one or two cells (so some wrap around an edge), reshaped the
+ * same way with the board a torus (a region stays in one piece across the edges); drawn again until at least three
+ * regions cross an edge and none has 8 or 9 cells in one row or column.
+ * @param[out] map  gets the region of each cell
+ * @param[in,out] rng  the random state
+ */
+void gen_torus_map(uint8_t map[81], uint32_t *rng);
+/**
  * @brief Random cages over a solved grid: from each cell not in a cage yet (in a
  * random order), a cage grows to 2..max_size cells through neighbours whose
  * digit isn't in it yet. A lone cell left over joins a neighbouring cage

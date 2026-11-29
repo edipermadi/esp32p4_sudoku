@@ -22,6 +22,8 @@
 #include "gen_internal.h"               /* (is_gen_b9_line_ok(): Before Nine's line check) */
 #include "canon_core.h"
 #include "search_core.h"
+#include "plays_search_core.h"
+#include "store.h"
 #include "learn_core.h"
 #include "puzzles.h"
 #include "sdx.h"
@@ -616,6 +618,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
+    case VAR_TORUS:
         for (int i = 0; i < 81; i++) {
             regions[i] = (char)('0' + g->region[i]);
         }
@@ -1314,6 +1317,66 @@ static void test_search(void)
     CHECK(!is_search_match("", "Gnome 2 Easy #14 Classic"));          /* (no words: nothing) */
     CHECK(!is_search_match("   ", "Classic"));
     CHECK(is_search_match("daily", "Daily X-Sudoku Hard, 18 Nov X-Sudoku Hard"));
+}
+
+/* plays_search_core: a recorded solve found by its player, puzzle, variant, level and day */
+static void test_plays_search(void)
+{
+    const char *tz = getenv("TZ");
+    char old_tz[64];
+    snprintf(old_tz, sizeof(old_tz), "%s", tz ? tz : "");
+    setenv("TZ", "UTC0", 1);
+    tzset();
+    char text[256], name[64];
+    const int64_t when = 1795824000;                /* Sat 28 Nov 2026, 00:00 UTC */
+    /* a built-in puzzle: the list's name for it */
+    const uint16_t first = puzzle_collection(1)->first;
+    plays_row_words_t w = {.player = "Ana", .puzzle = (uint16_t)(first + 13), .variant = -1, .level = -1,
+                           .finished_at = when
+                          };
+    snprintf(name, sizeof(name), "%s #14", puzzle_collection(1)->name);
+    plays_search_text(&w, text, sizeof(text));
+    CHECKF(strstr(text, name) && strstr(text, "Ana") && strstr(text, "Sat 28 Nov 2026"), "built-in: %s", text);
+    CHECK(is_plays_search_match("ana nov", &w));
+    CHECK(is_plays_search_match("#14 2026", &w));
+    CHECK(is_plays_search_match("classic", &w));
+    CHECK(!is_plays_search_match("ben", &w));
+    CHECK(!is_plays_search_match("no notes", &w));
+    CHECK(!is_plays_search_match("", &w));
+    /* made on the board, the no-notes challenge */
+    w = (plays_row_words_t) {
+        .player = "Ben", .puzzle = PUZZLE_GEN_BASE + 3, .variant = VAR_TORUS, .level = GEN_HARD,
+        .finished_at = when, .flags = GAME_FLAG_NO_NOTES
+    };
+    CHECK(is_plays_search_match("toroidal hard", &w));
+    CHECK(is_plays_search_match("new #3", &w));
+    CHECK(is_plays_search_match("no notes ben", &w));
+    CHECK(!is_plays_search_match("toroidal expert", &w));
+    /* a daily one, an imported one, one typed in */
+    w = (plays_row_words_t) {
+        .player = "Ana", .puzzle = PUZZLE_GEN_BASE + 9, .variant = VAR_KILLER, .level = GEN_MEDIUM,
+        .day = "2026-11-18"
+    };
+    plays_search_text(&w, text, sizeof(text));
+    CHECKF(is_plays_search_match("daily killer 18 nov", &w), "daily: %s", text);
+    w = (plays_row_words_t) {
+        .player = "Ana", .puzzle = PUZZLE_GEN_BASE + 40, .variant = VAR_TORUS, .level = GEN_EASY,
+        .import_name = "variant-examples", .import_number = 85
+    };
+    CHECK(is_plays_search_match("variant-examples #85", &w));
+    CHECK(is_plays_search_match("toroidal", &w));
+    w = (plays_row_words_t) {
+        .player = "Ana", .puzzle = PUZZLE_GEN_BASE + 41, .variant = VAR_CLASSIC, .level = -1,
+        .source = "My puzzles", .number = 3
+    };
+    CHECK(is_plays_search_match("my puzzles #3", &w));
+    CHECK(!is_plays_search_match("date", &w));      /* (no day solved: no words for it) */
+    if (tz) {
+        setenv("TZ", old_tz, 1);
+    } else {
+        unsetenv("TZ");
+    }
+    tzset();
 }
 
 /* gen_bits.h's tables: each entry as the builtins say */
@@ -3551,7 +3614,7 @@ static void test_galaxy(void)
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
-        {"bit tables", test_bits},           {"canonical hash", test_canon},       {"search", test_search},           {"geometry", test_geometry},         {"built-in puzzles", test_builtin},
+        {"bit tables", test_bits},           {"canonical hash", test_canon},       {"search", test_search},           {"gameplays search", test_plays_search},           {"geometry", test_geometry},         {"built-in puzzles", test_builtin},
         {"generator", test_generate},        {"determinism (golden)", test_determinism},
         {"layout texts and .sdx", test_texts_and_sdx}, {".sdx edge cases", test_sdx_edges},
         {"hints", test_hints},               {"learn", test_learn},

@@ -486,6 +486,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
+    case VAR_TORUS:
         for (int i = 0; i < 81; i++) {
             regions[i] = (char)('0' + g->region[i]);
         }

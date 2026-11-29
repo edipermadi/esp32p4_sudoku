@@ -6,10 +6,13 @@
 #include "gameplays_list.h"
 #include "replay_video.h"
 #include "esp_heap_caps.h"
+#include <stdio.h>
+#include <string.h>
 
 static int pl_offset;                               /**< the page shown's first row */
 static int pl_total;                                /**< rows in all */
 static int64_t pl_row_solve[STATS_MAX_DAY_ROWS];    /**< each row's solves.id */
+static char pl_query[GAMEPLAYS_QUERY_LEN + 1];      /**< the search ("": none) */
 
 /* (documented in gameplays_list.h) */
 bool gameplays_ask(int offset)
@@ -18,8 +21,32 @@ bool gameplays_ask(int offset)
         pl_total = 0;
         return false;
     }
-    stats_db_query_plays(offset < 0 ? 0 : offset);
+    stats_db_query_plays(offset < 0 ? 0 : offset, pl_query);
     return true;
+}
+
+/* (documented in gameplays_list.h) */
+void gameplays_set_query(const char *query)
+{
+    while (query && *query == ' ') {
+        query++;
+    }
+    snprintf(pl_query, sizeof(pl_query), "%s", query ? query : "");
+    for (size_t n = strlen(pl_query); n && pl_query[n - 1] == ' '; n--) {
+        pl_query[n - 1] = 0;                        /* (no spaces at the end either) */
+    }
+}
+
+/* (documented in gameplays_list.h) */
+const char *gameplays_query(void)
+{
+    return pl_query;
+}
+
+/* (documented in gameplays_list.h) */
+bool is_gameplays_search(void)
+{
+    return pl_query[0] != 0;
 }
 
 /* (documented in gameplays_list.h) */

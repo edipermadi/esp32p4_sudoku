@@ -3,7 +3,8 @@
  * @ingroup ui_replay
  * @brief Gameplays (Home): every solve with a move log, newest first, a page of STATS_MAX_DAY_ROWS at
  *        a time from sudoku.db. Tap one to replay it (the Replay screen; Back returns here), or
- *        MP4 to save it as a video. The pages: gameplays_list.h.
+ *        MP4 to save it as a video. The magnifier searches them (who played, the puzzle, its variant and level,
+ *        the day: plays_search_core.h). The pages: gameplays_list.h.
  */
 #include "ui_internal.h"
 #include "gameplays_core.h"
@@ -14,12 +15,16 @@ static void plays_export_cb(lv_event_t *e);
 static void plays_pager_update(void);
 static void render_plays(const stats_plays_t *p);
 static void plays_page_cb(lv_event_t *e);
+static void plays_search_cb(lv_event_t *e);
+static void plays_search_done(const char *text);
+static void plays_search_lit(void);
 
 static lv_obj_t *scr_plays;               /**< the screen */
 static lv_obj_t *pl_list;                 /**< the rows */
 static lv_obj_t *pl_count;                /**< "1-40 of 120" */
 static lv_obj_t *pl_newer;                /**< Newer (the page before) */
 static lv_obj_t *pl_older;                /**< Older (the page after) */
+static lv_obj_t *pl_search;               /**< the magnifier: search (lit while a search's results show) */
 
 /**
  * @brief Replaces the list with a line of text (loading, nothing yet, why not).
@@ -69,11 +74,17 @@ static void plays_pager_update(void)
  */
 static void render_plays(const stats_plays_t *p)
 {
-    if (p->total == 0) {
+    if (p->total == 0 && p->searched) {
+        lv_label_set_text(pl_count, "0 found");
+        plays_hint("Nothing matches. Try a player's name, a puzzle (Gnome 2, #14), a variant (Killer), a level "
+                   "(Hard), a day (Nov, 2026, Sat) or \"no notes\", or several words together. Search with "
+                   "nothing typed to see every game again.");
+    } else if (p->total == 0) {
         lv_label_set_text(pl_count, "");
         plays_hint("No recorded games yet. Solve a puzzle and it shows up here, ready to replay.");
     } else {
-        lv_label_set_text_fmt(pl_count, "%d-%d of %d", p->offset + 1, p->offset + p->n, p->total);
+        lv_label_set_text_fmt(pl_count, "%d-%d of %d%s", p->offset + 1, p->offset + p->n, p->total,
+                              p->searched ? " found" : "");
         lv_obj_clean(pl_list);
     }
     for (int i = 0; i < p->n; i++) {
@@ -151,6 +162,46 @@ static void plays_page_cb(lv_event_t *e)
     plays_ask(gameplays_offset() + dir * STATS_MAX_DAY_ROWS);
 }
 
+/** @brief The magnifier: lit (accent, white icon) while a search is on. */
+static void plays_search_lit(void)
+{
+    const bool on = is_gameplays_search();
+    lv_obj_set_state(pl_search, LV_STATE_CHECKED, on);
+    lv_obj_set_style_text_color(lv_obj_get_child(pl_search, 0), on ? lv_color_white() : C_TEXT, 0);
+}
+
+/**
+ * @brief The search box's Search: the first page of what matches (nothing typed: every solve again).
+ * @param[in] text  what was typed
+ */
+static void plays_search_done(const char *text)
+{
+    gameplays_set_query(text);
+    plays_search_lit();
+    plays_hint(is_gameplays_search() ? "Searching..." : "Loading...");
+    plays_ask(0);
+}
+
+/**
+ * @brief The magnifier: a box to type the search in, holding the one on now.
+ * @param[in] e  the event
+ */
+static void plays_search_cb(lv_event_t *e)
+{
+    (void)e;
+    nd_open_ex("Search gameplays", gameplays_query(), "Player, puzzle, variant, level, day", GAMEPLAYS_QUERY_LEN,
+               "Search", plays_search_done);
+}
+
+/* (documented in ui_internal.h) */
+void plays_search_clear(void)
+{
+    gameplays_set_query(NULL);
+    if (pl_search) {
+        plays_search_lit();
+    }
+}
+
 /** @brief sudoku.db's answer, a page, shown (from the UI's poll). */
 void plays_poll(void)
 {
@@ -160,7 +211,7 @@ void plays_poll(void)
     }
 }
 
-/** @brief Builds the screen: Home, the title, the count, the list, Newer and Older. */
+/** @brief Builds the screen: Home, the title, the count, the search, the list, Newer and Older. */
 void build_plays(void)
 {
     scr_plays = make_screen();
@@ -168,8 +219,14 @@ void build_plays(void)
     lv_obj_t *t = make_label(scr_plays, &lv_font_montserrat_28, C_TEXT);
     lv_label_set_text(t, "Gameplays");
     lv_obj_set_pos(t, 150, 20);
+    /* the search, top right: who played, the puzzle, its variant and level, the day */
+    pl_search = make_btn(scr_plays, SCR_W - 12 - 52, 10, 52, 52, SYMBOL_SEARCH, &font_icons_24, plays_search_cb, NULL);
+    lv_obj_set_style_bg_color(pl_search, C_CARD, 0);
+    lv_obj_set_style_bg_color(pl_search, C_ACCENT, LV_STATE_CHECKED);
+    lv_obj_set_style_radius(pl_search, 10, 0);
+    plays_search_lit();                             /* (a rebuild, the theme changed: as it was) */
     pl_count = make_label(scr_plays, &lv_font_montserrat_16, C_MUTED);
-    lv_obj_align(pl_count, LV_ALIGN_TOP_RIGHT, -16, 28);
+    lv_obj_align(pl_count, LV_ALIGN_TOP_RIGHT, -(12 + 52 + 14), 28);
     lv_label_set_text(pl_count, "");
 
     pl_list = lv_obj_create(scr_plays);

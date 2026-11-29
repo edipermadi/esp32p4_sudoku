@@ -192,6 +192,7 @@ typedef enum {
     KIND_KLINE,                          /**< Kropki Lines */
     KIND_DIFF,                           /**< Difference Dots */
     KIND_HILO,                           /**< High-Low */
+    KIND_TORUS,                          /**< Toroidal Sudoku */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**
@@ -661,7 +662,8 @@ bool stats_db_take_day(stats_day_t *out);
 typedef struct {
     int offset;                          /**< the first row's place */
     int n;                               /**< rows here: offset..offset+n-1 */
-    int total;                           /**< rows in all */
+    int total;                           /**< rows in all (a search: those that match) */
+    bool searched;                       /**< a search's page (rows that match it) */
     stats_day_row_t rows[STATS_MAX_DAY_ROWS];   /**< the rows */
 } stats_plays_t;
 #define STATS_CAGES_LEN 1024             /**< a Killer puzzle's cages, as text */
@@ -1133,10 +1135,12 @@ typedef struct {
 bool stats_db_sql(const char *sql, char *out, size_t cap, stats_sql_result_t *r);
 
 /**
- * @brief Asks for a page of Gameplays (stats_db_take_plays()).
+ * @brief Asks for a page of Gameplays (stats_db_take_plays()): every solve with a move log, or those a search
+ *        matches (who played, the puzzle's name, its variant and level, the day: plays_search_core.h).
  * @param[in] offset  the first row
+ * @param[in] query   what was typed, at most STORE_TZ_LEN - 1 characters; NULL or "": no search
  */
-void stats_db_query_plays(int offset);
+void stats_db_query_plays(int offset, const char *query);
 /**
  * @brief The page asked for.
  * @param[out] out  gets it

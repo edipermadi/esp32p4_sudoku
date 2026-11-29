@@ -26,7 +26,8 @@ void board_layout_at(const sudoku_geom_t *geo, lv_obj_t *grid, lv_obj_t *const *
         lv_obj_set_pos(grid, x0 + (size_all - w) / 2, y0 + (size_all - w) / 2);
         lv_obj_set_size(grid, w, w);
         lv_obj_set_style_bg_color(grid, C_GRID_THIN, 0);
-        lv_obj_set_style_border_color(grid, C_GRID_THICK, 0);
+        /* (Toroidal: a pale frame, drawn dark where a region ends at the edge: board_regions_draw_cb) */
+        lv_obj_set_style_border_color(grid, geo->variant == VAR_TORUS ? C_GRID_THIN : C_GRID_THICK, 0);
         lv_obj_set_style_border_width(grid, LINE_THICK, 0);
         for (int b = 0; b < 9; b++) {
             lv_obj_set_hidden(boxes[b], true);

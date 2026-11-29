@@ -11,12 +11,32 @@
 /* ---------------------------------------------------------------- Jigsaw regions */
 
 /**
+ * @brief A cell's neighbour on a 9x9 map (Toroidal: across the edge too).
+ * @param[in] c  the cell
+ * @param[in] dir  0 left, 1 right, 2 up, 3 down
+ * @param[in] n  the board's side
+ * @param[in] wrap  true: the board is a torus (n is 9 then)
+ * @return the neighbour, or -1 off the board
+ */
+static int region_nb(int c, int dir, int n, bool wrap)
+{
+    const int r = c / 9, k = c % 9;
+    if (wrap) {
+        return dir == 0 ? r * 9 + (k + 8) % 9 : dir == 1 ? r * 9 + (k + 1) % 9 : dir == 2 ? (r + 8) % 9 * 9 + k
+               : (r + 1) % 9 * 9 + k;
+    }
+    return dir == 0 ? (k > 0 ? c - 1 : -1) : dir == 1 ? (k < n - 1 ? c + 1 : -1) : dir == 2 ? (r > 0 ? c - 9 : -1)
+           : (r < n - 1 ? c + 9 : -1);
+}
+
+/**
  * @brief is region `reg` of the map one connected piece (4-neighbours)?
  * @param[in] map  the region of each cell
  * @param[in] reg  the region
+ * @param[in] wrap  true: across the edges too (Toroidal)
  * @return true if so
  */
-static bool is_region_connected(const uint8_t map[81], int reg)
+static bool is_region_connected(const uint8_t map[81], int reg, bool wrap)
 {
     uint8_t seen[81] = {0}, stack[81];
     int sp = 0, start = -1, total = 0, reached = 0;
@@ -35,11 +55,10 @@ static bool is_region_connected(const uint8_t map[81], int reg)
     stack[sp++] = (uint8_t)start;
     seen[start] = 1;
     while (sp) {
-        int c = stack[--sp], r = c / 9, k = c % 9;
+        int c = stack[--sp];
         reached++;
-        const int nb[4] = {k > 0 ? c - 1 : -1, k < 8 ? c + 1 : -1, r > 0 ? c - 9 : -1, r < 8 ? c + 9 : -1};
         for (int i = 0; i < 4; i++) {
-            int o = nb[i];
+            int o = region_nb(c, i, 9, wrap);
             if (o >= 0 && !seen[o] && map[o] == reg) {
                 seen[o] = 1;
                 stack[sp++] = (uint8_t)o;
@@ -57,9 +76,10 @@ static bool is_region_connected(const uint8_t map[81], int reg)
  * @param[in,out] map  the region of each cell
  * @param[in] n  the board's side
  * @param[in] want  the trades to make
+ * @param[in] wrap  true: the board is a torus (Toroidal: n is 9, neighbours across the edges count)
  * @param[in,out] rng  the random state
  */
-static void jigsaw_reshape(uint8_t map[81], int n, int want, uint32_t *rng)
+static void jigsaw_reshape(uint8_t map[81], int n, int want, bool wrap, uint32_t *rng)
 {
     int done = 0;
     for (int tries = 0; tries < 20000 && done < want; tries++) {
@@ -68,8 +88,7 @@ static void jigsaw_reshape(uint8_t map[81], int n, int want, uint32_t *rng)
         if (r >= n || k >= n) {
             continue;
         }
-        int b = dir == 0 ? (k > 0 ? a - 1 : -1) : dir == 1 ? (k < n - 1 ? a + 1 : -1)
-                : dir == 2 ? (r > 0 ? a - 9 : -1) : (r < n - 1 ? a + 9 : -1);
+        int b = region_nb(a, dir, n, wrap);
         if (b < 0 || map[a] == map[b]) {
             continue;
         }
@@ -81,10 +100,9 @@ static void jigsaw_reshape(uint8_t map[81], int n, int want, uint32_t *rng)
             if (map[c] != B) {
                 continue;
             }
-            int cr = c / 9, ck = c % 9;
-            const int nb[4] = {ck > 0 ? c - 1 : -1, ck < 8 ? c + 1 : -1, cr > 0 ? c - 9 : -1, cr < 8 ? c + 9 : -1};
             for (int i = 0; i < 4; i++) {
-                if (nb[i] >= 0 && nb[i] != a && map[nb[i]] == A) {
+                const int o = region_nb(c, i, 9, wrap);
+                if (o >= 0 && o != a && map[o] == A) {
                     cand[nc++] = (uint8_t)c;
                     break;
                 }
@@ -96,7 +114,7 @@ static void jigsaw_reshape(uint8_t map[81], int n, int want, uint32_t *rng)
         int c = cand[rnd(rng) % (uint32_t)nc];
         map[a] = (uint8_t)B;
         map[c] = (uint8_t)A;
-        if (is_region_connected(map, A) && is_region_connected(map, B)) {
+        if (is_region_connected(map, A, wrap) && is_region_connected(map, B, wrap)) {
             done++;
         } else {
             map[a] = (uint8_t)A;
@@ -111,7 +129,7 @@ void gen_jigsaw_map(uint8_t map[81], uint32_t *rng)
     for (int c = 0; c < 81; c++) {
         map[c] = (uint8_t)((c / 27) * 3 + (c % 9) / 3);
     }
-    jigsaw_reshape(map, 9, 90, rng);
+    jigsaw_reshape(map, 9, 90, false, rng);
 }
 
 /**
@@ -149,7 +167,7 @@ void gen_jigsaw_n_map(int n, uint8_t map[81], uint32_t *rng)
             const int r = c / 9, k = c % 9;
             map[c] = r >= n || k >= n ? 0xFF : rows ? (uint8_t)r : (uint8_t)(r / 2 * 2 + k / bw);
         }
-        jigsaw_reshape(map, n, want, rng);
+        jigsaw_reshape(map, n, want, false, rng);
         if (jigsaw_straightest(map, n) <= n - 2) {
             break;                                  /* (no region with n - 1 or n cells in one line) */
         }
@@ -157,6 +175,31 @@ void gen_jigsaw_n_map(int n, uint8_t map[81], uint32_t *rng)
     for (int c = 0; c < 81; c++) {
         if (map[c] == 0xFF) {
             map[c] = 0;
+        }
+    }
+}
+
+/* (documented in gen_internal.h) */
+void gen_torus_map(uint8_t map[81], uint32_t *rng)
+{
+    for (int tries = 0; tries < 50; tries++) {
+        /* the 3x3 boxes moved by a random step each way (not a whole box: then they'd be the boxes), so some of them
+         * wrap from the start; then traded across borders, the edges too */
+        int dr = (int)(rnd(rng) % 3), dk = (int)(rnd(rng) % 3);
+        if (!dr && !dk) {
+            dk = 1;
+        }
+        for (int c = 0; c < 81; c++) {
+            const int r = (c / 9 + dr) % 9, k = (c % 9 + dk) % 9;
+            map[c] = (uint8_t)((r / 3) * 3 + k / 3);
+        }
+        jigsaw_reshape(map, 9, 90, true, rng);
+        int wraps = 0;
+        for (int reg = 0; reg < 9; reg++) {
+            wraps += !is_region_connected(map, reg, false);
+        }
+        if (wraps >= 3 && jigsaw_straightest(map, 9) <= 7) {
+            break;                                  /* (three regions or more cross an edge; none is line-like) */
         }
     }
 }
