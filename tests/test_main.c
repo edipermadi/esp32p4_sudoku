@@ -45,6 +45,7 @@
 #include "saver_mandel_core.h"
 #include "saver_fluid_core.h"
 #include "saver_ripple_core.h"
+#include "saver_ising_core.h"
 #include "saver_galaxy_core.h"
 
 static int s_checks, s_failed;
@@ -3641,6 +3642,95 @@ static void test_ripple(void)
     CHECK(ripple_height(0, 0) == 0 && ripple_energy() == 0);
 }
 
+/* Ising magnet: a flipped spin in a cold, lined-up magnet flips back, and the magnet stays lined up; hot, noise
+ * stays noise; quenched cold, noise orders into domains (the energy falls well below noise's 0); each sweep lists
+ * exactly the spins that changed; the cycle runs cold, critical, hot and back, then starts again from noise; the
+ * same seed is the same run */
+static void test_ising(void)
+{
+    CHECK(ising_start(3) && fabs(ising_magnetisation()) < 0.05 && fabs(ising_energy()) < 0.05);
+    for (int y = 0; y < ISING_N; y++) {             /* all up, one down */
+        for (int x = 0; x < ISING_N; x++) {
+            ising_set(x, y, 1);
+        }
+    }
+    ising_set(7, 9, -1);
+    CHECK(ising_energy() == -2.0 + 8.0 / ISING_SPINS);
+    ising_changes_clear();
+    ising_sweep(0.5);                               /* (cold: the lone spin's flip back lowers the energy by 8) */
+    int n;
+    const uint16_t *chg = ising_changes(&n);
+    CHECK(ising_spin(7, 9) == 1 && n >= 1 && chg[0] == 9 * ISING_N + 7);
+    for (int k = 0; k < 50; k++) {
+        ising_sweep(1.0);
+    }
+    CHECKF(ising_magnetisation() > 0.95, "ising: cold magnetisation %.3f", ising_magnetisation());
+
+    static int8_t before[ISING_SPINS];              /* hot: noise, and the changes listed are the spins that changed */
+    for (int k = 0; k < 40; k++) {
+        ising_sweep(5.0);
+    }
+    CHECKF(fabs(ising_magnetisation()) < 0.05, "ising: hot magnetisation %.3f", ising_magnetisation());
+    CHECKF(ising_energy() > -0.6, "ising: hot energy %.3f", ising_energy());
+    for (int i = 0; i < ISING_SPINS; i++) {
+        before[i] = (int8_t)ising_spin(i % ISING_N, i / ISING_N);
+    }
+    ising_changes_clear();
+    ising_sweep(5.0);
+    chg = ising_changes(&n);
+    static uint8_t listed[ISING_SPINS];
+    memset(listed, 0, sizeof(listed));
+    bool exact = n > ISING_SPINS / 10;
+    for (int k = 0; k < n; k++) {
+        exact &= !listed[chg[k]];
+        listed[chg[k]] = 1;
+    }
+    for (int i = 0; i < ISING_SPINS; i++) {
+        exact &= (ising_spin(i % ISING_N, i / ISING_N) != before[i]) == listed[i];
+    }
+    CHECK(exact);
+    ising_sweep(5.0);                               /* (a second sweep: each spin still listed once) */
+    chg = ising_changes(&n);
+    memset(listed, 0, sizeof(listed));
+    exact = n <= ISING_SPINS;
+    for (int k = 0; k < n; k++) {
+        exact &= !listed[chg[k]];
+        listed[chg[k]] = 1;
+    }
+    ising_changes_clear();
+    CHECK(exact && (ising_changes(&n), n == 0));
+
+    for (int k = 0; k < 300; k++) {                 /* quenched: domains */
+        ising_sweep(1.5);
+    }
+    CHECKF(ising_energy() < -1.6, "ising: quenched energy %.3f", ising_energy());
+
+    /* the cycle: cold at the start, critical, hot, critical, cold; then noise again */
+    CHECK(fabs(ising_temp_at(0) - 1.8) < 1e-6 && fabs(ising_temp_at(70 * ISING_RATE) - ISING_TC) < 1e-6 &&
+          fabs(ising_temp_at(120 * ISING_RATE) - 3.5) < 1e-6 && fabs(ising_temp_at(190 * ISING_RATE) - ISING_TC) < 1e-6
+          && fabs(ising_temp_at(ISING_CYCLE - 1) - 1.8) < 1e-6 && fabs(ising_temp_at(ISING_CYCLE + 5) - 1.8) < 1e-6);
+    CHECK(ising_start(8));
+    bool restarted = false;
+    uint32_t steps = 0;
+    while (!restarted && steps <= ISING_CYCLE) {
+        restarted = ising_step();
+        steps++;
+    }
+    CHECK(restarted && steps == ISING_CYCLE + 1 && ising_sweeps() == 0 && fabs(ising_magnetisation()) < 0.05);
+
+    double sig[2];                                  /* the same seed, the same run */
+    for (int k = 0; k < 2; k++) {
+        CHECK(ising_start(21));
+        for (int j = 0; j < 20; j++) {
+            ising_step();
+        }
+        sig[k] = ising_energy() * 1000 + ising_magnetisation();
+    }
+    CHECK(sig[0] == sig[1]);
+    ising_free();
+    CHECK(ising_spin(0, 0) == 0 && ising_energy() == 0);
+}
+
 /* Galaxy collision: while the galaxies are far apart, every star keeps going round its core at its radius (the
  * disks are built on circular orbits, the leapfrog keeps them); the cores come in, pass close, and with friction
  * merge by the end; on the view at the start; seeds differ, the same seed is the same */
@@ -3710,6 +3800,7 @@ int main(int argc, char **argv)
         {"liquid mixing (screen saver)", test_fluid},
         {"water ripples (screen saver)", test_ripple},
         {"galaxy collision (screen saver)", test_galaxy},
+        {"Ising magnet (screen saver)", test_ising},
     };
     sudoku_geom_init();
     int failed_tests = 0;

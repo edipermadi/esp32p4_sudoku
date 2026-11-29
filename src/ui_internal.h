@@ -1549,6 +1549,15 @@ bool saver_galaxy_start(lv_obj_t *parent);
 /** @brief The galaxy collision screen saver stops: its picture and memory go (nothing if it isn't on). */
 void saver_galaxy_stop(void);
 /**
+ * @brief The Ising magnet screen saver starts (ui_saver_ising.c): a magnet's spins as squares on the savers'
+ *        picture, 25 sweeps a second (about 14 frames), the temperature going round its cycle.
+ * @param[in] parent  the screen saver's cover
+ * @return false if there was no memory for it
+ */
+bool saver_ising_start(lv_obj_t *parent);
+/** @brief The Ising magnet screen saver stops: its picture and memory go (nothing if it isn't on). */
+void saver_ising_stop(void);
+/**
  * @brief A cellular automaton screen saver starts (ui_saver_automata.c: Game of Life, Brian's Brain,
  *        Langton's ant and the rest): its rule on a grid of dots on the savers' picture.
  * @param[in] parent  the screen saver's cover

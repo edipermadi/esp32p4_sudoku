@@ -386,6 +386,7 @@ typedef enum {
     SAVER_MODE_FLUID = 25,                  /**< coloured liquids stirred and mixing, in 3Blue1Brown's colours */
     SAVER_MODE_RIPPLE = 26,                 /**< raindrops rippling a pool, in 3Blue1Brown's blues */
     SAVER_MODE_GALAXY = 27,                 /**< two galaxies colliding, in 3Blue1Brown's colours */
+    SAVER_MODE_ISING = 28,                  /**< the Ising model of a magnet, in 3Blue1Brown's blue and gold */
     SAVER_MODE_COUNT                        /**< how many */
 } store_saver_t;
 /**
