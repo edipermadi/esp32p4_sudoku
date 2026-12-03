@@ -49,6 +49,7 @@
 #include "saver_galaxy_core.h"
 #include "four_core.h"
 #include "reversi_core.h"
+#include "mines_core.h"
 
 static int s_checks, s_failed;
 
@@ -4097,6 +4098,139 @@ static void test_reversi(void)
     }
 }
 
+/**
+ * @brief Plays a Mines game out with the hint alone: it must clear the grid without ever opening a mine.
+ * @param[in,out] g  the game, its first cell opened
+ * @return true if cleared
+ */
+static bool mines_play_by_hints(mines_t *g)
+{
+    while (g->state == MINES_PLAYING) {
+        const int c = mines_hint(g);
+        if (c < 0 || g->mine[c]) {
+            return false;
+        }
+        mines_open(g, c);
+    }
+    return g->state == MINES_WON;
+}
+
+/**
+ * @brief Mines (mines_core.c): the deal, opening, chording, flags, the end, and that every deal can be
+ *        cleared by logic (the hint alone clears it).
+ */
+static void test_mines(void)
+{
+    static const int SIZE[3][3] = {{10, 8, 12}, {13, 10, 24}, {16, 12, 40}};
+    mines_t g;
+    for (int lv = MINES_EASY; lv <= MINES_HARD; lv++) {
+        for (uint32_t seed = 1; seed <= 40; seed++) {
+            mines_init(&g, (mines_level_t)lv, seed * 2654435761u);
+            CHECK(g.cols == SIZE[lv][0] && g.rows == SIZE[lv][1] && g.mines == SIZE[lv][2] && g.state == MINES_READY);
+            const int n = g.cols * g.rows, first = (int)(seed * 7) % n;
+            CHECK(mines_hint(&g) == -1 && mines_view(&g, first) == MINES_HIDDEN);
+            CHECK(mines_open(&g, first) > 1 && g.state == MINES_PLAYING && g.tries < 4000);
+            int mines = 0;
+            for (int c = 0; c < n; c++) {
+                mines += g.mine[c];
+            }
+            CHECK(mines == g.mines && !g.mine[first] && g.num[first] == 0);   /* away from the first: it opens an area */
+            CHECK(mines_play_by_hints(&g) && g.opened == n - g.mines && mines_left(&g) == 0);
+            CHECK(mines_open(&g, 0) == 0 && !mines_flag(&g, 0));             /* over: nothing more */
+        }
+    }
+
+    /* flags: on and off, not on open cells; a flagged cell won't open */
+    mines_init(&g, MINES_EASY, 99);
+    CHECK(mines_flag(&g, 5) && mines_left(&g) == 11 && mines_flag(&g, 5) && mines_left(&g) == 12);   /* before the deal too */
+    mines_init(&g, MINES_EASY, 99);
+    CHECK(mines_open(&g, 45) > 0);
+    int hidden = -1, opened = -1;
+    for (int c = 0; c < 80; c++) {
+        if (!g.open[c] && hidden < 0) {
+            hidden = c;
+        }
+        if (g.open[c] && g.num[c] && opened < 0) {
+            opened = c;
+        }
+    }
+    CHECK(hidden >= 0 && opened >= 0);
+    CHECK(mines_flag(&g, hidden) && mines_view(&g, hidden) == MINES_FLAG && mines_left(&g) == 11);
+    CHECK(mines_open(&g, hidden) == 0 && !g.open[hidden]);
+    CHECK(mines_flag(&g, hidden) && mines_view(&g, hidden) == MINES_HIDDEN && mines_left(&g) == 12);
+    CHECK(!mines_flag(&g, opened));
+
+    /* chording: a number with its mines flagged opens the rest; with a flag wrong, it loses */
+    int c0 = -1;
+    for (int c = 0; c < 80 && c0 < 0; c++) {
+        if (!g.open[c] || !g.num[c]) {
+            continue;
+        }
+        int nb_hidden_safe = 0;
+        for (int dr = -1; dr <= 1; dr++) {
+            for (int dc = -1; dc <= 1; dc++) {
+                const int r = c / 10 + dr, col = c % 10 + dc;
+                if ((dr || dc) && r >= 0 && r < 8 && col >= 0 && col < 10 && !g.open[r * 10 + col] && !g.mine[r * 10 + col]) {
+                    nb_hidden_safe++;
+                }
+            }
+        }
+        if (nb_hidden_safe) {
+            c0 = c;
+        }
+    }
+    if (c0 >= 0) {
+        mines_t ok = g, bad = g;
+        CHECK(mines_open(&ok, c0) == 0);                                   /* no flags yet: nothing */
+        for (int dr = -1; dr <= 1; dr++) {
+            for (int dc = -1; dc <= 1; dc++) {
+                const int r = c0 / 10 + dr, col = c0 % 10 + dc, x = r * 10 + col;
+                if ((dr || dc) && r >= 0 && r < 8 && col >= 0 && col < 10 && ok.mine[x]) {
+                    mines_flag(&ok, x);
+                }
+            }
+        }
+        CHECK(mines_open(&ok, c0) > 0 && ok.state != MINES_LOST);
+        /* the same count of flags, one on a safe cell instead of a mine: the mine opens */
+        int moved = 0;
+        for (int dr = -1; dr <= 1 && !moved; dr++) {
+            for (int dc = -1; dc <= 1 && !moved; dc++) {
+                const int r = c0 / 10 + dr, col = c0 % 10 + dc, x = r * 10 + col;
+                if ((dr || dc) && r >= 0 && r < 8 && col >= 0 && col < 10 && !bad.open[x] && !bad.mine[x]) {
+                    mines_flag(&bad, x);
+                    moved = 1;
+                }
+            }
+        }
+        int need = bad.num[c0] - 1;
+        for (int dr = -1; dr <= 1; dr++) {
+            for (int dc = -1; dc <= 1; dc++) {
+                const int r = c0 / 10 + dr, col = c0 % 10 + dc, x = r * 10 + col;
+                if ((dr || dc) && r >= 0 && r < 8 && col >= 0 && col < 10 && bad.mine[x] && need > 0) {
+                    mines_flag(&bad, x);
+                    need--;
+                }
+            }
+        }
+        mines_open(&bad, c0);
+        CHECK(bad.state == MINES_LOST && bad.mine[bad.boom] && mines_view(&bad, bad.boom) == MINES_BOOM);
+        int wrong = 0;
+        for (int c = 0; c < 80; c++) {
+            wrong += mines_view(&bad, c) == MINES_WRONG;
+        }
+        CHECK(wrong == 1);
+    }
+
+    /* opening a mine loses; the other mines show */
+    mines_init(&g, MINES_MEDIUM, 5);
+    mines_open(&g, 0);
+    int m = 0;
+    while (!g.mine[m]) {
+        m++;
+    }
+    CHECK(mines_open(&g, m) == 0 && g.state == MINES_LOST && mines_view(&g, m) == MINES_BOOM && mines_hint(&g) == -1);
+}
+
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
@@ -4124,6 +4258,7 @@ int main(int argc, char **argv)
         {"Ising magnet (screen saver)", test_ising},
         {"four in a row", test_four},
         {"reversi", test_reversi},
+        {"mines", test_mines},
     };
     sudoku_geom_init();
     int failed_tests = 0;

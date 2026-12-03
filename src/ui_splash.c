@@ -38,6 +38,7 @@ static const struct {
     {"games", 2},
     {"four in a row", 3},
     {"reversi", 4},
+    {"mines", 4},
     {"screens' contents", 59},          /* (the refreshes after them) */
 };
 #define SPLASH_BUILD_N ((int)(sizeof(SPLASH_BUILD) / sizeof(SPLASH_BUILD[0])))   /**< the steps */

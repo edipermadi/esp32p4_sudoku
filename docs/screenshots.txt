@@ -274,6 +274,19 @@ wait 700
 tap 261 535
 wait 1500
 shot docs/screenshots/reversi.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 360 383                 # Mines: Medium, a first tap in the middle, a flag held on (each deal differs)
+wait 800
+expect mines
+tap 360 94
+wait 600
+tap 360 430
+wait 1500
+long 203 607 900
+wait 600
+shot docs/screenshots/mines.png
 tap 72 36                   # Back to Games, then Home
 wait 800
 expect games

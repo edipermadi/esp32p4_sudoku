@@ -24,6 +24,7 @@ Everything on screen runs in one place: Arduino's `loop()` task on **core 1**, w
 | `pzcheck` | a puzzle received by sound | 0 | 2 | 16 KB | one check | grades it (one solution?) |
 | `four` | Four in a row, the board's turn | 0 | 2 | 4 KB | one move | searches the board's move (Hard: about 1 s, 120,000 positions) |
 | `reversi` | Reversi, the board's turn | 0 | 2 | 6 KB | one move | searches the board's move (Hard: about 1 s, 60,000 positions) |
+| `mines` | Mines, the first tap | 0 | 2 | 4 KB | one deal | deals the mines until the solver clears the grid (Hard: up to about 0.1 s) |
 | `genbench` | devctl `genbench` | 0 | 2 | 16 KB | one run | times the generator |
 | `media` | the Files viewer | 0 | 2 | 16 KB | one file | decodes a JPEG, or plays an MP4 (tinyh264) |
 | `media_cv` | a video | **1** | 1 | 4 KB | one video | converts the decoded frames to RGB565 (overlaps the decoding) |

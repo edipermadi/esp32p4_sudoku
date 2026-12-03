@@ -7,9 +7,11 @@
 #include "ui_internal.h"
 #include "ui_four.h"
 #include "ui_reversi.h"
+#include "ui_mines.h"
 
 static lv_obj_t *s_four_sub;            /**< Four in a row's card's second line */
 static lv_obj_t *s_reversi_sub;         /**< Reversi's */
+static lv_obj_t *s_mines_sub;           /**< Mines' */
 
 /**
  * @brief A disc drawn on a card (its icon: a red and a yellow one, overlapping).
@@ -63,7 +65,8 @@ static lv_obj_t *card(lv_obj_t *scr, int y, const char *name, lv_color_t c0, lv_
 }
 
 /* (documented in ui_games.h) */
-void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb, lv_event_cb_t reversi_cb)
+void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb, lv_event_cb_t reversi_cb,
+                     lv_event_cb_t mines_cb)
 {
     make_btn(scr, 12, 10, 120, 52, LV_SYMBOL_LEFT "  Back", &lv_font_montserrat_18, back_cb, NULL);
     lv_obj_t *t = make_label(scr, &lv_font_montserrat_28, C_TEXT);
@@ -73,6 +76,19 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb
     s_four_sub = card(scr, 84, "Four in a row", C_RED, lv_color_hex(0xF5C518), C_CARD, four_cb);
     s_reversi_sub = card(scr, 206, "Reversi", lv_color_hex(0x202020), lv_color_hex(0xF4F4F4),
                          lv_color_hex(0x2E8B57), reversi_cb);
+    s_mines_sub = card(scr, 328, "Mines", C_ACCENT, C_ACCENT, C_CARD, mines_cb);
+    lv_obj_t *mb = lv_obj_get_parent(s_mines_sub);          /* its icon: a tile with a flag, a tile with a bomb */
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *ic = make_label(lv_obj_get_child(mb, i), &font_icons_24, lv_color_white());
+        lv_label_set_text(ic, i ? SYMBOL_BOMB : SYMBOL_FLAG);
+        lv_obj_center(ic);
+        lv_obj_t *tile = lv_obj_get_child(mb, i);
+        lv_obj_set_scrollable(tile, false);
+        lv_obj_set_style_radius(tile, 8, 0);
+        lv_obj_set_style_border_width(tile, 0, 0);
+        lv_obj_set_size(tile, 40, 40);
+        lv_obj_align(tile, LV_ALIGN_LEFT_MID, 14 + i * 46, 0);   /* side by side, not overlapping as discs do */
+    }
 
     lv_obj_t *foot = make_wrap_text(scr, &lv_font_montserrat_16, C_MUTED,
                                     "Just for fun: nothing is kept, no statistics or trophies. A game left half-played "
@@ -90,6 +106,11 @@ void games_ui_refresh(void)
         lv_label_set_text(s_four_sub, is_four_in_progress()
                           ? "A game in progress: tap to carry on"
                           : "Four in a line wins: two players, or against the board");
+    }
+    if (s_mines_sub) {
+        lv_label_set_text(s_mines_sub, is_mines_in_progress()
+                          ? "A game in progress: tap to carry on"
+                          : "Clear the grid without a guess: Easy, Medium, Hard");
     }
     if (s_reversi_sub) {
         lv_label_set_text(s_reversi_sub, is_reversi_in_progress()
