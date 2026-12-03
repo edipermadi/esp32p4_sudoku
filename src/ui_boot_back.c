@@ -1,7 +1,7 @@
 /**
  * @file ui_boot_back.c
  * @brief The BOOT button as Back: it wakes a dark screen, closes the dialog on top, or presses the screen's
- *        Back (Home, List ...) button.
+ *        Back (Home, List ...) button; on Home it starts the screen saver.
  *
  * Nothing is registered per screen: the button looks for what a finger would tap.
  * - The screen saver or a dark screen: woken (saver_wake()), as by a tap.
@@ -11,7 +11,8 @@
  *   not primary (Cancel, Close, Later: flagged LV_OBJ_FLAG_USER_1), its only footer button (OK), or
  *   a tap on the overlay itself (a context menu's backdrop closes it).
  * - Otherwise the screen's own way back: the button in its top-left corner whose label starts with
- *   LV_SYMBOL_LEFT ("‹  Home", "‹  Back", "‹  List", "‹  Settings"). Home has none: nothing.
+ *   LV_SYMBOL_LEFT ("‹  Home", "‹  Back", "‹  List", "‹  Settings"). Home has none: there it starts the screen
+ *   saver chosen in Settings, as the screen timeout would (sudoku_ui_screen_off()); BOOT again wakes it.
  */
 #include "ui_internal.h"
 
@@ -187,6 +188,8 @@ static void boot_back(void)
     lv_obj_t *b = find_back(lv_screen_active());
     if (b) {
         press(b);
+    } else if (lv_screen_active() == screen_home()) {
+        sudoku_ui_screen_off();                     /* Home: the screen saver now */
     }
 }
 
