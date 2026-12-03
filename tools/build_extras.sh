@@ -3,10 +3,10 @@
 #
 #   - checks the app fits its slot in partitions.csv (Partition Scheme "Custom" lets
 #     the IDE accept up to 16 MB, more than a slot holds)
-#   - copies extras/avatars.bin and extras/avatar_tones.bin into BUILD_DIR and adds them to
-#     BUILD_DIR/flash_args at the avatars and avatars_hi partitions' offsets, so the release
-#     files and the web flasher write the avatars too (once there, they stay: firmware
-#     updates don't touch them)
+#   - copies extras/avatars.bin, extras/avatar_tones.bin and extras/sounds.bin into BUILD_DIR and
+#     adds them to BUILD_DIR/flash_args at the avatars, avatars_hi and sounds partitions' offsets,
+#     so the release files and the web flasher write the avatars and Home > Sounds' loops too
+#     (once there, they stay: firmware updates don't touch them)
 #
 # Safe to run more than once. Used by tools/package_release.sh and make_flasher_site.sh.
 set -euo pipefail
@@ -32,7 +32,7 @@ if app > slot:
     sys.exit("the app doesn't fit its slot in partitions.csv")
 
 fa = os.path.join(build, "flash_args")
-for name, part in (("avatars.bin", "avatars"), ("avatar_tones.bin", "avatars_hi")):
+for name, part in (("avatars.bin", "avatars"), ("avatar_tones.bin", "avatars_hi"), ("sounds.bin", "sounds")):
     av = os.path.join(here, "extras", name)
     off, size = parts[part]
     if os.path.getsize(av) > size:

@@ -1,26 +1,33 @@
 /**
  * @file ambient_core.c
  * @ingroup ambient_core
- * @brief Ambient sounds: the reader task filling each playing sound's ring buffer from the card, and the
- *        mix sfx.c's mixer pulls.
+ * @brief Ambient sounds: the flash image read into PSRAM at start-up, the reader task decoding each playing sound
+ *        into its ring buffer, and the mix sfx.c's mixer pulls.
  */
 #include "ambient_core.h"
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <sys/stat.h>
 #include <unistd.h>
 #include "esp_heap_caps.h"
+#include "esp_partition.h"
+#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include "freertos/task.h"
+#include "opus/include/opus.h"
 #include "sfx.h"
 
-#define RING        65536                   /**< a sound's ring buffer, samples (2.7 s at 24 kHz; a power of 2) */
-#define CHUNK       16384                   /**< read at a time, samples (0.7 s): the ring is topped up when it has room */
+#define RING        32768                   /**< a sound's ring buffer, samples (1.4 s at 24 kHz; a power of 2) */
+#define CHUNK       16384                   /**< decoded at a time, at most, samples (0.7 s) */
+#define FRAME_MAX   2880                    /**< the most one Opus packet decodes to at 24 kHz (120 ms) */
+#define BOUNCE      32768                   /**< the image read through this much internal RAM at a time */
 #define FADE_S      0.3f                    /**< fading a sound in or out, s (ambient_fade_out(): longer) */
 #define PERIOD_MS   50                      /**< the reader looks at the sounds this often */
+#define PACK_MAGIC  "SNDP"                  /**< the sounds partition's image (tools/ambient_sounds.py) */
+#define PACK_HEADER 12                      /**< its header: magic, version, count */
+#define PACK_ENTRY  32                      /**< a sound's line in its table */
 
 /** @brief Where a sound is: who owns its ring buffer. */
 typedef enum {
@@ -37,16 +44,21 @@ typedef struct {
     uint8_t state;                          /**< ch_state_t (atomic) */
     volatile bool on;                       /**< in the mix */
     volatile uint8_t vol;                   /**< 0..100 */
-    volatile bool present;                  /**< its file is on the card */
-    volatile bool failed;                   /**< its file can't be read or played */
-    uint32_t data_off;                      /**< the file's samples start here, bytes (0: not read yet) */
-    uint32_t data_len;                      /**< and are this many */
-    uint32_t pos;                           /**< the next sample to read */
+    volatile bool present;                  /**< it's in the flash */
+    volatile bool failed;                   /**< it can't be decoded */
+    uint32_t data_at;                       /**< its packets in the image, from (bytes) */
+    uint32_t data_len;                      /**< and how many bytes */
+    uint32_t samples;                       /**< its length, samples */
+    uint16_t preskip;                       /**< samples to drop after a decoder reset */
+    OpusDecoder *dec;                       /**< its decoder (PSRAM, made the first time it plays) */
+    uint32_t next;                          /**< the next packet, from data_at (bytes) */
+    uint32_t pos;                           /**< samples out since the loop's start */
+    uint32_t skip;                          /**< still to drop (the pre-skip) */
     float gain;                             /**< the level now (the mixer's) */
     const uint8_t *icon;                    /**< its icon, read from the card (atomic; NULL: none) */
 } chan_t;
 
-/** the sounds, in the screen's order (their files: tools/ambient_sounds.py) */
+/** the sounds, in the screen's order (the flash image: tools/ambient_sounds.py) */
 static const ambient_sound_t AMBIENT[AMBIENT_COUNT] = {
     {"rain", "Rain"}, {"storm", "Storm"}, {"wind", "Wind"}, {"waves", "Waves"},
     {"stream", "Stream"}, {"birds", "Birds"}, {"night", "Summer night"}, {"train", "Train"},
@@ -55,32 +67,21 @@ static const ambient_sound_t AMBIENT[AMBIENT_COUNT] = {
 };
 
 static chan_t s_ch[AMBIENT_COUNT];          /**< the sounds' state */
+static const uint8_t *s_pack;               /**< the sounds partition's image (PSRAM; NULL: none) */
 static volatile bool s_playing;             /**< the mix is playing */
-static volatile bool s_card_off;            /**< ambient_stop(): no more reads until the mix plays again */
+static volatile bool s_card_off;            /**< ambient_stop(): no card reads (icons) until the next look */
 static volatile uint8_t s_master = 80;      /**< the mix's volume, % */
 static volatile float s_fade_s = FADE_S;    /**< a fade now takes this long, s (FADE_S, or ambient_fade_out()'s) */
-static volatile bool s_rescan;              /**< look for the files (the screen opening: the card is mounted by then) */
-static volatile bool s_scanned;             /**< looked at least once */
+static volatile bool s_rescan;              /**< look for the icons (the screen opening: the card is mounted by then) */
 static volatile uint32_t s_underruns;       /**< chunks a sound went short */
-static SemaphoreHandle_t s_io;              /**< held while a file is read (ambient_stop() waits for it) */
-static int16_t *s_tmp;                      /**< CHUNK samples read before going into a ring (PSRAM) */
+static SemaphoreHandle_t s_io;              /**< held while the card is read (ambient_stop() waits for it) */
+static int16_t *s_pcm;                      /**< FRAME_MAX samples, one packet decoded (internal RAM) */
 static TaskHandle_t s_task;                 /**< the reader */
 
 /* (documented in ambient_core.h) */
 const ambient_sound_t *ambient_sound(int i)
 {
     return &AMBIENT[i];
-}
-
-/**
- * @brief A sound's file.
- * @param[in] i  the sound
- * @param[out] buf  gets the path
- * @param[in] n  its size
- */
-static void sound_path(int i, char *buf, size_t n)
-{
-    snprintf(buf, n, "%s/%s.wav", AMBIENT_DIR, AMBIENT[i].key);
 }
 
 /**
@@ -98,88 +99,160 @@ static uint32_t le(const uint8_t *p, int n)
     return v;
 }
 
-/**
- * @brief Finds a WAV file's samples: 16-bit mono PCM at the speaker's rate, or it won't do.
- * @param[in] fd  the file, at its start
- * @param[in,out] c  gets data_off and data_len
- * @return false: not such a file
- */
-static bool wav_parse(int fd, chan_t *c)
+/* (documented in ambient_core.h) */
+void ambient_load(void)
 {
-    uint8_t h[512];
-    int n = read(fd, h, sizeof(h));
-    if (n < 44 || memcmp(h, "RIFF", 4) || memcmp(h + 8, "WAVE", 4)) {
-        return false;
+    const int64_t t0 = esp_timer_get_time();
+    const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "sounds");
+    uint8_t h[PACK_HEADER];
+    if (!p || esp_partition_read(p, 0, h, sizeof(h)) != ESP_OK || memcmp(h, PACK_MAGIC, 4) || le(h + 4, 4) != 1
+            || le(h + 8, 4) > 64) {
+        printf("ambient: no sounds in the flash (%s)\n", p ? "make sounds" : "no sounds partition: flash over USB");
+        return;
     }
-    bool fmt_ok = false;
-    for (int p = 12; p + 8 <= n;) {
-        uint32_t sz = le(h + p + 4, 4);
-        if (!memcmp(h + p, "fmt ", 4) && p + 24 <= n) {
-            fmt_ok = le(h + p + 8, 2) == 1 && le(h + p + 10, 2) == 1 && le(h + p + 12, 4) == sfx_rate()
-                     && le(h + p + 22, 2) == 16;
-        } else if (!memcmp(h + p, "data", 4)) {
-            c->data_off = (uint32_t)p + 8;
-            c->data_len = sz / 2;
-            return fmt_ok && c->data_len >= CHUNK / 4;
+    const uint32_t count = le(h + 8, 4), table = PACK_HEADER + count * PACK_ENTRY;
+    uint8_t *tab = malloc(table);
+    uint32_t size = table;
+    bool ok = tab && esp_partition_read(p, 0, tab, table) == ESP_OK;
+    for (uint32_t k = 0; ok && k < count; k++) {            /* (the image's size: where its last sound ends) */
+        const uint8_t *e = tab + PACK_HEADER + k * PACK_ENTRY;
+        uint32_t end = le(e + 8, 4) + le(e + 12, 4);
+        ok = end <= p->size && end >= le(e + 8, 4);
+        size = end > size ? end : size;
+    }
+    uint8_t *img = ok ? heap_caps_malloc(size, MALLOC_CAP_SPIRAM) : NULL;
+    uint8_t *buf = img ? heap_caps_malloc(BOUNCE, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) : NULL;
+    ok = buf != NULL;
+    for (uint32_t at = 0; ok && at < size; at += BOUNCE) {   /* (past 16 MiB: plain reads, through internal RAM) */
+        const uint32_t k = size - at < BOUNCE ? size - at : BOUNCE;
+        ok = esp_partition_read(p, at, buf, k) == ESP_OK;
+        memcpy(img + at, buf, k);
+    }
+    heap_caps_free(buf);
+    for (uint32_t k = 0; ok && k < count; k++) {
+        const uint8_t *e = tab + PACK_HEADER + k * PACK_ENTRY;
+        for (int i = 0; i < AMBIENT_COUNT; i++) {
+            if (strncmp((const char *)e, AMBIENT[i].key, 8)) {
+                continue;
+            }
+            chan_t *c = &s_ch[i];
+            c->data_at = le(e + 8, 4);
+            c->data_len = le(e + 12, 4);
+            c->samples = le(e + 16, 4);
+            c->preskip = (uint16_t)le(e + 20, 2);
+            c->present = c->samples >= CHUNK && c->data_len > 2;
         }
-        p += 8 + sz + (sz & 1);
     }
-    return false;
+    free(tab);
+    if (!ok) {
+        heap_caps_free(img);
+        printf("ambient: the sounds partition can't be read\n");
+        return;
+    }
+    s_pack = img;
+    printf("ambient: %d of %d sounds read from the flash, %u KB (%d ms)\n", ambient_present_count(), AMBIENT_COUNT,
+           (unsigned)(size / 1024), (int)((esp_timer_get_time() - t0) / 1000));
 }
 
 /**
- * @brief Tops up a sound's ring buffer by up to CHUNK samples: opens its file, reads (round to the
- *        start at its end), closes it.
- * @param[in,out] c  the sound
- * @param[in] i  its number
- * @return false: the file is gone or no good (c->failed is set)
+ * @brief The sound's next packet.
+ * @param[in,out] c  the sound (next moves on)
+ * @param[out] len  gets its length
+ * @return its bytes (in the image), or NULL: at the end, or a bad image
  */
-static bool fill(chan_t *c, int i)
+static const uint8_t *packet_next(chan_t *c, uint32_t *len)
 {
-    uint32_t head = c->head, tail = __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE);
-    uint32_t want = RING - (head - tail);
-    if (want > CHUNK) {
-        want = CHUNK;
+    if (c->next + 2 > c->data_len) {
+        return NULL;
     }
-    if (!want) {
-        return true;
+    const uint8_t *at = s_pack + c->data_at + c->next;
+    uint32_t n = le(at, 2);
+    if (!n || c->next + 2 + n > c->data_len) {
+        return NULL;
     }
-    xSemaphoreTake(s_io, portMAX_DELAY);
-    if (s_card_off) {                       /* (ambient_stop(): the card may be going) */
-        xSemaphoreGive(s_io);
-        return true;
+    c->next += 2 + n;
+    *len = n;
+    return at + 2;
+}
+
+/**
+ * @brief Back to the sound's start: decoder reset, the pre-skip to drop again.
+ * @param[in,out] c  the sound
+ */
+static void rewind_sound(chan_t *c)
+{
+    opus_decoder_ctl(c->dec, OPUS_RESET_STATE);
+    c->next = 0;
+    c->pos = 0;
+    c->skip = c->preskip;
+}
+
+/**
+ * @brief Tops up a sound's ring buffer by up to CHUNK samples, decoding its packets (round to the start once
+ *        its samples are out: the loop is sample-exact).
+ * @param[in,out] c  the sound
+ * @return false: it can't be decoded (c->failed is set)
+ */
+static bool fill(chan_t *c)
+{
+    uint32_t head = c->head, got = 0;
+    if (__atomic_load_n(&c->state, __ATOMIC_ACQUIRE) == CH_LIVE
+            && RING - (head - __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE)) < CHUNK) {
+        return true;    /* (in batches: libopus runs from flash, and its code stays cached; 3x cheaper than 0.2 s) */
     }
-    char path[64];
-    sound_path(i, path, sizeof(path));
-    int fd = open(path, O_RDONLY);
-    bool ok = fd >= 0 && (c->data_off || wav_parse(fd, c));
-    uint32_t got = 0;
-    while (ok && got < want) {
-        if (c->pos >= c->data_len) {
-            c->pos = 0;                     /* the loop's start again */
+    while (got < CHUNK && RING - (head - __atomic_load_n(&c->tail, __ATOMIC_ACQUIRE)) >= FRAME_MAX) {
+        if (c->pos >= c->samples) {
+            rewind_sound(c);
         }
-        uint32_t n = want - got;
-        if (n > c->data_len - c->pos) {
-            n = c->data_len - c->pos;
+        uint32_t len;
+        const uint8_t *pkt = packet_next(c, &len);
+        if (!pkt) {
+            if (c->next == 0 || c->pos == 0) {
+                c->failed = true;           /* (not one packet: no good) */
+                c->next = c->pos = 0;       /* (tried again: from the start) */
+                return false;
+            }
+            rewind_sound(c);                /* (the packets ran out first: round again) */
+            continue;
         }
-        ok = lseek(fd, (off_t)(c->data_off + c->pos * 2), SEEK_SET) >= 0
-             && read(fd, s_tmp + got, n * 2) == (ssize_t)(n * 2);
-        c->pos += n;
-        got += n;
-    }
-    if (fd >= 0) {
-        close(fd);
-    }
-    xSemaphoreGive(s_io);
-    if (!ok) {
-        c->failed = true;
-        return false;
-    }
-    for (uint32_t k = 0; k < got; k++) {
-        c->ring[(head + k) & (RING - 1)] = s_tmp[k];
+        int n = opus_decode(c->dec, pkt, (opus_int32)len, s_pcm, FRAME_MAX, 0);
+        if (n < 0) {
+            c->failed = true;
+            c->next = c->pos = 0;
+            return false;
+        }
+        int from = 0;
+        if (c->skip) {
+            from = c->skip < (uint32_t)n ? (int)c->skip : n;
+            c->skip -= from;
+        }
+        for (int k = from; k < n && c->pos < c->samples; k++, c->pos++) {
+            c->ring[(head + got++) & (RING - 1)] = s_pcm[k];
+        }
     }
     __atomic_store_n(&c->head, head + got, __ATOMIC_RELEASE);
     return true;
+}
+
+/**
+ * @brief A sound's decoder and buffers, the first time it plays.
+ * @param[in,out] c  the sound
+ * @return false: no memory
+ */
+static bool chan_alloc(chan_t *c)
+{
+    if (!c->ring) {
+        c->ring = heap_caps_malloc(RING * sizeof(int16_t), MALLOC_CAP_SPIRAM);
+    }
+    if (!c->dec) {
+        OpusDecoder *d = heap_caps_malloc(opus_decoder_get_size(1), MALLOC_CAP_SPIRAM);
+        if (d && opus_decoder_init(d, (opus_int32)sfx_rate(), 1) != OPUS_OK) {
+            heap_caps_free(d);
+            d = NULL;
+        }
+        c->dec = d;
+    }
+    return c->ring && c->dec;
 }
 
 /**
@@ -206,29 +279,19 @@ static uint8_t *icon_read(int i)
 }
 
 /**
- * @brief Looks for the sounds' files (their header is read again when they next play) and reads the icons
- *        not read yet.
+ * @brief Reads the icons not read yet from the card.
  */
 static void scan(void)
 {
     for (int i = 0; i < AMBIENT_COUNT; i++) {
-        if (!__atomic_load_n(&s_ch[i].icon, __ATOMIC_ACQUIRE)) {
-            xSemaphoreTake(s_io, portMAX_DELAY);
-            uint8_t *ic = icon_read(i);
-            xSemaphoreGive(s_io);
-            __atomic_store_n(&s_ch[i].icon, ic, __ATOMIC_RELEASE);
+        if (__atomic_load_n(&s_ch[i].icon, __ATOMIC_ACQUIRE)) {
+            continue;
         }
-        char path[64];
-        sound_path(i, path, sizeof(path));
-        struct stat st;
-        chan_t *c = &s_ch[i];
-        c->present = stat(path, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 44;
-        if (__atomic_load_n(&c->state, __ATOMIC_ACQUIRE) == CH_IDLE) {
-            c->failed = false;              /* (one playing keeps its file as it was read) */
-            c->data_off = c->data_len = c->pos = 0;
-        }
+        xSemaphoreTake(s_io, portMAX_DELAY);
+        uint8_t *ic = s_card_off ? NULL : icon_read(i);
+        xSemaphoreGive(s_io);
+        __atomic_store_n(&s_ch[i].icon, ic, __ATOMIC_RELEASE);
     }
-    s_scanned = true;
 }
 
 /**
@@ -247,18 +310,20 @@ static void reader_task(void *arg)
             uint8_t st = __atomic_load_n(&c->state, __ATOMIC_ACQUIRE);
             bool want = s_playing && c->on && c->present && !c->failed;
             if (st == CH_CLOSING) {                       /* the mixer let go of it */
-                c->head = c->tail = 0;
+                c->head = c->tail = 0;                    /* (it carries on from where it was, next time) */
                 __atomic_store_n(&c->state, CH_IDLE, __ATOMIC_RELEASE);
             } else if (st == CH_IDLE && want) {
-                if (!c->ring) {
-                    c->ring = heap_caps_malloc(RING * sizeof(int16_t), MALLOC_CAP_SPIRAM);
-                }
-                if (c->ring && fill(c, i)) {
-                    __atomic_store_n(&c->state, CH_LIVE, __ATOMIC_RELEASE);
-                    sfx_wake();                           /* (an idle mixer is asleep) */
+                if (chan_alloc(c)) {
+                    if (!c->pos && !c->next) {
+                        rewind_sound(c);                  /* (the first time) */
+                    }
+                    if (fill(c)) {
+                        __atomic_store_n(&c->state, CH_LIVE, __ATOMIC_RELEASE);
+                        sfx_wake();                       /* (an idle mixer is asleep) */
+                    }
                 }
             } else if (st == CH_LIVE) {
-                fill(c, i);                               /* (also while it fades out: a fade may outlast the ring) */
+                fill(c);                                  /* (also while it fades out: a fade may outlast the ring) */
             }
         }
         ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(PERIOD_MS));
@@ -285,17 +350,18 @@ void ambient_init(void)
         s_ch[i].vol = AMBIENT_VOL_DEFAULT;
     }
     s_io = xSemaphoreCreateMutex();
-    s_tmp = heap_caps_malloc(CHUNK * sizeof(int16_t), MALLOC_CAP_SPIRAM);
-    if (!s_io || !s_tmp) {
+    s_pcm = heap_caps_malloc(FRAME_MAX * sizeof(int16_t), MALLOC_CAP_INTERNAL);
+    if (!s_io || !s_pcm) {
         return;
     }
-    /* core 0 with the mixer, below it (5): a read may take a few ms */
-    xTaskCreatePinnedToCore(reader_task, "ambient", 4096, NULL, 3, &s_task, 0);
+    /* core 0 with the mixer, below it (5); libopus keeps its scratch on the stack (VAR_ARRAYS): 32 KB */
+    xTaskCreatePinnedToCore(reader_task, "ambient", 32768, NULL, 3, &s_task, 0);
 }
 
 /* (documented in ambient_core.h) */
 void ambient_rescan(void)
 {
+    s_card_off = false;                     /* (the screen opening: the card is back, if it was away) */
     s_rescan = true;
     reader_poke();
 }
@@ -367,7 +433,6 @@ void ambient_play(bool on)
 {
     if (on) {
         s_fade_s = FADE_S;                  /* (after ambient_fade_out(): quick again) */
-        s_card_off = false;
     }
     s_playing = on;
     reader_poke();
@@ -398,8 +463,7 @@ bool is_ambient_failed(int i)
 /* (documented in ambient_core.h) */
 void ambient_stop(void)
 {
-    s_playing = false;
-    s_card_off = true;                      /* (fill() checks it once it has the card) */
+    s_card_off = true;                      /* (scan() checks it once it has the card; the sounds play on) */
     if (s_io && xSemaphoreTake(s_io, pdMS_TO_TICKS(1000)) == pdTRUE) {
         xSemaphoreGive(s_io);
     }
@@ -483,4 +547,21 @@ bool ambient_mix(float *acc, int frames)
 uint32_t ambient_underruns(void)
 {
     return s_underruns;
+}
+
+/* (documented in ambient_core.h) */
+uint32_t ambient_decode_us(void)
+{
+    if (!s_task) {
+        return 0;
+    }
+    TaskStatus_t st;
+    vTaskGetInfo(s_task, &st, pdFALSE, eRunning);   /* (esp_timer µs, preemption left out) */
+    return (uint32_t)st.ulRunTimeCounter;
+}
+
+/* (documented in ambient_core.h) */
+uint32_t ambient_stack_left(void)
+{
+    return s_task ? (uint32_t)uxTaskGetStackHighWaterMark(s_task) : 0;
 }

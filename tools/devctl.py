@@ -27,6 +27,7 @@ Commands (on the command line, or one per line in a script; # starts a comment):
     key enter|backspace|clear|cancel
                             a key of that keyboard: enter = its OK key (Search, Save, Add ...)
     heap [1]                free memory (internal, DMA, PSRAM); 1: per heap region too
+    sounds                  Home > Sounds: playing or not, underruns, time spent decoding
     bench [N]               redraw the whole screen N times (default 30), print the time per frame
     perf [MS]               let the UI run MS (default 5000) as usual, timing the screen saver
                             showing: frames per second, each frame's working out (calc), painting
@@ -743,6 +744,9 @@ def run(board, words):
                 break
             if line.startswith("HEAP") or len(words) > 1:
                 print(line)
+    elif cmd == "sounds":
+        board.ser.write(b"sounds\n")
+        print(board.wait_for("SOUNDS", 10, fail="ERR").split(" ", 1)[1])
     elif cmd == "bench":
         board.ser.write((" ".join(words) + "\n").encode())
         end = time.time() + 60

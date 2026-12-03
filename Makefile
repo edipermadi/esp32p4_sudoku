@@ -4,6 +4,7 @@
 #                       checks the app fits its slot in partitions.csv
 #   make upload         builds, then flashes it over the UART port (PORT=/dev/ttyACM0)
 #   make avatars        flashes extras/avatars.bin and extras/avatar_tones.bin into their partitions (once per board)
+#   make sounds         flashes extras/sounds.bin (Home > Sounds' loops) into its partition (once per board)
 #   make release        the release files into dist/ (tools/package_release.sh; VERSION=...)
 #   make site           the web flasher, docs and code docs site into site/ (tools/make_flasher_site.sh)
 #   make doxygen        the code's documentation (Doxyfile) into build/doxygen/html/index.html;
@@ -40,6 +41,7 @@ ESPTOOL ?= $(lastword $(sort $(wildcard $(HOME)/.arduino15/packages/esp32/tools/
 # where the avatars go: their partitions' offsets in partitions.csv (the set's emoji; their skin tones)
 AVATARS_AT = $(shell awk -F, '$$1 == "avatars" {gsub(/ /, "", $$4); print $$4}' partitions.csv)
 AVATAR_TONES_AT = $(shell awk -F, '$$1 == "avatars_hi" {gsub(/ /, "", $$4); print $$4}' partitions.csv)
+SOUNDS_AT = $(shell awk -F, '$$1 == "sounds" {gsub(/ /, "", $$4); print $$4}' partitions.csv)
 
 SOURCES := $(filter-out \
 	src/avatars.c src/avatars.h src/puzzles_data.c src/puzzles_count.h src/puzzles_canon.c, \
@@ -49,7 +51,7 @@ SOURCES := $(filter-out \
 
 ASTYLE_RUN = $(ASTYLE) --options=.astylerc --quiet
 
-.PHONY: all build upload avatars release site doxygen diagrams clean format format-check test doc-lists
+.PHONY: all build upload avatars sounds release site doxygen diagrams clean format format-check test doc-lists
 
 all: build
 
@@ -66,6 +68,11 @@ avatars:
 	@[ -x "$(ESPTOOL)" ] || { echo "no esptool (set ESPTOOL)"; exit 1; }
 	$(ESPTOOL) --chip esp32p4 --port $(PORT) --baud $(BAUD) write-flash $(AVATARS_AT) extras/avatars.bin \
 		$(AVATAR_TONES_AT) extras/avatar_tones.bin
+
+sounds:
+	@[ -x "$(ESPTOOL)" ] || { echo "no esptool (set ESPTOOL)"; exit 1; }
+	@$(PYTHON) tools/devctl.py --port $(PORT) --stop >/dev/null 2>&1 || true   # (a devctl session holds the port)
+	$(ESPTOOL) --chip esp32p4 --port $(PORT) --baud $(BAUD) write-flash $(SOUNDS_AT) extras/sounds.bin
 
 release: build
 	ESPTOOL="$(ESPTOOL)" tools/package_release.sh $(BUILD) dist $(VERSION)

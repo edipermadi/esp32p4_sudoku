@@ -16,6 +16,7 @@ EXCLUDE                = src/sqlite/sqlite3.h \
                          src/ggwave \
                          src/qrcode \
                          src/fonts \
+                         src/opus \
                          src/avatars.c \
                          src/puzzles_data.c \
                          src/splash_data.c \

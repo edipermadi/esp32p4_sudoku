@@ -1,7 +1,7 @@
 /**
  * @file ambient_core.h
  * @ingroup ambient_core
- * @brief Ambient sounds: loops from the microSD card mixed on the speaker (Home > Sounds).
+ * @brief Ambient sounds: Opus loops from the flash mixed on the speaker (Home > Sounds).
  */
 #pragma once
 #include <stdbool.h>
@@ -15,34 +15,39 @@ extern "C" {
 /**
  * @defgroup ambient_core Sounds core
  * @ingroup topic_sounds
- * @brief Rain, wind, a fire ...: looped WAV files from the card, mixed into the speaker with the sound
- *        effects (sfx.c), each at its own volume.
+ * @brief Rain, wind, a fire ...: Opus loops from the flash, mixed into the speaker with the sound effects
+ *        (sfx.c), each at its own volume.
  *
- * - **The files**: `sounds/<key>.wav` on the card (AMBIENT_DIR), 16-bit mono PCM at the speaker's
- *   rate (sfx_rate()), made by `tools/ambient_sounds.py` from Blanket's sounds. Each one loops.
- * - **Their icons**: `sounds/<key>.a8` next to them, AMBIENT_ICON x AMBIENT_ICON alpha bytes (LVGL's A8),
- *   made by the same tool from Blanket's SVGs; read once, at the first look (ambient_rescan()).
- * - **Reading them**: a task on core 0 keeps a few seconds of each playing sound in a ring buffer in
- *   PSRAM. It opens the file for each read and closes it after (the card's FAT mount allows only 4
- *   open files, and sudoku.db holds some), about once a second a sound.
+ * - **The sounds**: the "sounds" partition (partitions.csv), written with the firmware by the release
+ *   files and the web flasher, or `make sounds`: extras/sounds.bin, made by `tools/ambient_sounds.py`
+ *   from Blanket's sounds (its layout there). Mono Opus at the speaker's rate (sfx_rate()), about 4 MB;
+ *   each loops sample-exact. No card needed.
+ * - **Their icons**: `sounds/<key>.a8` on the card (AMBIENT_DIR), AMBIENT_ICON x AMBIENT_ICON alpha bytes
+ *   (LVGL's A8), made by the same tool from Blanket's SVGs (GPL-3.0: not in the firmware); read once, at
+ *   the first look (ambient_rescan()). Without them the screen shows built-in icons.
+ * - **Reading them**: the partition is past 16 MiB, where flash reads pause the CPU cache and a lit
+ *   panel flickers (as for the avatars' tones), so ambient_load() reads the whole image into PSRAM
+ *   (4 MB, about half a second) at start-up, before the panel starts.
+ * - **Decoding**: a task on core 0 (libopus, fixed point) keeps about a second of each playing sound in
+ *   a ring buffer in PSRAM.
  * - **Mixing**: sfx.c's mixer task calls ambient_mix() for every 10 ms it writes; each sound fades in
  *   and out (0.3 s), so tapping one on or off never clicks.
  * - **The card going away** (the USB drive, formatting, power off, a firmware update):
- *   stats_db_suspend() calls ambient_stop() first, which stops the sounds and waits for a read in
- *   progress.
+ *   stats_db_suspend() calls ambient_stop() first, which waits for an icon read in progress. The
+ *   sounds play on (they're in the flash).
  * - Nothing here touches LVGL or sudoku.db: the screen (@ref ui_ambient) keeps the choice in the
  *   settings (store_ambient()).
  * @{
  */
 
 #define AMBIENT_COUNT 14                                   /**< the sounds */
-#define AMBIENT_DIR   BSP_SD_MOUNT_POINT "/sounds"         /**< where their files are */
+#define AMBIENT_DIR   BSP_SD_MOUNT_POINT "/sounds"         /**< where their icons are, on the card */
 #define AMBIENT_VOL_DEFAULT 60                             /**< a sound's volume until it's moved, % */
 #define AMBIENT_ICON  40                                   /**< an icon file's side, px (`AMBIENT_DIR/<key>.a8`) */
 
-/** @brief A sound: its file's name and what the screen calls it. */
+/** @brief A sound: its key and what the screen calls it. */
 typedef struct {
-    const char *key;                                       /**< the file: `AMBIENT_DIR/<key>.wav`; the settings' name */
+    const char *key;                                       /**< its name in the flash image and the settings; the icon `AMBIENT_DIR/<key>.a8` */
     const char *name;                                      /**< shown */
 } ambient_sound_t;
 
@@ -53,17 +58,21 @@ typedef struct {
  */
 const ambient_sound_t *ambient_sound(int i);
 /**
+ * @brief Reads the sounds from the flash into PSRAM (once, at start-up, before the panel is lit).
+ */
+void ambient_load(void);
+/**
  * @brief Starts the reader task (once, at start-up, after sfx_init()).
  */
 void ambient_init(void);
 /**
- * @brief Looks for the files again (the screen opening): is_ambient_present() follows a moment later.
+ * @brief Looks for the icons on the card again (the screen opening): ambient_icon() follows a moment later.
  */
 void ambient_rescan(void);
 /**
- * @brief A sound's file is on the card and can be played.
+ * @brief A sound is in the flash and can be played.
  * @param[in] i  the sound
- * @return true if so (false until the first look is done)
+ * @return true if so
  */
 bool is_ambient_present(int i);
 /**
@@ -73,7 +82,7 @@ bool is_ambient_present(int i);
  */
 const uint8_t *ambient_icon(int i);
 /**
- * @brief How many of the sounds' files are on the card.
+ * @brief How many of the sounds are in the flash.
  * @return 0..AMBIENT_COUNT
  */
 int ambient_present_count(void);
@@ -128,13 +137,14 @@ void ambient_fade_out(uint32_t ms);
  */
 bool is_ambient_playing(void);
 /**
- * @brief A playing sound has no file to read (taken off the card, or not a WAV file it can play).
+ * @brief A playing sound can't be decoded (a bad flash image).
  * @param[in] i  the sound
  * @return true if so
  */
 bool is_ambient_failed(int i);
 /**
- * @brief Stops the mix and waits (up to 1 s) for a read in progress: the card is about to be unmounted.
+ * @brief The card is about to be unmounted: waits (up to 1 s) for an icon read in progress, and reads no
+ *        more until the next ambient_rescan(). The mix plays on.
  */
 void ambient_stop(void);
 /**
@@ -157,10 +167,20 @@ void ambient_set_text(const char *text);
  */
 bool ambient_mix(float *acc, int frames);
 /**
- * @brief How often a playing sound found its ring buffer empty (the card too slow): for checking.
+ * @brief How often a playing sound found its ring buffer empty (the decoder too slow): for checking.
  * @return how many 10 ms chunks went short since start-up
  */
 uint32_t ambient_underruns(void);
+/**
+ * @brief How long the reader task has run (decoding, nearly all), for checking its load (devctl's `sounds`).
+ * @return microseconds of CPU since start-up (FreeRTOS's run-time counter; wraps after 71 minutes)
+ */
+uint32_t ambient_decode_us(void);
+/**
+ * @brief The least stack the reader has had left, for sizing it (devctl's `sounds`).
+ * @return bytes
+ */
+uint32_t ambient_stack_left(void);
 
 /** @} */
 

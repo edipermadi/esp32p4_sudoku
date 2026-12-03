@@ -377,6 +377,7 @@ src/stats_db_*.c        its parts, one per subject: schema, prefs, players, game
                         (stats_db_internal.h lists them; the game uses stats_db.h)
 src/usb_msc.cpp         the microSD card as a USB drive (TinyUSB MSC)
 src/sqlite/             SQLite 3.54.1 amalgamation + ESP-IDF file layer (sqlite3_esp.c)
+src/opus/               libopus 1.5.2, the decoder only, fixed point (Home > Sounds; tools/vendor_opus.py, BSD-3-Clause)
 src/wifi_mgr.cpp        Wi-Fi worker task (ESP-Hosted / C6), saved network, starts SNTP
 src/ui_wifi.c           Wi-Fi screen: status, networks (ui_wifi_part.h)
 src/ui_wifi_dialog.c    its password dialog
@@ -432,6 +433,8 @@ tools/gen_avatar_tones.py regenerates extras/avatar_tones.bin and src/avatar_ton
 tools/gen_avatar_words.py regenerates src/avatar_words.c: each avatar's Unicode name and CLDR keywords (--cldr DIR)
 tools/avatars_order.txt the avatars' order (sudoku.db keeps their numbers: only add at the end)
 tools/devctl.py         screenshots (PNG) and touches over the serial port
+tools/ambient_sounds.py remakes extras/sounds.bin (Home > Sounds' loops, Opus) and the tiles' icons from Blanket
+tools/vendor_opus.py    vendors the libopus decoder into src/opus/ (BSD-3-Clause)
 tools/make_flasher_site.sh  the GitHub Pages site: web flasher + docs + code docs (Doxygen)
 tools/make_docs_site.py README.md and docs/*.md as HTML pages (for the site)
 docs/screenshots.txt    the script that makes docs/screenshots/*.png

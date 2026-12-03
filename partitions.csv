@@ -6,7 +6,8 @@
 # otadata are where the core's own tables put them, so the Wi-Fi setting survives a switch.
 # Past the first 16 MiB: the avatars' skin-tone versions (6 MB, extras/avatar_tones.bin) in avatars_hi. It
 # can't be mapped, but plain flash reads and writes reach it (32-bit addresses, tested on the 4B's 32 MB
-# GD25Q256), so avatar_store.c reads it into PSRAM at start-up.
+# GD25Q256), so avatar_store.c reads it into PSRAM at start-up. After it, Home > Sounds' loops (Opus, about 4 MB,
+# extras/sounds.bin from tools/ambient_sounds.py) in sounds, read the same way (ambient_core.c).
 # Build with Partition Scheme "Custom" (PartitionScheme=custom), which takes this file.
 # Name,   Type, SubType,  Offset,    Size,     Flags
 nvs,      data, nvs,      0x9000,    0x5000,
@@ -16,3 +17,4 @@ app1,     app,  ota_1,    0x480000,  0x470000,
 avatars,  data, 0x40,     0x8F0000,  0x700000,
 coredump, data, coredump, 0xFF0000,  0x10000,
 avatars_hi, data, 0x41, 0x1000000, 0x800000,
+sounds,   data, 0x42,     0x1800000, 0x800000,

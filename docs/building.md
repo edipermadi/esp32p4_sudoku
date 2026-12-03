@@ -35,6 +35,8 @@
 
    They stay through uploads and firmware updates. Only "Erase All Flash" or a newer avatar set (`tools/gen_avatars.py` changes `AVATAR_CRC`, `tools/gen_avatar_tones.py` the tones' CRC) needs them again. The release files and the web flasher write them already.
 
+   **Once per board too: the sounds.** Home → Sounds' loops (`extras/sounds.bin`, 4 MB) have a partition of their own as well: `make sounds` writes it (`write-flash 0x1800000 extras/sounds.bin`). Without it the Sounds screen says they aren't flashed. `python3 tools/ambient_sounds.py` remakes the file from Blanket's sounds.
+
    **Boards flashed before the skin tones** have the older partition table, without `avatars_hi`: a firmware update from the card can't change that, so flash the board over USB once (`make upload` writes the new table), then add `avatar_tones.bin` as above.
 
 ## With make
@@ -46,6 +48,7 @@ The `Makefile` at the top runs the same commands (arduino-cli from `PATH`, else 
 | `make` | builds into `build/` with the FQBN above, and checks the app fits its slot in `partitions.csv` |
 | `make upload PORT=/dev/ttyACM0` | builds, then flashes over the UART port |
 | `make avatars PORT=/dev/ttyACM0` | flashes `extras/avatars.bin` and `extras/avatar_tones.bin` into their partitions (once per board) |
+| `make sounds PORT=/dev/ttyACM0` | flashes `extras/sounds.bin`, Home → Sounds' loops, into its partition (once per board) |
 | `make release VERSION=v1.2.3` | the release files into `dist/` (`tools/package_release.sh`) |
 | `make site` | the web flasher, docs and code docs site into `site/` |
 | `make clean` | removes `build/`, `dist/` and `site/` |
@@ -62,6 +65,7 @@ The `Makefile` at the top runs the same commands (arduino-cli from `PATH`, else 
 | avatars | 0x8F0000 | 7 MB | `extras/avatars.bin`, shared by both app slots |
 | coredump | 0xFF0000 | 64 KB | the last crash's core dump |
 | avatars_hi | 0x1000000 | 8 MB | `extras/avatar_tones.bin`, the avatars' skin-tone versions (past 16 MiB: read into PSRAM, not mapped) |
+| sounds | 0x1800000 | 8 MB | `extras/sounds.bin`, Home → Sounds' loops (Opus, 4 MB; read into PSRAM the same way) |
 
 The app is about 2.6 MB. With the **Custom** scheme the IDE accepts up to 16 MB, more than a slot holds, so `tools/build_extras.sh BUILD_DIR` checks the size; CI runs it on every build. The nvs and otadata offsets are the same as the core's own tables, so switching to this layout over USB keeps the Wi-Fi setting. A board with the older layout must be flashed over USB once: a firmware update can't change the partition table.
 

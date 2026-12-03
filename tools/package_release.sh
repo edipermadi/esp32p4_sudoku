@@ -46,7 +46,7 @@ tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir "$tmp/$base"
 cp "$build/$name.ino.bin" "$build/$name.ino.bootloader.bin" "$build/$name.ino.partitions.bin" \
-   "$build/boot_app0.bin" "$build/avatars.bin" "$build/avatar_tones.bin" "$build/flash_args" "$tmp/$base/"
+   "$build/boot_app0.bin" "$build/avatars.bin" "$build/avatar_tones.bin" "$build/sounds.bin" "$build/flash_args" "$tmp/$base/"
 (cd "$tmp" && zip -qr "$out/$base-flash.zip" "$base")
 (cd "$build" && zip -qj "$out/$base-elf.zip" "$name.ino.elf")
 
@@ -58,7 +58,7 @@ Firmware for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4B, built for **pre-v3.00 ES
 
 **Update a board that already runs Sudoku with the 4.4 MB app slots** (Settings → System → Storage says "of 4.4 MB"): copy \`$base-update.bin\` to the microSD card's root as \`update.bin\` (for example with \`python3 tools/devctl.py --port /dev/ttyACM0 "put $base-update.bin update.bin"\`, or Settings → Data → USB drive), then **Settings → Data → Firmware update**. Game data on the card is kept. A board with the older flash layout (one 12.5 MB slot) needs one USB flash, below, first.
 
-**Flash over USB** (the UART port), keeping the board's Wi-Fi setting (it also writes the avatars, \`avatars.bin\`, into their own flash partition): unzip \`$base-flash.zip\` and, in its folder,
+**Flash over USB** (the UART port), keeping the board's Wi-Fi setting (it also writes the avatars, \`avatars.bin\`, and Home → Sounds' loops, \`sounds.bin\`, into their own flash partitions): unzip \`$base-flash.zip\` and, in its folder,
 \`\`\`
 esptool --chip esp32p4 --port /dev/ttyACM0 --baud 921600 write-flash @flash_args
 \`\`\`

@@ -22,7 +22,7 @@ static void save(void);
 static void refresh(void);
 static void start(void);
 
-#define POLL_MS   250                        /**< the tiles looked at again (a file found, one failing) */
+#define POLL_MS   250                        /**< the tiles looked at again (an icon read, a sound failing) */
 #define TILE_W    166                        /**< a tile's size */
 #define TILE_H    138
 #define TILE_GAP  10                         /**< between tiles */
@@ -64,7 +64,7 @@ static const char CREDITS[] =
     "Pink noise: Omegatron, CC BY-SA\n"
     "White noise: Jorge Stolfi, CC BY-SA\n"
     "From freesound.org, soundbible.com and Wikimedia Commons; made mono at 24 kHz, the same loudness, "
-    "and looped, by tools/ambient_sounds.py.";
+    "looped and Opus-encoded by tools/ambient_sounds.py.";
 
 static lv_obj_t *s_tile[AMBIENT_COUNT];     /**< the tiles */
 static lv_obj_t *s_icon[AMBIENT_COUNT];     /**< their built-in icons */
@@ -73,7 +73,7 @@ static lv_image_dsc_t s_dsc[AMBIENT_COUNT]; /**< those icons, as LVGL images (A8
 static lv_obj_t *s_name[AMBIENT_COUNT];     /**< their names */
 static lv_obj_t *s_vol[AMBIENT_COUNT];      /**< their volume bars (shown only: a tap opens the volume dialog) */
 static lv_obj_t *s_hit[AMBIENT_COUNT];      /**< the tap area around a bar, larger than it */
-static lv_obj_t *s_why[AMBIENT_COUNT];      /**< "Not on the card" (instead of the bar) */
+static lv_obj_t *s_why[AMBIENT_COUNT];      /**< "Not flashed" (instead of the bar) */
 static lv_obj_t *s_dlg_lbl;                 /**< the volume dialog's value ("60%"; NULL: no dialog) */
 static int s_dlg_i;                         /**< the sound the dialog sets */
 static lv_obj_t *s_play;                    /**< Play / Pause */
@@ -141,7 +141,7 @@ static void refresh(void)
         lv_obj_set_hidden(s_vol[i], !here || bad);
         lv_obj_set_hidden(s_hit[i], !here || bad);
         lv_obj_set_hidden(s_why[i], here && !bad);
-        lv_label_set_text(s_why[i], bad ? "Can't play its file" : "Not on the card");
+        lv_label_set_text(s_why[i], bad ? "Can't decode it" : "Not flashed");
         lv_obj_set_style_text_color(s_why[i], bad ? lv_color_white() : C_MUTED, 0);
     }
     bool playing = is_ambient_playing() && on_count();
@@ -153,8 +153,8 @@ static void refresh(void)
                           "tap for the credits");
         lv_obj_set_style_text_color(s_foot, C_MUTED, 0);
     } else {
-        lv_label_set_text(s_foot, "No sounds on the card: make them with tools/ambient_sounds.py and copy "
-                          "its sounds folder to the card's root");
+        lv_label_set_text(s_foot, "No sounds in the flash: flash a release, or run make sounds "
+                          "(extras/sounds.bin)");
         lv_obj_set_style_text_color(s_foot, C_ORANGE, 0);
     }
 }
@@ -296,7 +296,7 @@ static void credits_cb(lv_event_t *e)
 }
 
 /**
- * @brief While the page is shown: the tiles follow the card (files found, one failing).
+ * @brief While the page is shown: the tiles follow the icons being read and a sound failing.
  * @param[in] t  the timer
  */
 static void poll(lv_timer_t *t)
@@ -420,7 +420,7 @@ void ambient_ui_set_shown(bool shown)
         return;
     }
     if (shown) {
-        ambient_rescan();                           /* (the card may have new files) */
+        ambient_rescan();                           /* (the card may have the icons now) */
         for (int i = 0; i < AMBIENT_COUNT; i++) {   /* (the settings may have been loaded since it was built) */
             lv_bar_set_value(s_vol[i], ambient_volume(i), LV_ANIM_OFF);
         }

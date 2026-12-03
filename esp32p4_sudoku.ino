@@ -108,6 +108,7 @@ void setup()
     Serial.printf("Reset reason: %d\n", (int)reset);
 
     avatars_init();                    /* the avatars' pixels: before the panel is lit (see avatars_init) */
+    ambient_load();                    /* Home > Sounds' loops, the same way (see ambient_core.h) */
     esp_err_t err = bsp_lvgl_start();
     if (err != ESP_OK) {
         Serial.printf("BSP init failed: %s\n", esp_err_to_name(err));

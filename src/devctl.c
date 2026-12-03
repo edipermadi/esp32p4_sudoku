@@ -13,6 +13,8 @@
 #include "esp_heap_caps.h"
 #include "ui_sudoku.h"
 #include "store.h"
+#include "ambient_core.h"
+#include "esp_timer.h"
 
 /** The line being read (CMD_MAX bytes, PSRAM: internal RAM is tight) */
 static char *s_line;
@@ -184,6 +186,15 @@ static void run(char *line)
         if (n >= 1 && a[0]) {
             heap_caps_print_heap_info(MALLOC_CAP_INTERNAL);    /* "heap 1": per region */
         }
+    } else if (!strcmp(cmd, "sounds")) {         /* Home > Sounds: how it keeps up */
+        int on = 0;
+        for (int i = 0; i < AMBIENT_COUNT; i++) {
+            on += is_ambient_on(i);
+        }
+        serial_printf("SOUNDS %s, %d in the mix, %d flashed; underruns %u; decoding %u ms in %u ms up; stack left %u\n",
+                      is_ambient_playing() ? "playing" : "paused", on, ambient_present_count(),
+                      (unsigned)ambient_underruns(), (unsigned)(ambient_decode_us() / 1000),
+                      (unsigned)(esp_timer_get_time() / 1000), (unsigned)ambient_stack_left());
     } else if (!strcmp(cmd, "bench")) {          /* N full-screen redraws of the screen shown */
         devctl_bench(n, a);
     } else if (!strcmp(cmd, "screenoff")) {
