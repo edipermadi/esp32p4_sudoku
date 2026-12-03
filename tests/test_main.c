@@ -46,6 +46,7 @@
 #include "saver_fluid_core.h"
 #include "saver_ripple_core.h"
 #include "saver_ising_core.h"
+#include "saver_cloth_core.h"
 #include "saver_galaxy_core.h"
 #include "four_core.h"
 #include "reversi_core.h"
@@ -3711,6 +3712,55 @@ static void test_ripple(void)
     CHECK(ripple_height(0, 0) == 0 && ripple_energy() == 0);
 }
 
+/* Cloth (the screen saver): it starts flat at rest, no thread stretched; hanging in the wind for a
+ * whole run the threads stretch little, the pins hold the top corners still, nothing goes NaN and the cloth stays on
+ * the screen and moves (the wind blows it); then the pins let go one by one and it blows off the screen before
+ * CLOTH_FALL frames are up; cloth_map() lands on the particles at the corners of the cells; the same seed, the
+ * same wind */
+static void test_cloth(void)
+{
+    CHECK(cloth_start(5));
+    CHECKF(cloth_strain() < 0.01f, "cloth: starts stretched %.3f", cloth_strain());
+    float p0[3], q[3], worst = 0;
+    cloth_pos(0, 0, p0);
+    bool sane = true, on = true, moved = false;
+    for (int f = 1; f < CLOTH_RUN; f++) {
+        CHECK(!cloth_step());
+        float s = cloth_strain();
+        worst = s > worst ? s : worst;
+        sane &= s == s;
+        cloth_pos(0, 0, q);
+        on &= q[0] == p0[0] && q[1] == p0[1] && q[2] == p0[2];      /* (pinned) */
+        float x, y, l;
+        cloth_node(CLOTH_N / 2, CLOTH_N - 1, &x, &y, &l);         /* (the bottom edge's middle) */
+        on &= x > 0 && x < CLOTH_W && y > 0 && y < CLOTH_W && l >= -1 && l <= 1;
+        cloth_pos(CLOTH_N / 2, CLOTH_N - 1, q);
+        moved |= fabsf(q[2]) > 40;
+    }
+    CHECKF(sane && worst < 0.12f, "cloth: stretched %.3f", worst);
+    CHECK(on && moved && cloth_pins() == 4);
+    float ax, ay, bx, by, l;                        /* (a cell's corner is a particle) */
+    cloth_map(3, 6, &ax, &ay);
+    cloth_node(3 * CLOTH_SUB, 6 * CLOTH_SUB, &bx, &by, &l);
+    CHECK(fabsf(ax - bx) < 0.01f && fabsf(ay - by) < 0.01f);
+    int f = 0;
+    while (!cloth_step() && f < CLOTH_FALL + 10) {
+        f++;
+    }
+    CHECKF(f < CLOTH_FALL && cloth_pins() == 0, "cloth: blown away after %d frames", f);
+    float a[2];                                     /* the same seed, the same wind */
+    for (int k = 0; k < 2; k++) {
+        CHECK(cloth_start(11));
+        for (int g = 0; g < 200; g++) {
+            cloth_step();
+        }
+        cloth_pos(5, 20, q);
+        a[k] = q[2];
+    }
+    CHECK(a[0] == a[1]);
+    cloth_free();
+}
+
 /* Ising magnet: a flipped spin in a cold, lined-up magnet flips back, and the magnet stays lined up; hot, noise
  * stays noise; quenched cold, noise orders into domains (the energy falls well below noise's 0); each sweep lists
  * exactly the spins that changed; the cycle runs cold, critical, hot and back, then starts again from noise; the
@@ -4339,6 +4389,7 @@ int main(int argc, char **argv)
         {"water ripples (screen saver)", test_ripple},
         {"galaxy collision (screen saver)", test_galaxy},
         {"Ising magnet (screen saver)", test_ising},
+        {"Cloth (screen saver)", test_cloth},
         {"four in a row", test_four},
         {"reversi", test_reversi},
         {"mines", test_mines},

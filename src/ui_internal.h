@@ -1620,6 +1620,15 @@ bool saver_ising_start(lv_obj_t *parent);
 /** @brief The Ising magnet screen saver stops: its picture and memory go (nothing if it isn't on). */
 void saver_ising_stop(void);
 /**
+ * @brief The cloth screen saver starts (ui_saver_cloth.c): a built-in puzzle's board as cloth hung from its top
+ *        edge and blown by the wind, 25 frames a second; every 90 seconds it blows away and the next is hung.
+ * @param[in] parent  the screen saver's cover
+ * @return false if there was no memory for it
+ */
+bool saver_cloth_start(lv_obj_t *parent);
+/** @brief The cloth screen saver stops: its picture and memory go (nothing if it isn't on). */
+void saver_cloth_stop(void);
+/**
  * @brief A cellular automaton screen saver starts (ui_saver_automata.c: Game of Life, Brian's Brain,
  *        Langton's ant and the rest): its rule on a grid of dots on the savers' picture.
  * @param[in] parent  the screen saver's cover

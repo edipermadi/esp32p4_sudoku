@@ -225,6 +225,8 @@ src/ui_saver_galaxy.c   the galaxy collision screen saver: each star's dot erase
                         between meetings
 src/ui_saver_ising.c    the Ising magnet screen saver: the sweeps due by the clock, the spins they flipped drawn
                         with the pen
+src/ui_saver_cloth.c    the cloth screen saver: a puzzle's grid lines and stroked digits mapped through the
+                        cloth, shaded by the light, back then front, erased and drawn with the pen
 src/ui_saver_mandel.c   the Mandelbrot screen saver: a worker task makes the next level while the shown one is
                         scaled up frame by frame; the zoom keeps the worker's pace; fades between dives
 src/ui_saver_automata.c the cellular automata screen savers (Game of Life, Brian's Brain, Langton's ant and the
@@ -246,6 +248,8 @@ src/saver_galaxy_core.c two galaxies colliding without LVGL: two cores on a para
                         when close), disks of test stars, leapfrog; the turning 3D view
 src/saver_ising_core.c  the Ising model without LVGL: 180x180 spins, Metropolis checkerboard sweeps (thresholds
                         for the two energy rises), the temperature's cycle, the flipped spins listed
+src/saver_cloth_core.c  cloth without LVGL: 28x28 particles, Verlet steps, Jakobsen relaxation (threads, shear,
+                        bend; no square roots), tethers to the pins, the wind on the normals; the perspective view
 src/saver_mandel_core.c a Mandelbrot zoom without LVGL: levels (keys) each twice as deep, a quarter of each from
                         the one before, inside spots skipped; the autopilot; a frame scaled from a key; past
                         level 10, perturbation: the middle in 128-bit fixed point (Q5.123), its orbit worked

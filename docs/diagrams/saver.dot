@@ -15,6 +15,7 @@ digraph saver {
     ripple[label="Water ripples: raindrops on a tiled pool,\nthe waves stepped on the worker core,\nabout 12 fps, CPU at full speed"];
     galaxy[label="Galaxy collision: two disks of stars meet,\ntidal tails, a merger, the next pair,\n25 fps, CPU at full speed"];
     ising [label="Ising magnet: 180 x 180 spins,\n25 Metropolis sweeps a second,\nabout 14 fps, cold, critical, hot\nand back (255 s),\nCPU at full speed"];
+    cloth [label="Cloth: a puzzle's board hung\nin a gusting wind, 25 fps,\nblown away every 90 s,\nCPU at full speed"];
     liss  [label="Lissajous (blue, yellow dot),\nturning figure and beam, 25 fps,\nnew ratio every 16 s"];
     boids [label="Boids (blue, green, yellow\nflocks; red hawks), fading trails, 25 fps,\nCPU at full speed"];
     attr  [label="Strange attractor,\ndrawn point by point for 2 minutes,\nthen cleared, the next,\nCPU at full speed"];
@@ -46,6 +47,7 @@ digraph saver {
     clk -> ripple [label="Water ripples"];
     clk -> galaxy [label="Galaxy collision"];
     clk -> ising [label="Ising magnet"];
+    clk -> cloth [label="Cloth"];
     clk -> life [label="an automaton"];
     clk -> a3d [label="a 3D automaton"];
     clk -> dark [label="Dark"];
@@ -62,6 +64,7 @@ digraph saver {
     ripple -> tap1;
     galaxy -> tap1;
     ising -> tap1;
+    cloth -> tap1;
     life -> tap1;
     a3d -> tap1;
     tap1 -> wake [label="yes"];
