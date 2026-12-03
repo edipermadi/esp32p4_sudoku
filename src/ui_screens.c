@@ -1,6 +1,6 @@
 /**
  * @file ui_screens.c
- * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games, Four in a row).
+ * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games, Four in a row, Reversi).
  */
 #include "ui_settings.h"
 
@@ -10,6 +10,7 @@ static void files_back_cb(lv_event_t *e);
 static void ambient_back_cb(lv_event_t *e);
 static void games_back_cb(lv_event_t *e);
 static void four_back_cb(lv_event_t *e);
+static void reversi_back_cb(lv_event_t *e);
 
 static bool s_dark = true;                          /**< the dark look is on (dark mode, or night mode now) */
 static lv_obj_t *scr_home;                          /**< the Home screen */
@@ -25,6 +26,7 @@ static lv_obj_t *scr_files;                         /**< the file browser screen
 static lv_obj_t *scr_ambient;                       /**< the Sounds screen */
 static lv_obj_t *scr_games;                         /**< the Games screen */
 static lv_obj_t *scr_four;                          /**< the Four in a row screen */
+static lv_obj_t *scr_reversi;                       /**< the Reversi screen */
 
 /**
  * @brief The system monitor's back button: Home.
@@ -80,7 +82,7 @@ static void games_back_cb(lv_event_t *e)
 void build_games(void)
 {
     scr_games = make_screen();
-    games_ui_create(scr_games, games_back_cb, four_open_cb);
+    games_ui_create(scr_games, games_back_cb, four_open_cb, reversi_open_cb);
 }
 
 /**
@@ -100,6 +102,25 @@ void build_four(void)
 {
     scr_four = make_screen();
     four_ui_create(scr_four, four_back_cb);
+}
+
+/**
+ * @brief Reversi's back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void reversi_back_cb(lv_event_t *e)
+{
+    reversi_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Reversi screen (ui_reversi.c).
+ */
+void build_reversi(void)
+{
+    scr_reversi = make_screen();
+    reversi_ui_create(scr_reversi, reversi_back_cb);
 }
 
 /**
@@ -148,6 +169,7 @@ void apply_theme(bool dark)
     lv_obj_t *old_stats = scr_stats, *old_wifi = scr_wifi, *old_profile = scr_profile, *old_history = scr_history;
     lv_obj_t *old_plays = screen_plays(), *old_trophy = screen_trophy(), *old_sysmon = scr_sysmon, *old_files = scr_files;
     lv_obj_t *old_ambient = scr_ambient, *old_games = scr_games, *old_four = scr_four;
+    lv_obj_t *old_reversi = scr_reversi;
     lv_obj_t *act = lv_screen_active();
 
     build_game();
@@ -180,6 +202,8 @@ void apply_theme(bool dark)
     splash_built(14);
     build_four();
     splash_built(15);
+    build_reversi();
+    splash_built(16);
     if (game_id() != STORE_NO_GAME) {
         lv_obj_set_state(game_notes_btn(), LV_STATE_CHECKED, is_game_notes_mode());
         lv_obj_set_hidden(game_pause_ovl(), !is_game_paused());
@@ -190,7 +214,7 @@ void apply_theme(bool dark)
     refresh_list();
     refresh_home();
     refresh_stats();
-    splash_built(16);
+    splash_built(17);
     lv_obj_t *to = act && act == old_game     ? scr_game
                    : act && act == old_stats    ? scr_stats
                    : act && act == old_wifi     ? scr_wifi
@@ -199,6 +223,7 @@ void apply_theme(bool dark)
                    : act && act == old_ambient  ? scr_ambient
                    : act && act == old_games    ? scr_games
                    : act && act == old_four     ? scr_four
+                   : act && act == old_reversi  ? scr_reversi
                    : act && act == old_profile  ? scr_profile
                    : act && act == old_history  ? scr_history
                    : act && act == old_plays    ? screen_plays()
@@ -218,6 +243,9 @@ void apply_theme(bool dark)
     }
     if (to == scr_four) {
         four_ui_set_shown(true);                    /* (its timer: the board's moves) */
+    }
+    if (to == scr_reversi) {
+        reversi_ui_set_shown(true);
     }
 
     /* the old screens may be running this very event: delete them later */
@@ -250,6 +278,9 @@ void apply_theme(bool dark)
     }
     if (old_four) {
         lv_obj_delete_async(old_four);
+    }
+    if (old_reversi) {
+        lv_obj_delete_async(old_reversi);
     }
     if (old_profile) {
         lv_obj_delete_async(old_profile);
@@ -328,5 +359,8 @@ lv_obj_t *screen_games(void) { return scr_games; }
 
 /** @return the Four in a row screen */
 lv_obj_t *screen_four(void) { return scr_four; }
+
+/** @return the Reversi screen */
+lv_obj_t *screen_reversi(void) { return scr_reversi; }
 /* (documented in ui_settings.h) */
 void screen_set_settings(lv_obj_t *v) { scr_settings = v; }

@@ -48,6 +48,7 @@
 #include "saver_ising_core.h"
 #include "saver_galaxy_core.h"
 #include "four_core.h"
+#include "reversi_core.h"
 
 static int s_checks, s_failed;
 
@@ -3944,6 +3945,158 @@ static void test_four(void)
     }
 }
 
+/**
+ * @brief A square's number from its name ("d3": column d, row 3, counted from the top).
+ * @param[in] name  the name
+ * @return 0..63
+ */
+static int rv_sq(const char *name)
+{
+    return (name[1] - '1') * REVERSI_N + (name[0] - 'a');
+}
+
+/**
+ * @brief A game's final disc margin with both sides playing their best from here (every line of play).
+ * @param[in,out] g  the game (left as it was)
+ * @param[in] me  whose margin: 0 black, 1 white
+ * @return me's discs less the other's at the end
+ */
+static int rv_exact(reversi_t *g, int me)
+{
+    if (reversi_result(g) >= 0) {
+        return reversi_count(g, me) - reversi_count(g, me ^ 1);
+    }
+    const bool mine = reversi_turn(g) == me;
+    int best = mine ? -100 : 100;
+    const uint64_t m = reversi_moves(g);
+    for (int sq = 0; sq < 64; sq++) {
+        if (m & (1ULL << sq)) {
+            reversi_play(g, sq);
+            const int v = rv_exact(g, me);
+            reversi_undo(g);
+            best = mine ? (v > best ? v : best) : (v < best ? v : best);
+        }
+    }
+    return best;
+}
+
+/**
+ * @brief Reversi (reversi_core.c): the opening, flips, passes, the end, Undo, and the board's player.
+ */
+static void test_reversi(void)
+{
+    reversi_t g;
+    reversi_init(&g);
+    CHECK(reversi_turn(&g) == 0 && reversi_count(&g, 0) == 2 && reversi_count(&g, 1) == 2);
+    CHECK(reversi_cell(&g, rv_sq("d4")) == 1 && reversi_cell(&g, rv_sq("e4")) == 0 && reversi_result(&g) == -1);
+    const uint64_t first = (1ULL << rv_sq("d3")) | (1ULL << rv_sq("c4")) | (1ULL << rv_sq("f5")) | (1ULL << rv_sq("e6"));
+    CHECK(reversi_moves(&g) == first);              /* black's four opening moves */
+    CHECK(reversi_play(&g, rv_sq("a1")) == 0 && g.moves == 0);   /* not a move: nothing done */
+    reversi_t before = g;
+    CHECK(reversi_play(&g, rv_sq("d3")) == (1ULL << rv_sq("d4")));   /* flips d4 */
+    CHECK(reversi_count(&g, 0) == 4 && reversi_count(&g, 1) == 1 && reversi_turn(&g) == 1 && g.last == rv_sq("d3"));
+    CHECK(reversi_undo(&g) && !memcmp(&g.pos, &before.pos, sizeof(g.pos)) && g.moves == 0 && !reversi_undo(&g));
+
+    /* flips in several directions at once (up-left, up-right, down), and none across an edge */
+    memset(&g, 0, sizeof(g));
+    g.last = -1;
+    g.pos.disc[0] = (1ULL << rv_sq("a1")) | (1ULL << rv_sq("e1")) | (1ULL << rv_sq("c5"));
+    g.pos.disc[1] = (1ULL << rv_sq("b2")) | (1ULL << rv_sq("d2")) | (1ULL << rv_sq("c4"));
+    CHECK(reversi_play(&g, rv_sq("c3")) == ((1ULL << rv_sq("b2")) | (1ULL << rv_sq("d2")) | (1ULL << rv_sq("c4"))));
+    memset(&g, 0, sizeof(g));
+    g.pos.disc[0] = 1ULL << rv_sq("a4");            /* h3 then a4 are neighbours by number, not on the board */
+    g.pos.disc[1] = 1ULL << rv_sq("h3");
+    CHECK(reversi_moves(&g) == 0 && reversi_play(&g, rv_sq("g3")) == 0);
+
+    /* a pass: white with no move after black's, black plays again */
+    memset(&g, 0, sizeof(g));
+    g.last = -1;
+    g.pos.disc[0] = (1ULL << rv_sq("a1"));
+    g.pos.disc[1] = (1ULL << rv_sq("b1")) | (1ULL << rv_sq("a2"));
+    g.pos.turn = 0;
+    /* black c1 takes b1; white (a2) then has no move (a3 empty, nothing to trap), black has a3 */
+    CHECK(reversi_play(&g, rv_sq("c1")) == (1ULL << rv_sq("b1")));
+    CHECK(reversi_turn(&g) == 0 && g.pos.passed && reversi_result(&g) == -1);
+    CHECK(reversi_play(&g, rv_sq("a3")) == (1ULL << rv_sq("a2")));
+    CHECK(reversi_count(&g, 1) == 0 && reversi_result(&g) == 0 && reversi_moves(&g) == 0);   /* white wiped out */
+    CHECK(reversi_best_move(&g, REVERSI_HARD, 1, NULL) == -1);
+
+    /* random games: discs = 4 + moves, never overlapping, and the end only when neither side can move */
+    uint32_t seed = 777;
+    for (int k = 0; k < 200; k++) {
+        reversi_init(&g);
+        while (reversi_result(&g) < 0) {
+            const uint64_t m = reversi_moves(&g);
+            int n = 0, sqs[64];
+            for (int sq = 0; sq < 64; sq++) {
+                if (m & (1ULL << sq)) {
+                    sqs[n++] = sq;
+                }
+            }
+            seed = seed * 1103515245u + 12345u;
+            CHECK(n > 0 && reversi_play(&g, sqs[(seed >> 16) % (uint32_t)n]) != 0);
+            CHECK(!(g.pos.disc[0] & g.pos.disc[1]));
+        }
+        CHECK(reversi_count(&g, 0) + reversi_count(&g, 1) == 4 + g.moves);
+        reversi_t other = g;
+        other.pos.turn ^= 1;
+        CHECK(reversi_moves(&other) == 0);
+        while (reversi_undo(&g)) {
+        }
+        reversi_t start;
+        reversi_init(&start);
+        CHECK(!memcmp(&g.pos, &start.pos, sizeof(g.pos)));
+    }
+
+    /* the board's player: near the end Hard reads to the last disc, so its move keeps the best margin there is
+     * (checked against every line of play, 8 squares from the end) */
+    seed = 4242;
+    for (int k = 0; k < 6; k++) {
+        reversi_init(&g);
+        while (reversi_result(&g) < 0 && reversi_count(&g, 0) + reversi_count(&g, 1) < 56) {
+            seed = seed * 1103515245u + 12345u;
+            reversi_play(&g, reversi_best_move(&g, REVERSI_EASY, seed | 1, NULL));
+        }
+        if (reversi_result(&g) >= 0) {
+            continue;
+        }
+        const int me = reversi_turn(&g);
+        int best = -100;
+        const uint64_t m = reversi_moves(&g);
+        for (int sq = 0; sq < 64; sq++) {
+            if (m & (1ULL << sq)) {
+                reversi_play(&g, sq);
+                const int v = rv_exact(&g, me);
+                reversi_undo(&g);
+                best = v > best ? v : best;
+            }
+        }
+        const int pick = reversi_best_move(&g, REVERSI_HARD, 9, NULL);
+        CHECK(reversi_play(&g, pick) != 0 && rv_exact(&g, me) == best);
+    }
+    uint32_t nodes;
+    reversi_init(&g);
+    CHECK(reversi_best_move(&g, REVERSI_HARD, 5, &nodes) >= 0 && nodes > 1000 && nodes < 70000);
+
+    /* each level beats the one below more often than not (the same seeds: the same games every run) */
+    for (int lv = REVERSI_MEDIUM; lv <= REVERSI_HARD; lv++) {
+        int wins = 0, losses = 0;
+        for (int k = 0; k < 6; k++) {
+            const int strong = k & 1;                   /* its colour, alternating */
+            reversi_init(&g);
+            uint32_t s = 200 + (uint32_t)k;
+            while (reversi_result(&g) < 0) {
+                const int me = reversi_turn(&g);
+                CHECK(reversi_play(&g, reversi_best_move(&g, (reversi_level_t)(me == strong ? lv : lv - 1), s += 7919,
+                                   NULL)) != 0);
+            }
+            wins += reversi_result(&g) == strong;
+            losses += reversi_result(&g) == (strong ^ 1);
+        }
+        CHECK(wins >= 4 && wins > losses);
+    }
+}
+
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
@@ -3970,6 +4123,7 @@ int main(int argc, char **argv)
         {"galaxy collision (screen saver)", test_galaxy},
         {"Ising magnet (screen saver)", test_ising},
         {"four in a row", test_four},
+        {"reversi", test_reversi},
     };
     sudoku_geom_init();
     int failed_tests = 0;

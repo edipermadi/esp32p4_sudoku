@@ -23,6 +23,7 @@ Everything on screen runs in one place: Arduino's `loop()` task on **core 1**, w
 | `edcheck` | Enter a puzzle > Check | 0 | 2 | 16 KB | one check | counts the solutions, grades |
 | `pzcheck` | a puzzle received by sound | 0 | 2 | 16 KB | one check | grades it (one solution?) |
 | `four` | Four in a row, the board's turn | 0 | 2 | 4 KB | one move | searches the board's move (Hard: about 1 s, 120,000 positions) |
+| `reversi` | Reversi, the board's turn | 0 | 2 | 6 KB | one move | searches the board's move (Hard: about 1 s, 60,000 positions) |
 | `genbench` | devctl `genbench` | 0 | 2 | 16 KB | one run | times the generator |
 | `media` | the Files viewer | 0 | 2 | 16 KB | one file | decodes a JPEG, or plays an MP4 (tinyh264) |
 | `media_cv` | a video | **1** | 1 | 4 KB | one video | converts the decoded frames to RGB565 (overlaps the decoding) |

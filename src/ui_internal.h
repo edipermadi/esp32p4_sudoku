@@ -33,6 +33,7 @@
 #include "ui_ambient.h"
 #include "ui_four.h"
 #include "ui_games.h"
+#include "ui_reversi.h"
 #include "timezones.h"
 #include "stats_db.h"
 #include "gameplays_core.h"
@@ -983,6 +984,7 @@ lv_obj_t *screen_sysmon(void);
 lv_obj_t *screen_ambient(void);
 lv_obj_t *screen_games(void);
 lv_obj_t *screen_four(void);
+lv_obj_t *screen_reversi(void);
 lv_obj_t *screen_wifi(void);
 lv_obj_t *settings_lock_dd(void);
 lv_obj_t *settings_pin_btn(void);
@@ -1468,6 +1470,11 @@ void games_open_cb(lv_event_t *e);
  */
 void four_open_cb(lv_event_t *e);
 /**
+ * @brief Games > Reversi.
+ * @param[in] e  the event
+ */
+void reversi_open_cb(lv_event_t *e);
+/**
  * @brief Wakes the screen from the screen saver or dark, as a tap on it would (the BOOT button).
  * @return false: it wasn't off
  */
@@ -1482,6 +1489,7 @@ void build_sysmon(void);
 void build_ambient(void);
 void build_games(void);
 void build_four(void);
+void build_reversi(void);
 void build_files(void);
 void notice_del_cb(lv_timer_t *t);
 /** @brief Shows the lock screen (under the screen saver's cover; ui_lock.c). @param[in] force the lock button on Home: even with the lock Off, as Swipe */

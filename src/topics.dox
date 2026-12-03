@@ -26,8 +26,9 @@
 
 /**
  * @defgroup topic_games Games
- * @brief Games: the mini games, nothing of them kept: the list (@ref ui_games), Four in a row's screen
- *        (@ref ui_four) and its rules and the board's player (@ref four_core).
+ * @brief Games: the mini games, nothing of them kept: the list (@ref ui_games); Four in a row's screen
+ *        (@ref ui_four) and its rules and the board's player (@ref four_core); Reversi's (@ref ui_reversi,
+ *        @ref reversi_core).
  */
 
 /**
