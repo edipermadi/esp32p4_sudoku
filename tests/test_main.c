@@ -4237,9 +4237,9 @@ static void test_mines(void)
  */
 static void test_pairs(void)
 {
-    static const int CARDS[4] = {16, 20, 30, 48};
+    static const int CARDS[6] = {16, 20, 30, 48, 60, 70};
     pairs_t g;
-    for (int lv = PAIRS_SMALL; lv <= PAIRS_HUGE; lv++) {
+    for (int lv = PAIRS_SMALL; lv <= PAIRS_FULL; lv++) {
         for (uint32_t seed = 1; seed <= 30; seed++) {
             pairs_init(&g, (pairs_level_t)lv, 1, 150, seed * 2654435761u);
             const int n = pairs_cards(&g);

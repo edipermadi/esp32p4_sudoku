@@ -28,7 +28,7 @@ static void build_cards(void);
 #define P2_COLOR 0x8E6BD8               /**< player 2's */
 
 /** the size tabs */
-static const char *const LEVEL_MAP[] = {"4 x 4", "5 x 4", "6 x 5", "8 x 6", ""};
+static const char *const LEVEL_MAP[] = {"4 x 4", "5 x 4", "6 x 5", "8 x 6", "10 x 6", "10 x 7", ""};
 
 /** @brief A theme: an emoji group (avatars.c) and what the status line calls it. */
 typedef struct {
@@ -41,7 +41,8 @@ static const theme_t THEME[] = {{2, "Animals"}, {3, "Food"}, {0, "Faces"}, {5, "
 #define THEMES ((int)(sizeof(THEME) / sizeof(THEME[0])))   /**< how many */
 
 /** the faces without the emoji in the flash: symbols (lv_font_montserrat_28 has them), each its own colour (and
- *  for 8 x 6's 24 pairs, faces 15..29 are the symbols again, their colours shifted by 7) */
+ *  for the bigger grids' 24..35 pairs, faces 15..29 and 30..44 are the symbols again, their colours shifted by 7
+ *  and 14) */
 static const char *const SYM[15] = {
     LV_SYMBOL_HOME, LV_SYMBOL_AUDIO, LV_SYMBOL_VIDEO, LV_SYMBOL_BELL, LV_SYMBOL_GPS, LV_SYMBOL_IMAGE,
     LV_SYMBOL_CHARGE, LV_SYMBOL_WIFI, LV_SYMBOL_SETTINGS, LV_SYMBOL_EYE_OPEN, LV_SYMBOL_TRASH, LV_SYMBOL_EDIT,
@@ -93,7 +94,7 @@ static void new_game(void)
     s_emoji = is_avatars_ready();
     const int g = THEME[s_theme].group;
     const int pool = s_emoji ? (g + 1 < AVATAR_GROUPS ? avatar_group_first(g + 1) : AVATAR_COUNT) - avatar_group_first(g)
-                     : 30;
+                     : 45;
     pairs_init(&s_g, (pairs_level_t)s_level, s_players, pool, esp_random());
     s_started = true;
     if (s_miss_timer) {
@@ -261,7 +262,7 @@ static void pr_new_tap_cb(lv_event_t *e)
 static void pr_level_cb(lv_event_t *e)
 {
     const uint32_t sel = lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e));
-    if (sel > 3 || (int)sel == s_level) {
+    if (sel > 5 || (int)sel == s_level) {
         return;
     }
     s_level = (int)sel;
@@ -288,7 +289,7 @@ static void build_cards(void)
     lv_obj_set_pos(s_area, (SCR_W - cols * pitch + GAP) / 2, AREA_Y);   /* (centred: the gap is on the right) */
     lv_obj_set_scrollable(s_area, false);
     const int g = THEME[s_theme].group;
-    const uint32_t scale = s_card_w >= 120 ? 640 : s_card_w >= 95 ? 512 : 448;   /* the 36 px emoji at 2.5x, 2x or 1.75x */
+    const uint32_t scale = s_card_w >= 120 ? 640 : s_card_w >= 95 ? 512 : s_card_w >= 75 ? 448 : 384;   /* 36 px emoji: 2.5x .. 1.5x */
     for (int i = 0; i < n; i++) {
         lv_obj_t *c = lv_obj_create(s_area);
         s_card[i] = c;

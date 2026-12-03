@@ -18,15 +18,15 @@ extern "C" {
  *        (and, with two players, scores and plays again); two that differ turn back at the next card
  *        turned (or when the screen says so), the turn passing to the other player. All matched ends the
  *        game: alone, the moves (pairs of cards turned) are the score; with two players, the most pairs
- *        wins. 4 x 4 (8 pairs), 5 x 4 (10), 6 x 5 (15) or 8 x 6 (24). The faces are numbers 0..pool-1 picked at random
- *        (the screen draws them: emoji of one group). Plain C: no LVGL, nothing kept (the tests run it on
- *        the computer).
+ *        wins. 4 x 4 (8 pairs), 5 x 4 (10), 6 x 5 (15), 8 x 6 (24), 10 x 6 (30) or 10 x 7 (35). The
+ *        faces are numbers 0..pool-1 picked at random (the screen draws them: emoji of one group). Plain C:
+ *        no LVGL, nothing kept (the tests run it on the computer).
  *
  * Cards are numbered `row * cols + col` from the top left.
  * @{
  */
 
-#define PAIRS_MAX 48                     /**< the most cards (8 x 6) */
+#define PAIRS_MAX 70                     /**< the most cards (10 x 7) */
 
 /** @brief The grid's size. */
 typedef enum {
@@ -34,6 +34,8 @@ typedef enum {
     PAIRS_MEDIUM,                        /**< 5 x 4, 10 pairs */
     PAIRS_LARGE,                         /**< 6 x 5, 15 pairs */
     PAIRS_HUGE,                          /**< 8 x 6, 24 pairs */
+    PAIRS_GIANT,                         /**< 10 x 6, 30 pairs */
+    PAIRS_FULL,                          /**< 10 x 7, 35 pairs (the whole screen) */
 } pairs_level_t;
 
 /** @brief What turning a card did. */

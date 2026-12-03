@@ -7,7 +7,7 @@
 #include <string.h>
 
 /** each size's columns and rows */
-static const uint8_t SIZE[4][2] = {{4, 4}, {5, 4}, {6, 5}, {8, 6}};
+static const uint8_t SIZE[6][2] = {{4, 4}, {5, 4}, {6, 5}, {8, 6}, {10, 6}, {10, 7}};
 
 /**
  * @brief A small random number generator (xorshift32).
@@ -28,7 +28,7 @@ static uint32_t rnd(uint32_t *s)
 void pairs_init(pairs_t *g, pairs_level_t level, int players, int pool, uint32_t seed)
 {
     memset(g, 0, sizeof(*g));
-    const int lv = level >= PAIRS_SMALL && level <= PAIRS_HUGE ? (int)level : PAIRS_SMALL;
+    const int lv = level >= PAIRS_SMALL && level <= PAIRS_FULL ? (int)level : PAIRS_SMALL;
     g->level = (uint8_t)lv;
     g->cols = SIZE[lv][0];
     g->rows = SIZE[lv][1];
