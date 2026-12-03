@@ -220,6 +220,13 @@ tap 80 36                   # Home (the menu stays on its second page)
 wait 800
 expect home2
 shot docs/screenshots/home-page2.png
+tap 513 355                 # Sounds (the mix as the settings have it; built-in icons unless sounds/*.a8 is on the card)
+wait 1500
+expect sounds
+shot docs/screenshots/sounds.png
+tap 72 36                   # Back to Home
+wait 800
+expect home2
 tap 206 260                 # Settings (opens on Network; the network's name is hidden there)
 wait 800
 # the time zone is blurred: it says where the board is
