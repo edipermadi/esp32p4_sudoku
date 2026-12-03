@@ -1164,7 +1164,9 @@ bool stats_db_sql(const char *sql, char *out, size_t cap, stats_sql_result_t *r)
  * @param[in] query   what was typed, at most STORE_TZ_LEN - 1 characters; NULL or "": no search
  * @param[in] anchor  no search: the page is the one next to this row (solves.id) of the page shown, found by id (the
  *                    same cost however deep); 0: by offset
- * @param[in] dir     with anchor: +1 the older page (rows below it), -1 the newer one (above it)
+ * @param[in] dir     with anchor: +1 the older page (rows below it), -1 the newer one (above it); 2 (no search, no
+ *                    anchor): the last page, read from the oldest end by id (as cheap as the first), its offset set
+ *                    from the count
  */
 void stats_db_query_plays(int offset, const char *query, int64_t anchor, int dir);
 /**

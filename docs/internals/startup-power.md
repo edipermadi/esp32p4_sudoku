@@ -13,11 +13,11 @@ What happens from power-on to the Home screen, and back down: the screen saver, 
 
 1. **`heap_caps_malloc_extmem_enable(4)`**: every `malloc()` of 4 bytes or more goes to PSRAM from here on (see [Memory](memory.md)). It comes first, before anything allocates.
 2. **Serial** at 115200, with a 2 KB receive buffer for devctl uploads. The reset reason is read now and shown as a notice later if it wasn't a normal start (a brownout, a panic, a watchdog).
-3. **Display and LVGL** (`bsp_lvgl_start()`): the MIPI-DSI panel (ST7703 or JD9365, detected), touch, the draw buffers.
-4. **Avatars** (`avatars_init()`): their pixels mapped from their flash partition.
+3. **Avatars and Sounds' loops** (`avatars_init()`, `ambient_load()`), **before the panel lights**: the avatars' pixels mapped from their flash partition, their skin tones (6 MB) and Home → Sounds' loops (4 MB) read into PSRAM. Those two partitions are past the flash's first 16 MiB, where reads stop the cache, and with the panel lit that makes it blink ([Display](display.md#what-makes-the-panel-blink)): about 0.8 s and 0.4 s.
+4. **Display and LVGL** (`bsp_lvgl_start()`): the MIPI-DSI panel (ST7703 or JD9365, detected), touch, the draw buffers.
 5. **The settings in RAM** (`store_init()`): defaults, then anything an old firmware left in NVS.
 6. **The SD card's host** (`bsp_sdcard_host_init()`), **before Wi-Fi**: the card (SDMMC slot 0) and the Wi-Fi chip (an ESP32-C6 on SDMMC slot 1, ESP-Hosted) share the SDMMC host. Setting up the card while Wi-Fi runs kills the Wi-Fi link (the C6 times out and resets).
-7. **The speaker** (`sfx_init()`) and its task.
+7. **The speaker** (`sfx_init()`) and its task, then Home → Sounds' decoder task (`ambient_init()`), idle until a sound plays.
 8. **The UI** (`sudoku_ui_start()`):
    1. the undo buffers, the generator's tables and the puzzle cache, in PSRAM;
    2. the **start-up screen**: a loading bar and a line saying what's going on, both moving on with each step below (drawn at once: LVGL's loop isn't running yet);
@@ -26,7 +26,7 @@ What happens from power-on to the Home screen, and back down: the screen saver, 
    5. **Wi-Fi** (`wifi_mgr_start()`): reconnects to the saved network if Wi-Fi was left on; NTP sets the clock once connected;
    6. sound, Gibberlink, volume, brightness, the time zone, the screen timeout and the collection last shown, from the settings;
    7. **every screen built** (`apply_theme()`, the line naming each one), the start-up screen deleted;
-   8. **the UI's timers**: the game clock (200 ms), the screen saver and Home's clock (1 s), night mode (20 s), the database poll (100 ms).
+   8. **the UI's timers**: the game clock (200 ms), the screen saver and Home's clock (1 s), night mode (20 s), the database poll (100 ms), the BOOT button as Back (20 ms, `ui_boot_back.c`).
 9. `loop()` starts: LVGL, devctl, Gibberlink's commands, the avatar install, each pass. It waits 1–20 ms between passes (50 ms while the screen is dark).
 
 Without a card the game starts on defaults and keeps everything in RAM until power-off; the Solved dialog and Settings say so.

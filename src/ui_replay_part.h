@@ -22,7 +22,7 @@ extern "C" {
  *
  * | File                 | What's in it |
  * |----------------------|--------------|
- * | ui_gameplays.c       | Gameplays: the pages of recorded solves, Newer / Older, a row's replay and MP4 buttons |
+ * | ui_gameplays.c       | Gameplays: the pages of recorded solves, the pager (⏮ first, ‹ newer, › older, ⏭ last), a row's replay and MP4 buttons |
  * | ui_replay.c          | the Replay screen: the board at any step, start / back / play / forward / end, the speed, the slider |
  * | ui_replay_export.c   | an MP4 export: the Replay screen on an invisible display, frame by frame, with a progress dialog |
  *

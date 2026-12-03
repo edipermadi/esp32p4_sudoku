@@ -42,6 +42,23 @@ bool gameplays_page(int dir)
 }
 
 /* (documented in gameplays_list.h) */
+bool gameplays_end(bool last)
+{
+    if (!is_stats_db_ready()) {
+        return false;
+    }
+    if (!last) {
+        stats_db_query_plays(0, pl_query, 0, 0);
+    } else if (is_gameplays_search()) {             /* (a search reads every match anyway: by offset) */
+        stats_db_query_plays(pl_total > 0 ? (pl_total - 1) / STATS_MAX_DAY_ROWS * STATS_MAX_DAY_ROWS : 0,
+                             pl_query, 0, 0);
+    } else {
+        stats_db_query_plays(0, pl_query, 0, 2);
+    }
+    return true;
+}
+
+/* (documented in gameplays_list.h) */
 void gameplays_set_query(const char *query)
 {
     while (query && *query == ' ') {

@@ -32,6 +32,7 @@ The frame buffer lives in PSRAM and the DSI controller must read all of it, ever
 | Cause | Why | What the firmware does |
 |---|---|---|
 | **Writing or erasing the flash** | PSRAM and the flash share the cache; a flash operation stops the cache, so the DMA can't fetch the frame | no flash writes during normal use (settings, games and statistics live on the card, not in NVS); the screen goes dark for the few big writes (below) |
+| **Reading the flash past 16 MiB** | partitions above 0x1000000 can't be mapped, so they're read with plain flash reads, which stop the cache as a write does | the avatars' skin tones and Home → Sounds' loops are read into PSRAM once, at start-up, before the panel lights |
 | **Holding interrupts off on core 1** for milliseconds | core 1 serves the display's interrupts | nothing long runs on core 1 with interrupts off; see [Tasks and cores](tasks.md#the-rules) |
 | A PSRAM heap walk on core 1 | `heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)` walks 28 MB under a lock: 4 ms | System monitor doesn't show PSRAM's largest block; devctl `heap` still does, on demand |
 | `uxTaskGetSystemState()` on core 1 | holds the kernel lock: 1.5 ms | the task list is read by a task on core 0 |

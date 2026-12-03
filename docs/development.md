@@ -196,7 +196,7 @@ A screen is `ui_<name>.c` (LVGL) and, for its logic, `<name>_core.c` (plain C). 
 
 ## Internal RAM
 
-The P4's 768 KB of internal RAM is the tight resource: `setup()` sends every `malloc()` of 4 bytes or more to PSRAM, and big buffers of your own go there too (`MALLOC_CAP_SPIRAM`). Check with devctl `heap 1`: about 225 KB free and a 143 KB largest block at Home is normal. Who needs internal RAM, the big buffers and the rules: [Memory](internals/memory.md). What runs on which core: [Tasks and cores](internals/tasks.md).
+The P4's 768 KB of internal RAM is the tight resource: `setup()` sends every `malloc()` of 4 bytes or more to PSRAM, and big buffers of your own go there too (`MALLOC_CAP_SPIRAM`). Check with devctl `heap 1`: about 120 KB free and a 45 KB largest block at Home is normal (December 2026). Who needs internal RAM, the big buffers and the rules: [Memory](internals/memory.md). What runs on which core: [Tasks and cores](internals/tasks.md).
 
 ## Layout
 
@@ -398,7 +398,7 @@ src/media_jpeg.c        a picture: JPEG (hardware decoder), scaled to fit
 src/media_video.c       a video: MP4 through tinyh264, converted to RGB565 by a second task, paced, seeking
 src/mp4_reader.c        MP4 index reader for the viewer: frame offsets, times, key frames, SPS/PPS
 src/mp4_writer.c        MP4 writer for replay export: H.264 frames in, the index (moov) written at the end
-src/video_enc.c         RGB888 frames -> the hardware H.264 encoder (colours converted by the PPA) -> mp4_writer
+src/video_enc.c         RGB888 frames -> the hardware H.264 encoder (colours converted by the PPA) -> mp4_writer; its allocators (PSRAM fallback)
 src/ui_sysmon.c         system monitor screen: the frame around its tabs, the refresh, the history timer (ui_sysmon_tab.h lists the tab files)
 src/ui_sysmon_system.c   System monitor > System: chip, uptime, temperature, CPU load, network; CPU, temperature and Wi-Fi graphs
 src/ui_sysmon_memory.c   System monitor > Memory: internal RAM, PSRAM, DMA; the free RAM graph
@@ -415,7 +415,10 @@ src/sysmon_history.c    the last hour, a sample every 10 s
 src/sysmon_format.c     sizes as text (B, KB, MB, GB)
 src/timezones.c         IANA time zone names -> POSIX TZ rules
 src/ui_palette.h        light/dark colour schemes shared by the UI files
-src/sfx.c               sound effects: note tables + 4-voice mixer task
+src/sfx.c               sound effects: note tables + 4-voice mixer task (Home > Sounds mixed in first)
+src/ambient_core.c      Home > Sounds without LVGL: the loops read from flash into PSRAM, the decoder task, the mix
+src/ui_ambient.c        Home > Sounds: the tiles, the volume dialog, Play / Pause, the credits
+src/ui_boot_back.c      the BOOT button as Back: finds what a finger would tap (a dialog's way out, the ‹ button)
 src/sdx.c               the puzzle line format (Import puzzles, the Files preview, Send by sound): parse, pack, format; plain C, tested on a PC
 src/import_parse.c      the other puzzle files imported (a puzzle per line, OpenSudoku's XML); plain C, tested on a PC
 src/gen_*.c             the puzzle generator (gen_internal.h, split by what it does: gen_geometry.c boards, gen_texts.c the layouts as text, gen_solver.c the rules and search, gen_grade.c the techniques, gen_make.c generating, gen_regions.c Jigsaw regions and Killer cages, gen_lines.c the line variants' lines, gen_hints.c hints), for the variants (Classic, X-Sudoku, Hyper, Jigsaw, Killer, Mini 6x6, Kids 4x4, Anti-Knight, Anti-King, Even-Odd, Consecutive, Non-Consecutive, Disjoint Groups, Asterisk, Kropki, XV, Greater-Than, Quadruple, Arrow, Renban, German Whispers, Skyscraper, Little Killer, Thermo, Sandwich): generator, grader, solver (Fill) and hints
@@ -425,7 +428,7 @@ src/fonts/              Montserrat 44 and 52 px digits / 36 px timer / 12 px Mat
 src/avatars.c           the players' avatars: their groups (generated); the pixels are extras/avatars.bin (7 MB)
 src/avatar_store.c      the avatars from their flash partitions (the emoji mapped; their skin tones read into PSRAM), installing them from the card
 src/avatar_tones.c      the avatars' skin-tone versions: each one's avatar and tone (generated: tools/gen_avatar_tones.py)
-src/bsp/                display (ST7703 / JD9365), GT911 touch, ES8311 speaker, microSD, LVGL port
+src/bsp/                display (ST7703 / JD9365), GT911 touch, ES8311 speaker, microSD, LVGL port, the BOOT button
 tools/gen_puzzles.py    regenerates src/puzzles_data.c from tools/opensudoku/
 tools/gen_canon.c       regenerates src/puzzles_canon.c from the built-in puzzles (make -C tests canon)
 tools/gen_avatars.py    regenerates extras/avatars.bin and src/avatars.c / .h from Noto Color Emoji (Pillow with raqm)

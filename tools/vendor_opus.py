@@ -58,7 +58,7 @@ open(os.path.join(dst_root, 'config.h'), 'w').write('''\
 #define OPUS_BUILD 1
 #define FIXED_POINT 1          /* integer decoder: fast and well tested on MCUs */
 #define DISABLE_FLOAT_API 1    /* we only call opus_decode() (int16 output) */
-#define VAR_ARRAYS 1           /* scratch on the stack: give the decoding task ~32 KB */
+#define VAR_ARRAYS 1           /* scratch on the stack: ~8 KB for 20 ms mono frames at 24 kHz */
 #define HAVE_LRINT 1
 #define HAVE_LRINTF 1
 #define PACKAGE_VERSION "1.5.2"

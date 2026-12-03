@@ -15,7 +15,8 @@ Everything on screen runs in one place: Arduino's `loop()` task on **core 1**, w
 | `loopTask` (Arduino) | the core | 1 | 1 | 16 KB | always | `loop()`: LVGL and every screen, devctl, Gibberlink's commands, the avatar install's steps |
 | `stats_db` | `stats_db_start()` | 0 | 3 | 16 KB | always | all SQL on `sudoku.db`, one command at a time from a queue |
 | `wifi_mgr` | `wifi_mgr_start()` | any | 3 | | always | the Wi-Fi station: scanning, connecting, NTP |
-| `sfx` | `sfx_init()` | 0 | 5 | 4 KB | always | mixes the sound effects and PCM clips into the speaker |
+| `sfx` | `sfx_init()` | 0 | 5 | 4 KB | always | mixes the sound effects, PCM clips and Home → Sounds' loops into the speaker |
+| `ambient` | `ambient_init()` | 0 | 3 | 12 KB | always | decodes Home → Sounds' playing loops (libopus, from PSRAM) into their ring buffers, 0.7 s at a time; looks every 50 ms; ~5 % of core 0 a sound |
 | `gibberlink` | Gibberlink switched on | 0 | 3 | 8 KB | while on | reads the microphones, decodes ggwave, encodes replies |
 | `gen` | New puzzle, the daily puzzle | 0 | 2 | 16 KB | one puzzle | `sudoku_generate()` |
 | `learn` | Learn | 0 | 2 | 16 KB | one search | finds a position to practise a lesson on |
@@ -45,6 +46,7 @@ The UI never waits on a task for long. The patterns, from the most common:
 - **Two buffers** (`media`): the worker decodes into the buffer not shown and hands it over (`s_pending`); the page's timer shows it and only then may the worker fill the other one. See [Replay and video](replay-video.md).
 - **A queue the other way** (`gibberlink`): a heard command is queued to the LVGL task, which runs it as devctl would, and queues the answer back.
 - **Fire and forget** (`sfx`): `sfx_play()` queues a sound and returns.
+- **Ring buffers** (`ambient` to `sfx`): each playing sound has a ring in PSRAM; the `ambient` task writes ahead, the `sfx` mixer reads behind (`ambient_mix()`), with an atomic head and tail and no lock. A sound's state (idle, live, closing) says which of the two may reset it. The UI only sets flags (on, volume, play) and pokes the task.
 
 ## The rules
 

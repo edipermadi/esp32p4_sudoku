@@ -8,10 +8,11 @@ Where the firmware's memory goes: the ESP32-P4's 768 KB of internal RAM is the t
 
 | User | Needs | Notes |
 |---|---|---|
-| The H.264 encoder (MP4 export) | one block of width / 16 × 1152 bytes: **~52 KB** at 720 px | "No memory for reference frame" when internal RAM is in pieces |
+| The H.264 encoder (MP4 export) | one block of width / 16 × 1152 bytes: **~52 KB** at 720 px, asked for in internal RAM | when internal RAM has no such block, it goes to PSRAM (`src/video_enc.c` replaces esp_h264's allocators); before that, the export failed ("No memory for reference frame") |
 | The microSD card's DMA buffers | DMA-capable internal RAM | a Files rescan once failed (`allocate_dma_buf: not enough mem`) |
 | Wi-Fi (ESP-Hosted's SDIO buffers, lwIP) | DMA-capable internal RAM | asks for it itself |
 | tinyh264 (playing a video) | **~55 KB** while a video is open | |
+| Home → Sounds' decoder task | a 12 KB stack and a 2 KB frame | libopus's scratch is on the stack: ~8 KB at most (devctl `sounds`) |
 | FreeRTOS tasks' stacks, USB, the drivers | internal RAM | asked for explicitly |
 
 ## Keeping it free: `malloc()` goes to PSRAM
@@ -51,5 +52,5 @@ Never "reserve" internal RAM at start-up for later: a 64 KB reserve made ESP-Hos
 - **Big buffers: `MALLOC_CAP_SPIRAM`** (and 64-byte aligned for anything a DMA or the PPA reads: `heap_caps_aligned_alloc(64, ...)`, and flush the cache after writing it, `esp_cache_msync()`).
 - **Don't rebuild every screen as a reaction to data** (`apply_theme()`): for a moment there are two copies of all of them. New collections refresh only the Puzzles screen. See [UI structure](ui-structure.md#the-screens-and-the-theme).
 - **Big local arrays go `static`** on the LVGL task: its stack is 16 KB, and the solver's recursion already uses a good part of it.
-- **Check with devctl `heap`** (`heap 1`: per region, with `alloc_blocks` and `largest_free_block`), or System monitor > Memory. About 225 KB free and a ~143 KB largest block at Home is normal; if it creeps down, count the main region's `alloc_blocks` before blaming a new feature.
+- **Check with devctl `heap`** (`heap 1`: per region, with `alloc_blocks` and `largest_free_block`), or System monitor > Memory. At Home, about 120 KB free and a ~45 KB largest block (December 2026; 225 KB and 143 KB in November, before the screen savers, Sounds and more); if it creeps down, count the main region's `alloc_blocks` before blaming a new feature. Static variables (`.bss`) take internal RAM before the heap starts: `riscv32-esp-elf-size -A build/esp32p4_sudoku.ino.elf` (`.dram0.bss`, `.dram1.bss`).
 - **Don't walk the PSRAM heap on core 1** (`heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)` takes 4 ms with interrupts held off): the panel blinks. See [Display and the flash](display.md#what-makes-the-panel-blink).

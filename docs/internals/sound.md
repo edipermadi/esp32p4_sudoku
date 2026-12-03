@@ -2,7 +2,7 @@
 
 [← Internals](README.md) · [README](../../README.md) · [Features](../features.md) · [Data & storage](../data.md) · [Building](../building.md) · [Development](../development.md) · [Remote control](../devctl.md)
 
-The board's speaker and microphones: the sound effects, Gibberlink (remote control by sound), and Send by sound (a puzzle from one board to another). They share one audio path, so they are on one page.
+The board's speaker and microphones: the sound effects, Home → Sounds (ambient loops), Gibberlink (remote control by sound), and Send by sound (a puzzle from one board to another). They share one audio path, so they are on one page.
 
 ## The audio path
 
@@ -28,6 +28,15 @@ The ES8311 codec drives the speaker, the ES7210 ADC reads the two microphones; b
 - **Sound off** (Settings > Sound) stops new effects; a clip still plays (a reply must be heard).
 
 Tuning the sounds: [Development](../development.md#tuning-the-sounds).
+
+## Home → Sounds: ambient loops
+
+`src/ambient_core.c` (the screen: `src/ui_ambient.c`; what it does: [Home, settings & system](../features-settings.md#tools)).
+
+- **The loops**: 14 mono Opus streams at 24 kHz in the `sounds` flash partition (`extras/sounds.bin`, made by `tools/ambient_sounds.py`: a header, a table of sounds, each sound's packets with a 2-byte length). `ambient_load()` reads the whole image into PSRAM at start-up, before the panel lights (the partition is past 16 MiB).
+- **Decoding**: the `ambient` task (core 0) decodes each playing sound with libopus (`src/opus/`, fixed point, CELT-only streams) into a ring of 1.4 s, 0.7 s at a time: libopus runs from flash, and smaller batches let the screen's drawing push its code out of the cache (0.2 s cost 3x). At a sound's end it resets the decoder and drops the pre-skip again, so the loop is sample-exact.
+- **Mixing**: the `sfx` task calls `ambient_mix()` first for every 10 ms chunk, then adds the effects. Each sound ramps to its level (the mix volume squared times its own, squared: even steps to the ear) over 0.3 s, so nothing clicks; a sound faded out hands its ring back. The screen turning off fades the mix out over 3 s (`ambient_fade_out()`), then it is paused.
+- **Checking it**: devctl `sounds` prints underruns, the task's CPU time and its stack left.
 
 ## Gibberlink: commands by sound
 
@@ -75,6 +84,7 @@ The game's ⋮ > Share > **Send by sound** (`src/ui_share.c`, the texts in `src/
 | Sound | Plays through |
 |---|---|
 | Effects | the `sfx` task's voices |
+| Home → Sounds' loops | the `sfx` task, from the rings the `ambient` task fills (never with Gibberlink on: switching one on turns the other off) |
 | Gibberlink's replies and Send by sound's parts | the `sfx` task, as PCM clips (one at a time) |
 
 The microphones are read only while Gibberlink is on.

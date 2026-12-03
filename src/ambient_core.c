@@ -21,7 +21,7 @@
 
 #define RING        32768                   /**< a sound's ring buffer, samples (1.4 s at 24 kHz; a power of 2) */
 #define CHUNK       16384                   /**< decoded at a time, at most, samples (0.7 s) */
-#define FRAME_MAX   2880                    /**< the most one Opus packet decodes to at 24 kHz (120 ms) */
+#define FRAME_MAX   960                     /**< the most one packet may decode to, samples (40 ms; the image's are 20 ms) */
 #define BOUNCE      32768                   /**< the image read through this much internal RAM at a time */
 #define FADE_S      0.3f                    /**< fading a sound in or out, s (ambient_fade_out(): longer) */
 #define PERIOD_MS   50                      /**< the reader looks at the sounds this often */
@@ -354,8 +354,9 @@ void ambient_init(void)
     if (!s_io || !s_pcm) {
         return;
     }
-    /* core 0 with the mixer, below it (5); libopus keeps its scratch on the stack (VAR_ARRAYS): 32 KB */
-    xTaskCreatePinnedToCore(reader_task, "ambient", 32768, NULL, 3, &s_task, 0);
+    /* core 0 with the mixer, below it (5). libopus keeps its scratch on the stack (VAR_ARRAYS): at most ~8 KB
+       seen (devctl sounds); internal RAM is tight (MP4 export wants a 52 KB block), so not more than that */
+    xTaskCreatePinnedToCore(reader_task, "ambient", 12288, NULL, 3, &s_task, 0);
 }
 
 /* (documented in ambient_core.h) */

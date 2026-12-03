@@ -54,6 +54,21 @@ void sdb_do_month(int year, int month)
     xSemaphoreGive(sdb_lock());
 }
 
+/**
+ * @brief How many solves have a move log (Gameplays' count), counted again only when solves changed.
+ * @return the count (0 on an error)
+ */
+static int plays_total(void)
+{
+    static int total = -1;
+    static uint32_t total_gen;
+    if (total < 0 || total_gen != sdb_solves_gen()) {
+        total = sdb_query_int("SELECT COUNT(*) FROM solves WHERE moves IS NOT NULL");
+        total_gen = sdb_solves_gen();
+    }
+    return total < 0 ? 0 : total;
+}
+
 /* (documented in stats_db_internal.h) */
 void sdb_do_plays(int offset, const char *query, int64_t anchor, int dir)
 {
@@ -72,7 +87,16 @@ void sdb_do_plays(int offset, const char *query, int64_t anchor, int dir)
     const bool search = query && query[strspn(query, " ")];
     /* a page next to the one shown, without a search: the 40 before (older) or after (newer) its edge row, by id,
      * so it costs the same however deep it is (OFFSET walks every row above it) */
-    const bool keyset = !search && anchor > 0 && dir;
+    const bool keyset = !search && anchor > 0 && (dir == 1 || dir == -1);
+    /* the last page (dir 2), without a search: its rows from the oldest end, by id, as cheap as the first page; as many
+     * as the pages before it leave (1610 solves: 10), so the pages stay where Newer and Older put them */
+    const bool oldest = !search && dir == 2;
+    int last_n = 0;
+    if (oldest) {
+        const int total = plays_total();
+        last_n = total > 0 ? (total - 1) % STATS_MAX_DAY_ROWS + 1 : 0;
+        p->offset = total - last_n;
+    }
     sqlite3_stmt *st;
     /* every solve with a move log, newest first, with what its puzzle's name is made of (a puzzle made on the board:
      * generated; an imported one: its collection); a search reads them all and keeps the page of those that match */
@@ -84,16 +108,17 @@ void sdb_do_plays(int offset, const char *query, int64_t anchor, int dir)
              " LEFT JOIN generated g ON s.puzzle >= ?3 AND s.puzzle < ?4 AND g.id = s.puzzle - ?3"
              " LEFT JOIN imported i ON s.puzzle >= ?3 AND s.puzzle < ?4 AND s.puzzle - ?3 >= i.first_id"
              " AND s.puzzle - ?3 < i.first_id + i.count WHERE s.moves IS NOT NULL",
-             !keyset ? " ORDER BY s.id DESC LIMIT ?1 OFFSET ?2"
+             oldest ? " ORDER BY s.id ASC LIMIT ?1"
+             : !keyset ? " ORDER BY s.id DESC LIMIT ?1 OFFSET ?2"
              : dir > 0 ? " AND s.id < ?5 ORDER BY s.id DESC LIMIT ?1"
              : " AND s.id > ?5 ORDER BY s.id ASC LIMIT ?1");   /* (newer: the nearest first; turned round below) */
     if (sdb_db() && sqlite3_prepare_v2(sdb_db(), sql, -1, &st, NULL) == SQLITE_OK) {
-        sqlite3_bind_int(st, 1, search ? -1 : STATS_MAX_DAY_ROWS);
+        sqlite3_bind_int(st, 1, search ? -1 : oldest ? last_n : STATS_MAX_DAY_ROWS);
         sqlite3_bind_int(st, 3, PUZZLE_GEN_BASE);
         sqlite3_bind_int(st, 4, PUZZLE_GEN_RAM_BASE);
         if (keyset) {
             sqlite3_bind_int64(st, 5, anchor);
-        } else {
+        } else if (!oldest) {
             sqlite3_bind_int(st, 2, search ? 0 : p->offset);
         }
         while (sqlite3_step(st) == SQLITE_ROW) {
@@ -130,19 +155,14 @@ void sdb_do_plays(int offset, const char *query, int64_t anchor, int dir)
             r->flags = (uint32_t)sqlite3_column_int64(st, 8);
         }
         sqlite3_finalize(st);
-        for (int i = 0; keyset && dir < 0 && i < p->n / 2; i++) {   /* newer ones came oldest first: newest first */
+        const bool ascending = (keyset && dir < 0) || oldest;   /* (newer, or the last page: came oldest first) */
+        for (int i = 0; ascending && i < p->n / 2; i++) {       /* newest first, as every page */
             const stats_day_row_t t = p->rows[i];
             p->rows[i] = p->rows[p->n - 1 - i];
             p->rows[p->n - 1 - i] = t;
         }
-        if (!search) {                              /* (counted again only when solves changed) */
-            static int total = -1;
-            static uint32_t total_gen;
-            if (total < 0 || total_gen != sdb_solves_gen()) {
-                total = sdb_query_int("SELECT COUNT(*) FROM solves WHERE moves IS NOT NULL");
-                total_gen = sdb_solves_gen();
-            }
-            p->total = total < 0 ? 0 : total;
+        if (!search) {
+            p->total = plays_total();
         }
     }
     p->searched = search;

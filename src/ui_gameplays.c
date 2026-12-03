@@ -15,6 +15,7 @@ static void plays_export_cb(lv_event_t *e);
 static void plays_pager_update(void);
 static void render_plays(const stats_plays_t *p);
 static void plays_page_cb(lv_event_t *e);
+static void plays_end_cb(lv_event_t *e);
 static void plays_search_cb(lv_event_t *e);
 static void plays_search_done(const char *text);
 static void plays_search_lit(void);
@@ -22,8 +23,10 @@ static void plays_search_lit(void);
 static lv_obj_t *scr_plays;               /**< the screen */
 static lv_obj_t *pl_list;                 /**< the rows */
 static lv_obj_t *pl_count;                /**< "1-40 of 120" */
-static lv_obj_t *pl_newer;                /**< Newer (the page before) */
-static lv_obj_t *pl_older;                /**< Older (the page after) */
+static lv_obj_t *pl_first;                /**< ⏮: the first page (the newest) */
+static lv_obj_t *pl_newer;                /**< ‹: Newer (the page before) */
+static lv_obj_t *pl_older;                /**< ›: Older (the page after) */
+static lv_obj_t *pl_last;                 /**< ⏭: the last page (the oldest) */
 static lv_obj_t *pl_search;               /**< the magnifier: search (lit while a search's results show) */
 static lv_obj_t *pl_hint;                 /**< a line of text instead of the rows (loading, nothing yet, why not) */
 
@@ -156,14 +159,15 @@ static void plays_export_cb(lv_event_t *e)
     gameplays_open((int)(intptr_t)lv_event_get_user_data(e), true);
 }
 
-/** @brief Newer and Older: shown when there's more than a page, greyed out at either end. */
+/** @brief ⏮ ‹ › ⏭: shown when there's more than a page, greyed out at either end. */
 static void plays_pager_update(void)
 {
     bool newer = is_gameplays_newer(), older = is_gameplays_older();
-    lv_obj_set_state(pl_newer, LV_STATE_DISABLED, !newer);
-    lv_obj_set_state(pl_older, LV_STATE_DISABLED, !older);
-    lv_obj_set_hidden(pl_newer, !newer && !older);
-    lv_obj_set_hidden(pl_older, !newer && !older);
+    lv_obj_t *const btn[] = {pl_first, pl_newer, pl_older, pl_last};
+    for (int i = 0; i < 4; i++) {
+        lv_obj_set_state(btn[i], LV_STATE_DISABLED, i < 2 ? !newer : !older);
+        lv_obj_set_hidden(btn[i], !newer && !older);
+    }
 }
 
 /**
@@ -220,6 +224,15 @@ static void plays_page_cb(lv_event_t *e)
     gameplays_page((int)(intptr_t)lv_event_get_user_data(e));   /* -1 newer, +1 older */
 }
 
+/**
+ * @brief ⏮ / ⏭: the first page or the last.
+ * @param[in] e  the event (user data: 0 first, 1 last)
+ */
+static void plays_end_cb(lv_event_t *e)
+{
+    gameplays_end(lv_event_get_user_data(e) != NULL);
+}
+
 /** @brief The magnifier: lit (accent, white icon) while a search is on. */
 static void plays_search_lit(void)
 {
@@ -269,7 +282,7 @@ void plays_poll(void)
     }
 }
 
-/** @brief Builds the screen: Home, the title, the count, the search, the list, Newer and Older. */
+/** @brief Builds the screen: Home, the title, the count, the search, the list, and the pager (⏮ ‹ › ⏭). */
 void build_plays(void)
 {
     scr_plays = make_screen();
@@ -299,14 +312,20 @@ void build_plays(void)
     lv_obj_set_width(pl_hint, LV_PCT(100));
     lv_label_set_long_mode(pl_hint, LV_LABEL_LONG_MODE_WRAP);
 
-    pl_newer = make_btn(scr_plays, 12, SCR_W - 62, 200, 52, LV_SYMBOL_LEFT "  Newer", &lv_font_montserrat_18,
-                        plays_page_cb, (void *)(intptr_t)-1);
-    pl_older = make_btn(scr_plays, SCR_W - 12 - 200, SCR_W - 62, 200, 52, "Older  " LV_SYMBOL_RIGHT,
-                        &lv_font_montserrat_18, plays_page_cb, (void *)(intptr_t)1);
-    lv_obj_set_style_text_opa(lv_obj_get_child(pl_newer, 0), LV_OPA_40, LV_STATE_DISABLED);
-    lv_obj_set_style_text_opa(lv_obj_get_child(pl_older, 0), LV_OPA_40, LV_STATE_DISABLED);
-    lv_obj_set_hidden(pl_newer, true);
-    lv_obj_set_hidden(pl_older, true);
+    /* the pager, icons only: the first page and the newer one at the left, the older one and the last at the right */
+    const int pw = 72, py = SCR_W - 62;
+    pl_first = make_btn(scr_plays, 12, py, pw, 52, LV_SYMBOL_PREV, &lv_font_montserrat_24, plays_end_cb, NULL);
+    pl_newer = make_btn(scr_plays, 12 + pw + 12, py, pw, 52, LV_SYMBOL_LEFT, &lv_font_montserrat_24, plays_page_cb,
+                        (void *)(intptr_t)-1);
+    pl_older = make_btn(scr_plays, SCR_W - 12 - 2 * pw - 12, py, pw, 52, LV_SYMBOL_RIGHT, &lv_font_montserrat_24,
+                        plays_page_cb, (void *)(intptr_t)1);
+    pl_last = make_btn(scr_plays, SCR_W - 12 - pw, py, pw, 52, LV_SYMBOL_NEXT, &lv_font_montserrat_24, plays_end_cb,
+                       (void *)(intptr_t)1);
+    lv_obj_t *const pager[] = {pl_first, pl_newer, pl_older, pl_last};
+    for (int i = 0; i < 4; i++) {
+        lv_obj_set_style_text_opa(lv_obj_get_child(pager[i], 0), LV_OPA_40, LV_STATE_DISABLED);
+        lv_obj_set_hidden(pager[i], true);
+    }
     plays_hint("Loading...");
 }
 

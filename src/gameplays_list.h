@@ -37,6 +37,13 @@ bool gameplays_ask(int offset);
  */
 bool gameplays_page(int dir);
 /**
+ * @brief Asks sudoku.db for the first page (the newest) or the last one (the oldest): ⏮ and ⏭. The last page, without a
+ *        search, is read from the oldest end by id, as cheap as the first.
+ * @param[in] last  true: the last page
+ * @return false without sudoku.db
+ */
+bool gameplays_end(bool last);
+/**
  * @brief Sets the search the next pages are of: every word must be in a solve's player, puzzle name, variant,
  *        level or day ("ana killer", "nov 2026", "gnome 2"); spaces at either end go.
  * @param[in] query  what was typed (NULL or "": no search, every solve)

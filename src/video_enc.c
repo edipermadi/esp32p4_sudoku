@@ -12,10 +12,92 @@
 #include "esp_h264_alloc.h"
 #include "driver/ppa.h"
 #include "mp4_writer.h"
+#include "esp_private/esp_cache_private.h"
+
+/* ---- The encoder's memory: esp_h264's own allocators, replaced ----
+ * esp_h264 (Espressif's library) asks for all its memory through these four functions, in their own object
+ * file (esp_h264_alloc.c.obj); defined here, the linker takes these and never pulls that one in. They do as
+ * the library's do (the size rounded up to the cache line, cache-aligned, written back), with one difference:
+ * a request for internal RAM only that internal RAM can't meet goes to PSRAM. That is the encoder's
+ * macroblock-row buffer, (width / 16) x 1152 bytes, ~52 KB in one piece at 720 px: with internal RAM in
+ * pieces the export used to fail ("No memory for reference frame"). The hardware works with it in PSRAM
+ * (tested: a 720x720 export with it forced there decoded without an error). */
+
+/** @brief The library's cache write-back (esp_h264_cache.c.obj; not in its headers). */
+extern int esp_h264_cache_check_and_writeback(void *ptr, uint32_t size);
+
+/**
+ * @brief One aligned allocation as esp_h264 makes them.
+ * @param[in] alignment  bytes
+ * @param[in] bytes  how many
+ * @param[out] actual  gets the size, rounded up to the cache line
+ * @param[in] caps  heap capabilities
+ * @param[in] zero  clear it
+ * @return the memory, or NULL
+ */
+static void *h264_alloc(uint32_t alignment, uint32_t bytes, uint32_t *actual, uint32_t caps, bool zero)
+{
+    size_t line = 0;
+    esp_cache_get_alignment(caps, &line);
+    uint32_t n = line ? (bytes + line - 1) & ~(uint32_t)(line - 1) : bytes;
+    *actual = n;
+    caps |= MALLOC_CAP_CACHE_ALIGNED;
+    return zero ? heap_caps_aligned_calloc(alignment, 1, n, caps) : heap_caps_aligned_alloc(alignment, n, caps);
+}
+
+/**
+ * @brief h264_alloc(), and for a request for internal RAM only that fails, PSRAM.
+ * @param[in] alignment  bytes
+ * @param[in] bytes  how many
+ * @param[out] actual  gets the size
+ * @param[in] caps  heap capabilities
+ * @param[in] zero  clear it
+ * @return the memory (written back from the cache), or NULL
+ */
+static void *h264_alloc_or_psram(uint32_t alignment, uint32_t bytes, uint32_t *actual, uint32_t caps, bool zero)
+{
+    void *p = h264_alloc(alignment, bytes, actual, caps, zero);
+    if (!p && (caps & MALLOC_CAP_INTERNAL)) {
+        p = h264_alloc(alignment, bytes, actual, (caps & ~MALLOC_CAP_INTERNAL) | MALLOC_CAP_SPIRAM, zero);
+        if (p) {
+            printf("video_enc: %u bytes of the encoder's internal RAM in PSRAM\n", (unsigned)bytes);
+        }
+    }
+    if (p) {
+        esp_h264_cache_check_and_writeback(p, *actual);
+    }
+    return p;
+}
+
+/* (esp_h264_alloc.h) */
+void *esp_h264_aligned_malloc(uint32_t alignment, uint32_t n, uint32_t size, uint32_t *actual_size, uint32_t caps)
+{
+    return h264_alloc_or_psram(alignment, n * size, actual_size, caps, false);
+}
+
+/* (esp_h264_alloc.h) */
+void *esp_h264_aligned_calloc(uint32_t alignment, uint32_t n, uint32_t size, uint32_t *actual_size, uint32_t caps)
+{
+    return h264_alloc_or_psram(alignment, n * size, actual_size, caps, true);
+}
+
+/* (esp_h264_alloc.h) */
+void *esp_h264_malloc_prefer(uint32_t n, uint32_t size, uint32_t *actual_size, uint32_t caps1, uint32_t caps2)
+{
+    void *p = esp_h264_aligned_malloc(4, n, size, actual_size, caps1);
+    return p ? p : esp_h264_aligned_malloc(4, n, size, actual_size, caps2);
+}
+
+/* (esp_h264_alloc.h) */
+void *esp_h264_calloc_prefer(uint32_t n, uint32_t size, uint32_t *actual_size, uint32_t caps1, uint32_t caps2)
+{
+    void *p = esp_h264_aligned_calloc(4, n, size, actual_size, caps1);
+    return p ? p : esp_h264_aligned_calloc(4, n, size, actual_size, caps2);
+}
 
 #define OUT_MAX (512 * 1024)              /**< one encoded frame */
 /**
- * @brief Prints the internal RAM free and its largest block (the encoder needs ~52 KB in one piece).
+ * @brief Prints the internal RAM free and its largest block (the encoder wants ~52 KB in one piece, else PSRAM).
  * @param[in] when  before or after what
  */
 static void log_internal(const char *when)

@@ -14,6 +14,6 @@ How the game works inside, for anyone changing the firmware or reading its data.
 | [Start-up and power](startup-power.md) | Power-on to Home step by step (and why the card comes before Wi-Fi), the screen saver and power saving, turning off, lending the card over USB, a firmware update's probation |
 | [Display and the flash](display.md) | From LVGL to the panel (PPA, PSRAM buffers, the DPI frame buffer), what makes the panel blink, the dark screen during flash writes, the 16 MB mapping limit |
 | [Replay and video](replay-video.md) | The move log, the Replay screen, MP4 export through the PPA and the H.264 encoder, and the viewer's MP4 and JPEG decoding |
-| [Sound](sound.md) | The sound-effects synthesizer, Gibberlink's commands by sound, and Send by sound's message format |
+| [Sound](sound.md) | The sound-effects synthesizer, Home → Sounds' ambient loops (Opus from flash, decoded and mixed), Gibberlink's commands by sound, and Send by sound's message format |
 | [UI structure](ui-structure.md) | How the screens are organised: ui and core files, accessors instead of globals, building and rebuilding every screen, layers, timers, adding a screen |
 | [Memory](memory.md) | Internal RAM vs PSRAM, who needs internal RAM, `malloc()` to PSRAM from 4 bytes, the big buffers, rules of thumb |
