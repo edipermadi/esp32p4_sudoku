@@ -287,6 +287,19 @@ wait 1500
 long 203 607 900
 wait 600
 shot docs/screenshots/mines.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 360 505                 # Pairs: 5 x 4, two cards turned (each deal differs)
+wait 800
+expect pairs
+tap 360 94
+wait 600
+tap 89 236
+wait 500
+tap 228 236
+wait 500
+shot docs/screenshots/pairs.png
 tap 72 36                   # Back to Games, then Home
 wait 800
 expect games

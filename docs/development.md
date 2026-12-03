@@ -58,6 +58,7 @@ The parts of the firmware that are plain C run on a PC too: `make -C tests` buil
 | layout texts and .sdx | each variant's layout to text and back, and whole puzzles through an `.sdx` line both ways (plain and packed givens) |
 | .sdx edge cases | `.sdm` lines, names and numbers, bad lines rejected, packed runs of empty cells, a Classic puzzle in one Send-by-sound part |
 | hints | the hint engine walks puzzles of several variants to their solution, a right digit at every step |
+| pairs | Games → Pairs: every size deals each face on exactly two cards, a perfect memory clears it in one move a pair, two players' turns (a miss passes, a match plays again), scores and the winner |
 | mines | Games → Mines: each level's size and mines, the first opening safe and opening an area, every deal cleared by the hint alone (so by logic, never a mine), flags on and off, chording (and losing with a wrong flag), opening a mine |
 | reversi | Games → Reversi's rules (the opening moves, flips several ways at once and none across an edge, passes, a wipe-out, the end, Undo back to the start) and the board's player: Hard's endgame moves keep the best margin there is (checked against every line of play), it keeps to its budget, and each level beats the one below |
 | four in a row | Games → Four in a row's rules (wins across, up and both slants, no wrapping between columns, full columns, draws, Undo), and the board's player: it takes a win and blocks one, Hard keeps to its node budget, and each level beats the one below |
@@ -428,6 +429,8 @@ src/reversi_core.c      Games > Reversi without LVGL: bitboard moves and flips, 
 src/ui_reversi.c        Games > Reversi: the board, the discs turning over, the opponent tabs, Undo, New game; the board's search in a task
 src/mines_core.c        Games > Mines without LVGL: the deal (redealt until a logic solver clears it), opening, chording, flags, the hint; plain C, tested on a PC
 src/ui_mines.c          Games > Mines: the grid, flags, the hint, the size tabs, the clock; the first tap's deal in a task
+src/pairs_core.c        Games > Pairs without LVGL: the deal, turning cards over, matches, turns and scores; plain C, tested on a PC
+src/ui_pairs.c          Games > Pairs: the cards (the avatars' emoji as faces), turning them over, the size tabs, one or two players
 src/ui_games.c          Home > Games: a card per mini game
 src/ui_boot_back.c      the BOOT button as Back: finds what a finger would tap (a dialog's way out, the ‹ button)
 src/sdx.c               the puzzle line format (Import puzzles, the Files preview, Send by sound): parse, pack, format; plain C, tested on a PC

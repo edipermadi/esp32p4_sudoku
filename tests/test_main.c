@@ -50,6 +50,7 @@
 #include "four_core.h"
 #include "reversi_core.h"
 #include "mines_core.h"
+#include "pairs_core.h"
 
 static int s_checks, s_failed;
 
@@ -4231,6 +4232,88 @@ static void test_mines(void)
     CHECK(mines_open(&g, m) == 0 && g.state == MINES_LOST && mines_view(&g, m) == MINES_BOOM && mines_hint(&g) == -1);
 }
 
+/**
+ * @brief Pairs (pairs_core.c): the deal, matches and misses, turns and scores, the end.
+ */
+static void test_pairs(void)
+{
+    static const int CARDS[3] = {16, 20, 30};
+    pairs_t g;
+    for (int lv = PAIRS_SMALL; lv <= PAIRS_LARGE; lv++) {
+        for (uint32_t seed = 1; seed <= 30; seed++) {
+            pairs_init(&g, (pairs_level_t)lv, 1, 150, seed * 2654435761u);
+            const int n = pairs_cards(&g);
+            CHECK(n == CARDS[lv] && g.found == 0 && g.moves == 0 && !is_pairs_done(&g));
+            int count[256] = {0};
+            for (int i = 0; i < n; i++) {
+                CHECK(g.face[i] < 150 && g.owner[i] == -1 && !is_pairs_up(&g, i));
+                count[g.face[i]]++;
+            }
+            int pairs = 0;
+            for (int f = 0; f < 256; f++) {
+                CHECK(count[f] == 0 || count[f] == 2);     /* every face on exactly two cards */
+                pairs += count[f] == 2;
+            }
+            CHECK(pairs == n / 2);
+            /* a perfect memory: each card's partner found by looking; no misses, n/2 moves */
+            for (int i = 0; i < n; i++) {
+                if (g.owner[i] >= 0) {
+                    continue;
+                }
+                int j = i + 1;
+                while (g.face[j] != g.face[i]) {
+                    j++;
+                }
+                CHECK(pairs_flip(&g, i) == PAIRS_FIRST && pairs_flip(&g, i) == PAIRS_NONE);   /* (up already) */
+                CHECK(pairs_flip(&g, j) == PAIRS_MATCH && is_pairs_up(&g, i) && is_pairs_up(&g, j));
+            }
+            CHECK(is_pairs_done(&g) && g.moves == n / 2 && g.found == n / 2 && pairs_flip(&g, 0) == PAIRS_NONE);
+        }
+    }
+    /* a small pool still deals (it's raised to the pairs needed); the same seed deals the same */
+    pairs_t h;
+    pairs_init(&g, PAIRS_LARGE, 1, 3, 77);
+    pairs_init(&h, PAIRS_LARGE, 1, 3, 77);
+    CHECK(!memcmp(&g, &h, sizeof(g)));
+
+    /* two players: a miss stays up, then turns back at the next card and the turn passes; a match scores
+     * and plays again */
+    pairs_init(&g, PAIRS_SMALL, 2, 50, 9);
+    int a = 0, b = 1;
+    while (g.face[b] == g.face[a]) {
+        b++;
+    }
+    CHECK(g.turn == 0 && pairs_flip(&g, a) == PAIRS_FIRST && pairs_flip(&g, b) == PAIRS_MISS);
+    CHECK(is_pairs_up(&g, a) && is_pairs_up(&g, b) && g.moves == 1 && g.turn == 0);
+    int c = 0;
+    while (c == a || c == b) {
+        c++;
+    }
+    CHECK(pairs_flip(&g, c) == PAIRS_FIRST && g.turn == 1 && !is_pairs_up(&g, a) && !is_pairs_up(&g, b));
+    int d = 0;
+    while (d == c || g.face[d] != g.face[c]) {
+        d++;
+    }
+    CHECK(pairs_flip(&g, d) == PAIRS_MATCH && g.turn == 1 && g.score[1] == 1 && g.owner[c] == 1 && g.owner[d] == 1);
+    CHECK(!pairs_hide(&g));                         /* (a match: nothing to turn back) */
+    /* the miss turned back by pairs_hide() too */
+    pairs_flip(&g, a);
+    CHECK(pairs_flip(&g, b) == PAIRS_MISS && pairs_hide(&g) && g.turn == 0 && !is_pairs_up(&g, a));
+    /* the rest played out for player 0: who wins is the score's */
+    for (int i = 0; i < 16; i++) {
+        if (g.owner[i] >= 0) {
+            continue;
+        }
+        int j = i + 1;
+        while (g.face[j] != g.face[i]) {
+            j++;
+        }
+        pairs_flip(&g, i);
+        CHECK(pairs_flip(&g, j) == PAIRS_MATCH);
+    }
+    CHECK(is_pairs_done(&g) && g.score[0] == 7 && g.score[1] == 1 && pairs_winner(&g) == 0);
+}
+
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
@@ -4259,6 +4342,7 @@ int main(int argc, char **argv)
         {"four in a row", test_four},
         {"reversi", test_reversi},
         {"mines", test_mines},
+        {"pairs", test_pairs},
     };
     sudoku_geom_init();
     int failed_tests = 0;

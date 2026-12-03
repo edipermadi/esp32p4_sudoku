@@ -8,10 +8,13 @@
 #include "ui_four.h"
 #include "ui_reversi.h"
 #include "ui_mines.h"
+#include "ui_pairs.h"
+#include "avatar_store.h"
 
 static lv_obj_t *s_four_sub;            /**< Four in a row's card's second line */
 static lv_obj_t *s_reversi_sub;         /**< Reversi's */
 static lv_obj_t *s_mines_sub;           /**< Mines' */
+static lv_obj_t *s_pairs_sub;           /**< Pairs' */
 
 /**
  * @brief A disc drawn on a card (its icon: a red and a yellow one, overlapping).
@@ -66,7 +69,7 @@ static lv_obj_t *card(lv_obj_t *scr, int y, const char *name, lv_color_t c0, lv_
 
 /* (documented in ui_games.h) */
 void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb, lv_event_cb_t reversi_cb,
-                     lv_event_cb_t mines_cb)
+                     lv_event_cb_t mines_cb, lv_event_cb_t pairs_cb)
 {
     make_btn(scr, 12, 10, 120, 52, LV_SYMBOL_LEFT "  Back", &lv_font_montserrat_18, back_cb, NULL);
     lv_obj_t *t = make_label(scr, &lv_font_montserrat_28, C_TEXT);
@@ -89,6 +92,24 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb
         lv_obj_set_size(tile, 40, 40);
         lv_obj_align(tile, LV_ALIGN_LEFT_MID, 14 + i * 46, 0);   /* side by side, not overlapping as discs do */
     }
+    s_pairs_sub = card(scr, 450, "Pairs", C_ACCENT, C_CARD2, C_CARD, pairs_cb);
+    lv_obj_t *pb = lv_obj_get_parent(s_pairs_sub);          /* its icon: a card face down, one face up */
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *tile = lv_obj_get_child(pb, i);
+        lv_obj_set_scrollable(tile, false);
+        lv_obj_set_style_radius(tile, 8, 0);
+        lv_obj_set_style_border_width(tile, 0, 0);
+        lv_obj_set_size(tile, 40, 40);
+        lv_obj_align(tile, LV_ALIGN_LEFT_MID, 14 + i * 46, 0);
+    }
+    lv_obj_t *q = make_label(lv_obj_get_child(pb, 0), &lv_font_montserrat_24, lv_color_white());
+    lv_label_set_text(q, "?");
+    lv_obj_center(q);
+    if (is_avatars_ready()) {
+        lv_obj_t *im = lv_image_create(lv_obj_get_child(pb, 1));
+        lv_image_set_src(im, avatar_image(avatar_group_first(2)));   /* (the animals' first) */
+        lv_obj_center(im);
+    }
 
     lv_obj_t *foot = make_wrap_text(scr, &lv_font_montserrat_16, C_MUTED,
                                     "Just for fun: nothing is kept, no statistics or trophies. A game left half-played "
@@ -106,6 +127,11 @@ void games_ui_refresh(void)
         lv_label_set_text(s_four_sub, is_four_in_progress()
                           ? "A game in progress: tap to carry on"
                           : "Four in a line wins: two players, or against the board");
+    }
+    if (s_pairs_sub) {
+        lv_label_set_text(s_pairs_sub, is_pairs_in_progress()
+                          ? "A game in progress: tap to carry on"
+                          : "Find the matching emoji: alone, or two taking turns");
     }
     if (s_mines_sub) {
         lv_label_set_text(s_mines_sub, is_mines_in_progress()

@@ -366,7 +366,7 @@ void build_home(void)
     lv_obj_t *games_sub = NULL;
     lv_obj_t *gb = home_btn(menu, SYMBOL_GAMEPAD "  Games", games_open_cb, &games_sub);   /* ui_games.c */
     lv_obj_set_style_text_font(lv_obj_get_child(gb, 0), &font_icons_24, 0);
-    lv_label_set_text(games_sub, "Four in a row, Reversi, Mines");
+    lv_label_set_text(games_sub, "Reversi, Mines, Pairs and more");
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
@@ -573,6 +573,13 @@ void mines_open_cb(lv_event_t *e)
 {
     lv_screen_load(screen_mines());
     mines_ui_set_shown(true);
+}
+
+/* (documented in ui_internal.h) */
+void pairs_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_pairs());
+    pairs_ui_set_shown(true);
 }
 
 /* ---- accessors: the other UI files reach this file's state through these */
