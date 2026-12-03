@@ -363,6 +363,10 @@ void build_home(void)
     lv_obj_set_style_text_font(lv_obj_get_child(sb, 0), &font_icons_24, 0);
     home_btn(menu, LV_SYMBOL_DIRECTORY "  Files", files_open_cb, NULL);              /* the microSD card */
     home_btn(menu, LV_SYMBOL_AUDIO "  Sounds", ambient_open_cb, &h_sounds_sub);      /* rain, wind ...: ui_ambient.c */
+    lv_obj_t *games_sub = NULL;
+    lv_obj_t *gb = home_btn(menu, SYMBOL_GAMEPAD "  Games", games_open_cb, &games_sub);   /* ui_games.c */
+    lv_obj_set_style_text_font(lv_obj_get_child(gb, 0), &font_icons_24, 0);
+    lv_label_set_text(games_sub, "Four in a row");
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
@@ -541,6 +545,20 @@ void ambient_open_cb(lv_event_t *e)
 {
     lv_screen_load(screen_ambient());
     ambient_ui_set_shown(true);
+}
+
+/* (documented in ui_internal.h) */
+void games_open_cb(lv_event_t *e)
+{
+    games_ui_refresh();
+    lv_screen_load(screen_games());
+}
+
+/* (documented in ui_internal.h) */
+void four_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_four());
+    four_ui_set_shown(true);
 }
 
 /* ---- accessors: the other UI files reach this file's state through these */

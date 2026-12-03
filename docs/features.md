@@ -10,7 +10,7 @@ Everything the game does, by topic. Saving, the microSD card and maintenance are
 | [Playing a game](features-game.md) | The game screen: notes, digit-first, cell colours, undo/redo, Auto, Fill, the mistake check, the timer, hints, the tour, Share, no-notes, left-handed, digit size, time attack, screenshots |
 | [Players & progress](features-progress.md) | Players, colours and emoji avatars, statistics, the progress chart, mistake insights, history, trophies and leaderboards, head-to-head, replays, MP4 videos, CSV export |
 | [Achievements](achievements.md) | All 40 achievements on the Trophies screen: what each asks for, its goal and its key |
-| [Home, settings & system](features-settings.md) | The home screen, Settings, dark/night/colour-blind modes, accent colours, lock screen and screen saver, sound effects, Gibberlink, Wi-Fi and time zone, Files, Sounds (ambient sounds), the picture and video viewer, the system monitor |
+| [Home, settings & system](features-settings.md) | The home screen, Settings, dark/night/colour-blind modes, accent colours, lock screen and screen saver, sound effects, Gibberlink, Wi-Fi and time zone, Files, Sounds (ambient sounds), the picture and video viewer, the system monitor, Games (Four in a row) |
 
 | **Home** | **Puzzles** | **Game** |
 |---|---|---|

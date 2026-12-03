@@ -1,6 +1,6 @@
 /**
  * @file ui_screens.c
- * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds).
+ * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games, Four in a row).
  */
 #include "ui_settings.h"
 
@@ -8,6 +8,8 @@
 static void sysmon_back_cb(lv_event_t *e);
 static void files_back_cb(lv_event_t *e);
 static void ambient_back_cb(lv_event_t *e);
+static void games_back_cb(lv_event_t *e);
+static void four_back_cb(lv_event_t *e);
 
 static bool s_dark = true;                          /**< the dark look is on (dark mode, or night mode now) */
 static lv_obj_t *scr_home;                          /**< the Home screen */
@@ -21,6 +23,8 @@ static lv_obj_t *scr_game;                          /**< the game screen */
 static lv_obj_t *scr_sysmon;                        /**< the system monitor screen */
 static lv_obj_t *scr_files;                         /**< the file browser screen */
 static lv_obj_t *scr_ambient;                       /**< the Sounds screen */
+static lv_obj_t *scr_games;                         /**< the Games screen */
+static lv_obj_t *scr_four;                          /**< the Four in a row screen */
 
 /**
  * @brief The system monitor's back button: Home.
@@ -59,6 +63,43 @@ void build_ambient(void)
 {
     scr_ambient = make_screen();
     ambient_ui_create(scr_ambient, ambient_back_cb);
+}
+
+/**
+ * @brief The Games screen's back button: Home.
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void games_back_cb(lv_event_t *e)
+{
+    show_home();
+}
+
+/**
+ * @brief Builds the Games screen (ui_games.c).
+ */
+void build_games(void)
+{
+    scr_games = make_screen();
+    games_ui_create(scr_games, games_back_cb, four_open_cb);
+}
+
+/**
+ * @brief Four in a row's back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void four_back_cb(lv_event_t *e)
+{
+    four_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Four in a row screen (ui_four.c).
+ */
+void build_four(void)
+{
+    scr_four = make_screen();
+    four_ui_create(scr_four, four_back_cb);
 }
 
 /**
@@ -106,7 +147,7 @@ void apply_theme(bool dark)
     lv_obj_t *old_home = scr_home, *old_list = scr_list, *old_settings = scr_settings, *old_game = scr_game;
     lv_obj_t *old_stats = scr_stats, *old_wifi = scr_wifi, *old_profile = scr_profile, *old_history = scr_history;
     lv_obj_t *old_plays = screen_plays(), *old_trophy = screen_trophy(), *old_sysmon = scr_sysmon, *old_files = scr_files;
-    lv_obj_t *old_ambient = scr_ambient;
+    lv_obj_t *old_ambient = scr_ambient, *old_games = scr_games, *old_four = scr_four;
     lv_obj_t *act = lv_screen_active();
 
     build_game();
@@ -135,6 +176,10 @@ void apply_theme(bool dark)
     splash_built(12);
     build_ambient();
     splash_built(13);
+    build_games();
+    splash_built(14);
+    build_four();
+    splash_built(15);
     if (game_id() != STORE_NO_GAME) {
         lv_obj_set_state(game_notes_btn(), LV_STATE_CHECKED, is_game_notes_mode());
         lv_obj_set_hidden(game_pause_ovl(), !is_game_paused());
@@ -145,13 +190,15 @@ void apply_theme(bool dark)
     refresh_list();
     refresh_home();
     refresh_stats();
-    splash_built(14);
+    splash_built(16);
     lv_obj_t *to = act && act == old_game     ? scr_game
                    : act && act == old_stats    ? scr_stats
                    : act && act == old_wifi     ? scr_wifi
                    : act && act == old_sysmon   ? scr_sysmon
                    : act && act == old_files    ? scr_files
                    : act && act == old_ambient  ? scr_ambient
+                   : act && act == old_games    ? scr_games
+                   : act && act == old_four     ? scr_four
                    : act && act == old_profile  ? scr_profile
                    : act && act == old_history  ? scr_history
                    : act && act == old_plays    ? screen_plays()
@@ -168,6 +215,9 @@ void apply_theme(bool dark)
     }
     if (to == scr_ambient) {
         ambient_ui_set_shown(true);                 /* (its timer: the rebuilt tiles follow the sounds) */
+    }
+    if (to == scr_four) {
+        four_ui_set_shown(true);                    /* (its timer: the board's moves) */
     }
 
     /* the old screens may be running this very event: delete them later */
@@ -194,6 +244,12 @@ void apply_theme(bool dark)
     }
     if (old_ambient) {
         lv_obj_delete_async(old_ambient);
+    }
+    if (old_games) {
+        lv_obj_delete_async(old_games);
+    }
+    if (old_four) {
+        lv_obj_delete_async(old_four);
     }
     if (old_profile) {
         lv_obj_delete_async(old_profile);
@@ -266,5 +322,11 @@ lv_obj_t *screen_files(void) { return scr_files; }
 
 /** @return the Sounds screen */
 lv_obj_t *screen_ambient(void) { return scr_ambient; }
+
+/** @return the Games screen */
+lv_obj_t *screen_games(void) { return scr_games; }
+
+/** @return the Four in a row screen */
+lv_obj_t *screen_four(void) { return scr_four; }
 /* (documented in ui_settings.h) */
 void screen_set_settings(lv_obj_t *v) { scr_settings = v; }

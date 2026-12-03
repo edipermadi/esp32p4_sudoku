@@ -58,6 +58,7 @@ The parts of the firmware that are plain C run on a PC too: `make -C tests` buil
 | layout texts and .sdx | each variant's layout to text and back, and whole puzzles through an `.sdx` line both ways (plain and packed givens) |
 | .sdx edge cases | `.sdm` lines, names and numbers, bad lines rejected, packed runs of empty cells, a Classic puzzle in one Send-by-sound part |
 | hints | the hint engine walks puzzles of several variants to their solution, a right digit at every step |
+| four in a row | Games → Four in a row's rules (wins across, up and both slants, no wrapping between columns, full columns, draws, Undo), and the board's player: it takes a win and blocks one, Hard keeps to its node budget, and each level beats the one below |
 
 `make -C tests examples` remakes [`docs/variant-examples.sdx`](variant-examples.sdx), the example puzzles of the [variant pages](variants/README.md) (`tools/variant_examples.c`: one puzzle per variant whose first steps need its own rule, and those steps printed with their reasons; `tests/variant_examples - kropki` prints one variant). Each page's screenshot is that puzzle opened from Puzzles → Imported → variant-examples after importing the file: `python3 tools/variant_shots.py --port /dev/ttyACM1` takes all 20 (or `... kropki 18` some), closing a rules card if one pops up; Imported must open on that collection (the first one there, or the one shown last). `python3 tools/walkthrough.py --all` (or `... kropki`) solves each page's example to the end, one single at a time (`tests/variant_examples --json`: every ruled-out cell or digit with its reason, down to the variant's rule, from `sudoku_fits_why()`), draws a picture per step with PIL (no board needed; the board's layout as on the device: regions, tints, cages, marks, thermometers, circles, sums) into `docs/screenshots/variants/<page>-walkthrough/`, and writes the steps into the page between its `<!-- walkthrough -->` markers (a "The whole puzzle, step by step" section, added at the end the first time).
 
@@ -419,13 +420,16 @@ src/sfx.c               sound effects: note tables + 4-voice mixer task (Home > 
 src/ambient_core.c      Home > Sounds without LVGL: the loops read from flash into PSRAM, the decoder task, the mix
 src/ambient_install_core.c  Home > Sounds' loops installed from the card (sounds.bin into their partition, checked)
 src/ui_ambient.c        Home > Sounds: the tiles, the volume dialog, Play / Pause, the credits
+src/four_core.c         Games > Four in a row without LVGL: bitboards, the rules, the board's player (negamax, alpha-beta, a node budget); plain C, tested on a PC
+src/ui_four.c           Games > Four in a row: the board, the falling disc, the opponent tabs, Undo, New game; the board's search in a task
+src/ui_games.c          Home > Games: a card per mini game
 src/ui_boot_back.c      the BOOT button as Back: finds what a finger would tap (a dialog's way out, the ‹ button)
 src/sdx.c               the puzzle line format (Import puzzles, the Files preview, Send by sound): parse, pack, format; plain C, tested on a PC
 src/import_parse.c      the other puzzle files imported (a puzzle per line, OpenSudoku's XML); plain C, tested on a PC
 src/gen_*.c             the puzzle generator (gen_internal.h, split by what it does: gen_geometry.c boards, gen_texts.c the layouts as text, gen_solver.c the rules and search, gen_grade.c the techniques, gen_make.c generating, gen_regions.c Jigsaw regions and Killer cages, gen_lines.c the line variants' lines, gen_hints.c hints), for the variants (Classic, X-Sudoku, Hyper, Jigsaw, Killer, Mini 6x6, Kids 4x4, Anti-Knight, Anti-King, Even-Odd, Consecutive, Non-Consecutive, Disjoint Groups, Asterisk, Kropki, XV, Greater-Than, Quadruple, Arrow, Renban, German Whispers, Skyscraper, Little Killer, Thermo, Sandwich): generator, grader, solver (Fill) and hints
 src/puzzles.h           puzzle access (unpack, collection lookup)
 src/puzzles_data.c      generated puzzle data
-src/fonts/              Montserrat 44 and 52 px digits / 36 px timer / 12 px Mathrax clues, FontAwesome person, calendar, info, trophy, lock, star, chart, lightbulb, QR code, camera, vertical-dots (menu), undo, redo and 3x3-grid (the Built-in tab) icons at 24/20 px (lv_font_conv)
+src/fonts/              Montserrat 44 and 52 px digits / 36 px timer / 12 px Mathrax clues, FontAwesome person, calendar, info, trophy, lock, star, chart, lightbulb, QR code, camera, vertical-dots (menu), undo, redo, 3x3-grid (the Built-in tab) and gamepad (Games) icons at 24/20 px (lv_font_conv)
 src/avatars.c           the players' avatars: their groups (generated); the pixels are extras/avatars.bin (7 MB)
 src/avatar_store.c      the avatars from their flash partitions (the emoji mapped; their skin tones read into PSRAM), installing them from the card
 src/avatar_tones.c      the avatars' skin-tone versions: each one's avatar and tone (generated: tools/gen_avatar_tones.py)

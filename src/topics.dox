@@ -25,6 +25,12 @@
  */
 
 /**
+ * @defgroup topic_games Games
+ * @brief Games: the mini games, nothing of them kept: the list (@ref ui_games), Four in a row's screen
+ *        (@ref ui_four) and its rules and the board's player (@ref four_core).
+ */
+
+/**
  * @defgroup topic_files Files
  * @brief Files: the screen (@ref ui_file) and its work on the microSD card (@ref files_core).
  */

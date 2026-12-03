@@ -47,6 +47,7 @@
 #include "saver_ripple_core.h"
 #include "saver_ising_core.h"
 #include "saver_galaxy_core.h"
+#include "four_core.h"
 
 static int s_checks, s_failed;
 
@@ -3841,6 +3842,108 @@ static void test_galaxy(void)
     galaxy_free();
 }
 
+/**
+ * @brief Plays a string of columns ("3344") from an empty board, red first.
+ * @param[out] g  the game
+ * @param[in] cols  the columns, as digits
+ * @return false if a move wasn't playable
+ */
+static bool four_moves(four_t *g, const char *cols)
+{
+    four_init(g, 0);
+    for (; *cols; cols++) {
+        if (four_play(g, *cols - '0') < 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * @brief Four in a row (four_core.c): the rules, Undo, and the board's player at each level.
+ */
+static void test_four(void)
+{
+    four_t g;
+    CHECK(four_moves(&g, "") && four_turn(&g) == 0 && four_result(&g) == -1);
+    four_init(&g, 1);
+    CHECK(four_turn(&g) == 1 && four_play(&g, 0) == 0 && four_cell(&g, 0, 0) == 1 && four_turn(&g) == 0);
+
+    /* a win up, across and each way slanted; its cells marked, nothing else */
+    CHECK(four_moves(&g, "0101010") && four_result(&g) == 0);
+    CHECK(is_four_win_cell(&g, 0, 0) && is_four_win_cell(&g, 0, 3) && !is_four_win_cell(&g, 1, 0));
+    CHECK(!is_four_playable(&g, 2) && four_play(&g, 2) == -1);   /* (over: no more moves) */
+    CHECK(four_moves(&g, "0011223") && four_result(&g) == 0 && is_four_win_cell(&g, 3, 0));
+    CHECK(four_moves(&g, "01122323353") && four_result(&g) == 0);              /* slanted up, red */
+    CHECK(is_four_win_cell(&g, 0, 0) && is_four_win_cell(&g, 3, 3) && !is_four_win_cell(&g, 3, 2));
+    CHECK(four_moves(&g, "65544343313") && four_result(&g) == 0);              /* slanted down (mirrored) */
+    CHECK(four_moves(&g, "0000006") && four_play(&g, 0) == -1 && four_result(&g) == -1);   /* a full column */
+    /* no wrapping from the top of one column to the bottom of the next */
+    CHECK(four_moves(&g, "000111222333") && four_result(&g) == -1);
+
+    /* Undo puts the board back as it was */
+    four_t before;
+    CHECK(four_moves(&before, "3324"));
+    g = before;
+    CHECK(four_play(&g, 5) == 0 && four_undo(&g) == 5 && !memcmp(&g, &before, sizeof(g)));
+    four_init(&g, 0);
+    CHECK(four_undo(&g) == -1);
+
+    /* random games: a result only for four in a line or a full board, and a draw only when full */
+    uint32_t seed = 12345;
+    int draws = 0;
+    for (int k = 0; k < 300; k++) {
+        four_init(&g, k & 1);
+        while (four_result(&g) < 0) {
+            int c;
+            do {
+                seed = seed * 1103515245u + 12345u;
+                c = (int)((seed >> 16) % FOUR_COLS);
+            } while (!is_four_playable(&g, c));
+            CHECK(four_play(&g, c) >= 0);
+        }
+        CHECK(four_result(&g) != 2 || g.moves == FOUR_CELLS);
+        draws += four_result(&g) == 2;
+        int cells = 0;
+        for (int c = 0; c < FOUR_COLS; c++) {
+            for (int r = 0; r < FOUR_ROWS; r++) {
+                cells += four_cell(&g, c, r) >= 0;
+            }
+        }
+        CHECK(cells == g.moves);
+    }
+
+    /* the board's player: takes a win, blocks one, at every level but Easy's slips */
+    for (int lv = FOUR_EASY; lv <= FOUR_HARD; lv++) {
+        for (uint32_t s = 1; s <= 6; s++) {
+            CHECK(four_moves(&g, "040404") && four_best_move(&g, (four_level_t)lv, s, NULL) == 0);   /* red wins up 0 */
+            if (lv != FOUR_EASY) {
+                CHECK(four_moves(&g, "060616") && four_best_move(&g, (four_level_t)lv, s, NULL) == 6);   /* red blocks yellow's 6 */
+            }
+        }
+    }
+    CHECK(four_moves(&g, "0101010") && four_best_move(&g, FOUR_HARD, 1, NULL) == -1);
+    uint32_t nodes;
+    four_init(&g, 0);
+    CHECK(four_best_move(&g, FOUR_HARD, 7, &nodes) == 3 && nodes > 1000 && nodes < 130000);   /* the centre, in budget */
+
+    /* each level beats the one below more often than not (the same seeds: the same games every run) */
+    for (int lv = FOUR_MEDIUM; lv <= FOUR_HARD; lv++) {
+        int wins = 0, losses = 0;
+        for (int k = 0; k < 10; k++) {
+            four_init(&g, k & 1);
+            uint32_t s = 100 + (uint32_t)k;
+            while (four_result(&g) < 0) {
+                const int me = four_turn(&g);
+                four_play(&g, four_best_move(&g, (four_level_t)(me ? lv - 1 : lv), s += 7919, NULL));
+            }
+            wins += four_result(&g) == 0;
+            losses += four_result(&g) == 1;
+        }
+        CHECK(wins >= 6 && wins > losses);
+    }
+}
+
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
@@ -3866,6 +3969,7 @@ int main(int argc, char **argv)
         {"water ripples (screen saver)", test_ripple},
         {"galaxy collision (screen saver)", test_galaxy},
         {"Ising magnet (screen saver)", test_ising},
+        {"four in a row", test_four},
     };
     sudoku_geom_init();
     int failed_tests = 0;

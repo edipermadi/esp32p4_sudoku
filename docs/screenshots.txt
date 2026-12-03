@@ -227,6 +227,36 @@ shot docs/screenshots/sounds.png
 tap 72 36                   # Back to Home
 wait 800
 expect home2
+tap 206 448                 # Games
+wait 800
+expect games
+shot docs/screenshots/games.png
+tap 360 139                 # Four in a row (2 players: a game played to yellow's four up column 2)
+wait 800
+expect four
+tap 360 450
+wait 900
+tap 276 450
+wait 900
+tap 360 450
+wait 900
+tap 276 450
+wait 900
+tap 444 450
+wait 900
+tap 276 450
+wait 900
+tap 528 450
+wait 900
+tap 276 450
+wait 1200
+shot docs/screenshots/four.png
+tap 72 36                   # Back to Games, then Home
+wait 800
+expect games
+tap 72 36
+wait 800
+expect home2
 tap 206 260                 # Settings (opens on Network; the network's name is hidden there)
 wait 800
 # the time zone is blurred: it says where the board is
