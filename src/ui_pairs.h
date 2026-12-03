@@ -16,7 +16,7 @@ extern "C" {
  * @ingroup topic_games
  * @brief Cards face down; a tap turns one over (a short turn-over animation). Two that match stay up; two
  *        that differ turn back after a moment, or at the next tap. Tabs pick the size (4 x 4, 5 x 4,
- *        6 x 5); the person button switches between one player (counting moves) and two taking turns (a
+ *        6 x 5, 8 x 6); the person button switches between one player (counting moves) and two taking turns (a
  *        match plays again; the most pairs wins). Each game's faces are emoji of one group, taking turns:
  *        animals, food, faces, activities, travel (with no emoji in the flash, coloured symbols). Nothing
  *        is kept: the game stays in RAM only. The rules: @ref pairs_core.
