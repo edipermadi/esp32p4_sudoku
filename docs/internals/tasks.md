@@ -12,7 +12,7 @@ Everything on screen runs in one place: Arduino's `loop()` task on **core 1**, w
 
 | Task | Started by | Core | Prio | Stack | Lives | What it does |
 |---|---|---|---|---|---|---|
-| `loopTask` (Arduino) | the core | 1 | 1 | 16 KB | always | `loop()`: LVGL and every screen, devctl, Gibberlink's commands, the avatar install's steps |
+| `loopTask` (Arduino) | the core | 1 | 1 | 16 KB | always | `loop()`: LVGL and every screen, devctl, Gibberlink's commands, the installs from the card (avatars, Sounds) step by step |
 | `stats_db` | `stats_db_start()` | 0 | 3 | 16 KB | always | all SQL on `sudoku.db`, one command at a time from a queue |
 | `wifi_mgr` | `wifi_mgr_start()` | any | 3 | | always | the Wi-Fi station: scanning, connecting, NTP |
 | `sfx` | `sfx_init()` | 0 | 5 | 4 KB | always | mixes the sound effects, PCM clips and Home → Sounds' loops into the speaker |
@@ -30,6 +30,7 @@ Everything on screen runs in one place: Arduino's `loop()` task on **core 1**, w
 | `sd_card` | Settings > Data > Format, card probe | 0 | 4 | 8 KB | one job | probes or formats the card |
 | `fwupdate` | Settings > Data > Firmware update | 0 | 3 | 8 KB | one update | writes `update.bin` into the other app slot |
 | `avatars` | avatars.bin on the card | 0 | 1 | 4 KB | one install | writes the avatars' partition |
+| `sounds` | sounds.bin on the card | 0 | 1 | 4 KB | one install | writes Sounds' partition, checks it, reads it into PSRAM |
 | `sysmon_tasks`, `sysmon_sd` | System monitor | 0 | 2 | 3–4 KB | while shown / one count | the task list; the card's free space |
 
 `WORKER_CORE` (`src/ui_internal.h`) and `SETTINGS_TASK_CORE` (`src/settings_core.h`) are both 0. Besides these, ESP-IDF runs its own (Wi-Fi's ESP-Hosted link, lwIP, TinyUSB for the USB drive, the timers), and the display's DMA interrupts are served on core 1.

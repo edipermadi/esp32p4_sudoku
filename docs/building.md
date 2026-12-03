@@ -35,7 +35,7 @@
 
    They stay through uploads and firmware updates. Only "Erase All Flash" or a newer avatar set (`tools/gen_avatars.py` changes `AVATAR_CRC`, `tools/gen_avatar_tones.py` the tones' CRC) needs them again. The release files and the web flasher write them already.
 
-   **Once per board too: the sounds.** Home → Sounds' loops (`extras/sounds.bin`, 4 MB) have a partition of their own as well: `make sounds` writes it (`write-flash 0x1800000 extras/sounds.bin`). Without it the Sounds screen says they aren't flashed. A board on the older partition table (without `sounds`) gets it only from a USB flash (`make upload` writes the new table), not from a firmware update from the card. `python3 tools/ambient_sounds.py` remakes the file from Blanket's sounds.
+   **Once per board too: the sounds.** Home → Sounds' loops (`extras/sounds.bin`, 4 MB) have a partition of their own as well: `make sounds` writes it (`write-flash 0x1800000 extras/sounds.bin`), or copy `extras/sounds.bin` to the microSD card's root and restart: the board installs it by itself ("Installed the sounds."), as it does the avatars. Without it the Sounds screen says how to get them. A board on the older partition table (without `sounds`) gets it only from a USB flash (`make upload` writes the new table), not from a firmware update from the card. `python3 tools/ambient_sounds.py` remakes the file from Blanket's sounds.
 
    **Boards flashed before the skin tones** have the older partition table, without `avatars_hi`: a firmware update from the card can't change that, so flash the board over USB once (`make upload` writes the new table), then add `avatar_tones.bin` as above.
 

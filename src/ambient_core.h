@@ -7,6 +7,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include "bsp/bsp_board.h"
+#include "esp_partition.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -46,6 +47,16 @@ extern "C" {
 #define AMBIENT_DIR   BSP_SD_MOUNT_POINT "/sounds"         /**< where their icons are, on the card */
 #define AMBIENT_VOL_DEFAULT 60                             /**< a sound's volume until it's moved, % */
 #define AMBIENT_ICON  40                                   /**< an icon file's side, px (`AMBIENT_DIR/<key>.a8`) */
+#define AMBIENT_PACK_HEADER 20                             /**< the image's header, version 2: magic, version, count, size, CRC */
+
+/** @brief An image's header (tools/ambient_sounds.py): the "sounds" partition's, or a sounds.bin's. */
+typedef struct {
+    uint32_t version;                                      /**< 1 (no size, no CRC) or 2 */
+    uint32_t count;                                        /**< sounds in its table */
+    uint32_t header;                                       /**< the header's bytes: 12 (version 1) or 20 */
+    uint32_t size;                                         /**< the image's bytes (version 2; 0: version 1) */
+    uint32_t crc;                                          /**< CRC-32 of the bytes after the header (version 2) */
+} ambient_pack_t;
 
 /** @brief A sound: its key and what the screen calls it. */
 typedef struct {
@@ -60,9 +71,27 @@ typedef struct {
  */
 const ambient_sound_t *ambient_sound(int i);
 /**
- * @brief Reads the sounds from the flash into PSRAM (once, at start-up, before the panel is lit).
+ * @brief Reads the sounds from the flash into PSRAM, checked against their CRC (version 2): at start-up, before
+ *        the panel is lit, and after an install (ambient_install_core.c; the screen dark). Nothing if they're in.
  */
 void ambient_load(void);
+/**
+ * @brief The sounds are in PSRAM, ready to play (ambient_load() found them in the flash).
+ * @return true if so
+ */
+bool is_ambient_flashed(void);
+/**
+ * @brief The "sounds" partition.
+ * @return it, or NULL (an older partition table: flash over USB)
+ */
+const esp_partition_t *ambient_partition(void);
+/**
+ * @brief Reads an image's header.
+ * @param[in] h  its first AMBIENT_PACK_HEADER bytes
+ * @param[out] out  gets what it says
+ * @return false: not a sounds image this firmware reads
+ */
+bool ambient_pack_header(const uint8_t *h, ambient_pack_t *out);
 /**
  * @brief Starts the reader task (once, at start-up, after sfx_init()).
  */
@@ -128,7 +157,8 @@ uint8_t ambient_master(void);
  */
 void ambient_play(bool on);
 /**
- * @brief Pauses the mix slowly: every sound fades out over ms (the screen turning off). Playing again
+ * @brief Pauses the mix slowly: every sound fades out over ms (the screen turning off, with a saver other
+ *        than Dark). Playing again
  *        fades in quickly, as usual.
  * @param[in] ms  how long the fade takes
  */

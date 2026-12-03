@@ -18,7 +18,9 @@ docs/features-settings.md), and with ffmpeg makes each one:
   only (-application lowdelay): cheaper to decode than the SILK + CELT hybrid "audio" picks, and as
   good for these noise-like sounds.
 
-sounds.bin (src/ambient_core.c reads it): a header, "SNDP", version 1, how many sounds; then
+sounds.bin (src/ambient_core.c reads it): a 20-byte header, "SNDP", version 2, how many sounds, the image's
+size, and the CRC-32 of everything after the header (zlib's; the board checks it at start-up and when it
+installs the file from the card, src/ambient_install_core.c); then
 per sound 32 bytes: its key (8 bytes, NUL-padded), where its packets start and how many bytes
 they take (from the image's start), its length in samples at 24 kHz, the decoder's pre-skip
 (samples at 24 kHz to drop after a reset; 2 bytes, then 2 spare), how many packets, and 4 spare
@@ -44,6 +46,7 @@ import struct
 import subprocess
 import sys
 import urllib.request
+import zlib
 
 BASE = "https://raw.githubusercontent.com/rafaelmardojai/blanket/master/data/resources/sounds/"
 ICON_BASE = ("https://raw.githubusercontent.com/rafaelmardojai/blanket/master/data/resources/icons/"
@@ -161,18 +164,22 @@ def encode_opus(a):
     return packets[2:], preskip48 * RATE // 48000   # (OpusHead and OpusTags first)
 
 
+HEADER = 20             # "SNDP", version, count, size, CRC
+
+
 def pack(sounds, path):
     """The flash image: sounds is [(key, samples, preskip, packets)]."""
-    hdr = b"SNDP" + struct.pack("<II", 1, len(sounds))
-    data_at = len(hdr) + 32 * len(sounds)
+    data_at = HEADER + 32 * len(sounds)
     table, blobs = b"", b""
     for key, samples, preskip, packets in sounds:
         blob = b"".join(struct.pack("<H", len(k)) + k for k in packets)
         table += struct.pack("<8sIIIHHI4x", key.encode(), data_at + len(blobs), len(blob), samples, preskip, 0,
                              len(packets))
         blobs += blob
+    body = table + blobs
+    hdr = b"SNDP" + struct.pack("<IIII", 2, len(sounds), HEADER + len(body), zlib.crc32(body))
     with open(path, "wb") as f:
-        f.write(hdr + table + blobs)
+        f.write(hdr + body)
 
 
 def main():
@@ -201,7 +208,8 @@ def main():
         if make_icon(svg, os.path.join(args.icons, name + ".a8")):
             icons.append(name)
     pack(sounds, args.out)
-    print("%s: %d sounds, %.2f MB (make sounds flashes it); %d icons in %s" %
+    print("%s: %d sounds, %.2f MB (make sounds flashes it, or the board installs it from the card's root); "
+          "%d icons in %s" %
           (args.out, len(sounds), os.path.getsize(args.out) / 1e6, len(icons), args.icons))
     if args.port:
         here = os.path.dirname(os.path.abspath(__file__))

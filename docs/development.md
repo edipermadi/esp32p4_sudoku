@@ -417,6 +417,7 @@ src/timezones.c         IANA time zone names -> POSIX TZ rules
 src/ui_palette.h        light/dark colour schemes shared by the UI files
 src/sfx.c               sound effects: note tables + 4-voice mixer task (Home > Sounds mixed in first)
 src/ambient_core.c      Home > Sounds without LVGL: the loops read from flash into PSRAM, the decoder task, the mix
+src/ambient_install_core.c  Home > Sounds' loops installed from the card (sounds.bin into their partition, checked)
 src/ui_ambient.c        Home > Sounds: the tiles, the volume dialog, Play / Pause, the credits
 src/ui_boot_back.c      the BOOT button as Back: finds what a finger would tap (a dialog's way out, the ‹ button)
 src/sdx.c               the puzzle line format (Import puzzles, the Files preview, Send by sound): parse, pack, format; plain C, tested on a PC

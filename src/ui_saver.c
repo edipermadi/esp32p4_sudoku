@@ -233,7 +233,8 @@ static void saver_show(uint8_t mode)
 
 /**
  * @brief The screen off: the game paused, the lock screen (if on) under a black cover, then a saver at
- *        full speed (for "Screen saver for" minutes); or dark at once, saving power.
+ *        full speed (for "Screen saver for" minutes); or dark at once, saving power. Home > Sounds fades out
+ *        and pauses, unless the saver chosen is Dark: then it plays on.
  * @param[in] lock_now  the lock button on Home: locked even with the lock Off, and dark at once
  * @param[in] mode  store_saver_t to show, or -1 for the one chosen in Settings
  */
@@ -243,7 +244,9 @@ static void saver_sleep(bool lock_now, int mode)
         set_paused(true);   /* stops the clock, hides the board, saves the game */
     }
     ui_lock_show(lock_now);                /* (if on) under the black cover: what the waking tap shows */
-    ambient_fade_out(3000);                /* Home > Sounds: fades out over 3 s, then paused (Play again after) */
+    if ((mode >= 0 ? mode : store_saver_mode()) != SAVER_MODE_DARK) {
+        ambient_fade_out(3000);            /* Home > Sounds: fades out over 3 s, then paused (Play again after) */
+    }                                      /* (the Dark saver chosen: they play on, to fall asleep to) */
     s_saver = lv_obj_create(lv_layer_sys());
     lv_obj_remove_style_all(s_saver);
     lv_obj_set_size(s_saver, LV_PCT(100), LV_PCT(100));

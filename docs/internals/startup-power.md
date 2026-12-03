@@ -27,7 +27,7 @@ What happens from power-on to the Home screen, and back down: the screen saver, 
    6. sound, Gibberlink, volume, brightness, the time zone, the screen timeout and the collection last shown, from the settings;
    7. **every screen built** (`apply_theme()`, the line naming each one), the start-up screen deleted;
    8. **the UI's timers**: the game clock (200 ms), the screen saver and Home's clock (1 s), night mode (20 s), the database poll (100 ms), the BOOT button as Back (20 ms, `ui_boot_back.c`).
-9. `loop()` starts: LVGL, devctl, Gibberlink's commands, the avatar install, each pass. It waits 1–20 ms between passes (50 ms while the screen is dark).
+9. `loop()` starts: LVGL, devctl, Gibberlink's commands, the installs from the card (avatars, their skin tones, Sounds' loops: whatever the flash lacks and the card has), each pass. It waits 1–20 ms between passes (50 ms while the screen is dark).
 
 Without a card the game starts on defaults and keeps everything in RAM until power-off; the Solved dialog and Settings say so.
 

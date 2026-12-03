@@ -35,7 +35,7 @@ Tuning the sounds: [Development](../development.md#tuning-the-sounds).
 
 - **The loops**: 14 mono Opus streams at 24 kHz in the `sounds` flash partition (`extras/sounds.bin`, made by `tools/ambient_sounds.py`: a header, a table of sounds, each sound's packets with a 2-byte length). `ambient_load()` reads the whole image into PSRAM at start-up, before the panel lights (the partition is past 16 MiB).
 - **Decoding**: the `ambient` task (core 0) decodes each playing sound with libopus (`src/opus/`, fixed point, CELT-only streams) into a ring of 1.4 s, 0.7 s at a time: libopus runs from flash, and smaller batches let the screen's drawing push its code out of the cache (0.2 s cost 3x). At a sound's end it resets the decoder and drops the pre-skip again, so the loop is sample-exact.
-- **Mixing**: the `sfx` task calls `ambient_mix()` first for every 10 ms chunk, then adds the effects. Each sound ramps to its level (the mix volume squared times its own, squared: even steps to the ear) over 0.3 s, so nothing clicks; a sound faded out hands its ring back. The screen turning off fades the mix out over 3 s (`ambient_fade_out()`), then it is paused.
+- **Mixing**: the `sfx` task calls `ambient_mix()` first for every 10 ms chunk, then adds the effects. Each sound ramps to its level (the mix volume squared times its own, squared: even steps to the ear) over 0.3 s, so nothing clicks; a sound faded out hands its ring back. The screen turning off fades the mix out over 3 s (`ambient_fade_out()`), then it is paused; with the Dark screen saver chosen it plays on (the CPU at 180 MHz then, in power save).
 - **Checking it**: devctl `sounds` prints underruns, the task's CPU time and its stack left.
 
 ## Gibberlink: commands by sound

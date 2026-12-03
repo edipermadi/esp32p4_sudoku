@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include "esp_heap_caps.h"
 #include "esp_partition.h"
+#include "esp_rom_crc.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
@@ -26,7 +27,6 @@
 #define FADE_S      0.3f                    /**< fading a sound in or out, s (ambient_fade_out(): longer) */
 #define PERIOD_MS   50                      /**< the reader looks at the sounds this often */
 #define PACK_MAGIC  "SNDP"                  /**< the sounds partition's image (tools/ambient_sounds.py) */
-#define PACK_HEADER 12                      /**< its header: magic, version, count */
 #define PACK_ENTRY  32                      /**< a sound's line in its table */
 
 /** @brief Where a sound is: who owns its ring buffer. */
@@ -100,26 +100,66 @@ static uint32_t le(const uint8_t *p, int n)
 }
 
 /* (documented in ambient_core.h) */
+bool ambient_pack_header(const uint8_t *h, ambient_pack_t *out)
+{
+    memset(out, 0, sizeof(*out));
+    if (memcmp(h, PACK_MAGIC, 4) || le(h + 8, 4) > 64) {
+        return false;
+    }
+    out->version = le(h + 4, 4);
+    out->count = le(h + 8, 4);
+    if (out->version == 1) {                        /* (the first images: no size, no CRC) */
+        out->header = 12;
+    } else if (out->version == 2) {
+        out->header = AMBIENT_PACK_HEADER;
+        out->size = le(h + 12, 4);
+        out->crc = le(h + 16, 4);
+        if (out->size < out->header + out->count * PACK_ENTRY) {
+            return false;
+        }
+    } else {
+        return false;
+    }
+    return true;
+}
+
+/* (documented in ambient_core.h) */
+const esp_partition_t *ambient_partition(void)
+{
+    return esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "sounds");
+}
+
+/* (documented in ambient_core.h) */
+bool is_ambient_flashed(void)
+{
+    return __atomic_load_n(&s_pack, __ATOMIC_ACQUIRE) != NULL;
+}
+
+/* (documented in ambient_core.h) */
 void ambient_load(void)
 {
     const int64_t t0 = esp_timer_get_time();
-    const esp_partition_t *p = esp_partition_find_first(ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "sounds");
-    uint8_t h[PACK_HEADER];
-    if (!p || esp_partition_read(p, 0, h, sizeof(h)) != ESP_OK || memcmp(h, PACK_MAGIC, 4) || le(h + 4, 4) != 1
-            || le(h + 8, 4) > 64) {
-        printf("ambient: no sounds in the flash (%s)\n", p ? "make sounds" : "no sounds partition: flash over USB");
+    const esp_partition_t *p = ambient_partition();
+    uint8_t h[AMBIENT_PACK_HEADER];
+    ambient_pack_t info;
+    if (s_pack || !p || esp_partition_read(p, 0, h, sizeof(h)) != ESP_OK || !ambient_pack_header(h, &info)) {
+        if (!s_pack) {
+            printf("ambient: no sounds in the flash (%s)\n",
+                   p ? "make sounds, or sounds.bin in the card's root" : "no sounds partition: flash over USB");
+        }
         return;
     }
-    const uint32_t count = le(h + 8, 4), table = PACK_HEADER + count * PACK_ENTRY;
+    const uint32_t table = info.header + info.count * PACK_ENTRY;
     uint8_t *tab = malloc(table);
-    uint32_t size = table;
+    uint32_t size = info.size ? info.size : table;
     bool ok = tab && esp_partition_read(p, 0, tab, table) == ESP_OK;
-    for (uint32_t k = 0; ok && k < count; k++) {            /* (the image's size: where its last sound ends) */
-        const uint8_t *e = tab + PACK_HEADER + k * PACK_ENTRY;
-        uint32_t end = le(e + 8, 4) + le(e + 12, 4);
-        ok = end <= p->size && end >= le(e + 8, 4);
+    for (uint32_t k = 0; ok && k < info.count; k++) {       /* (version 1: the image ends where its last sound does) */
+        const uint8_t *e = tab + info.header + k * PACK_ENTRY;
+        const uint32_t at = le(e + 8, 4), end = at + le(e + 12, 4);
+        ok = end >= at && at >= table && (info.size ? end <= info.size : true);
         size = end > size ? end : size;
     }
+    ok = ok && size <= p->size;
     uint8_t *img = ok ? heap_caps_malloc(size, MALLOC_CAP_SPIRAM) : NULL;
     uint8_t *buf = img ? heap_caps_malloc(BOUNCE, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA) : NULL;
     ok = buf != NULL;
@@ -129,8 +169,20 @@ void ambient_load(void)
         memcpy(img + at, buf, k);
     }
     heap_caps_free(buf);
-    for (uint32_t k = 0; ok && k < count; k++) {
-        const uint8_t *e = tab + PACK_HEADER + k * PACK_ENTRY;
+    if (ok && info.version >= 2 && esp_rom_crc32_le(0, img + info.header, size - info.header) != info.crc) {
+        ok = false;
+        printf("ambient: the sounds in the flash fail their check (sounds.bin in the card's root installs them)\n");
+    }
+    if (!ok) {
+        heap_caps_free(img);
+        free(tab);
+        printf("ambient: the sounds partition can't be used\n");
+        return;
+    }
+    /* the image first, then the sounds marked present: the reader may be running (after an install) */
+    __atomic_store_n(&s_pack, img, __ATOMIC_RELEASE);
+    for (uint32_t k = 0; k < info.count; k++) {
+        const uint8_t *e = tab + info.header + k * PACK_ENTRY;
         for (int i = 0; i < AMBIENT_COUNT; i++) {
             if (strncmp((const char *)e, AMBIENT[i].key, 8)) {
                 continue;
@@ -140,18 +192,12 @@ void ambient_load(void)
             c->data_len = le(e + 12, 4);
             c->samples = le(e + 16, 4);
             c->preskip = (uint16_t)le(e + 20, 2);
-            c->present = c->samples >= CHUNK && c->data_len > 2;
+            __atomic_store_n(&c->present, c->samples >= CHUNK && c->data_len > 2, __ATOMIC_RELEASE);
         }
     }
     free(tab);
-    if (!ok) {
-        heap_caps_free(img);
-        printf("ambient: the sounds partition can't be read\n");
-        return;
-    }
-    s_pack = img;
-    printf("ambient: %d of %d sounds read from the flash, %u KB (%d ms)\n", ambient_present_count(), AMBIENT_COUNT,
-           (unsigned)(size / 1024), (int)((esp_timer_get_time() - t0) / 1000));
+    printf("ambient: %d of %d sounds read from the flash (version %u), %u KB (%d ms)\n", ambient_present_count(),
+           AMBIENT_COUNT, (unsigned)info.version, (unsigned)(size / 1024), (int)((esp_timer_get_time() - t0) / 1000));
 }
 
 /**

@@ -17,8 +17,8 @@ extern "C" {
  * @ingroup topic_sounds
  * @brief Fourteen tiles (Rain, Storm, Wind ... White noise), each with its own volume bar; a tap on the
  *        tile puts a sound in the mix or takes it out, a tap on its bar opens a dialog with a large slider. Play / Pause and the mix's volume at the top, the
- *        sounds' credits at the bottom. The mix plays on after the screen is left; it pauses when the
- *        screen turns off (ui_saver.c); Home's button says what's playing. The sounds are in the flash
+ *        sounds' credits at the bottom. The mix plays on after the screen is left; when the screen
+ *        turns off it fades out and pauses, unless the screen saver chosen is Dark: then it plays on (ui_saver.c); Home's button says what's playing. The sounds are in the flash
  *        (`tools/ambient_sounds.py`, `make sounds`), their icons on the card; a tile whose sound isn't flashed is
  *        greyed out. Sounds and Gibberlink
  *        (Settings > Sound) are never on together: playing the sounds switches Gibberlink off, and

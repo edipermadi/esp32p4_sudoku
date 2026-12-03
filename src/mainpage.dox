@@ -28,9 +28,11 @@
  * - **Data**: everything kept in a SQLite database on the microSD card (`sudoku.db`), with CSV
  *   export, backups, a file manager with a Recycle bin, a USB drive mode and firmware updates from
  *   the card.
+ * - **Sounds**: ambient sounds to mix while solving or to fall asleep to (rain, waves, a fireplace ...: Blanket's
+ *   loops, as Opus in their own flash partition, decoded on the board), installed from the card if missing.
  * - **System**: a Wi-Fi clock with time zones, light and dark themes, sound effects, a lock screen,
- *   a screen saver (a dim digital or analog clock, the Game of Life, digital rain, strange attractors, boids, Lissajous figures, a double pendulum, a starfield, a Mandelbrot zoom, liquids mixing, water ripples, colliding galaxies, an Ising magnet, Langton's ant, Brian's Brain or other cellular automata, 2D or 3D), a system monitor, screenshots to the card, and remote control over the serial port (devctl) or
- *   by sound.
+ *   a screen saver (a dim digital or analog clock, the Game of Life, digital rain, strange attractors, boids, Lissajous figures, a double pendulum, a starfield, a Mandelbrot zoom, liquids mixing, water ripples, colliding galaxies, an Ising magnet, Langton's ant, Brian's Brain or other cellular automata, 2D or 3D), a system monitor, screenshots to the card, the BOOT button as Back, and remote control over the serial
+ *   port (devctl) or by sound.
  *
  * @section mp_topics Where to start: the topics
  *
@@ -49,6 +51,7 @@
  * | @ref topic_trophies | achievements, daily and weekly leaderboards, records; the day and week shown, the results |
  * | @ref topic_players | players, colours, the avatar picker; the list, switching, adding, renaming, deleting |
  * | @ref topic_files | the card's folders and files; reading a folder, rename, the Recycle bin, a puzzle file's preview |
+ * | @ref topic_sounds | the Sounds screen's tiles, volumes and Play / Pause; the loops read from flash, decoded (libopus) and mixed (@ref ambient_core), installed from the card (@ref ambient_install_core) |
  * | @ref topic_settings | the five Settings tabs; firmware update (@ref fw_update), the microSD card (@ref sd_card), factory reset (@ref device_ops), the USB drive (@ref usb_drive) |
  * | @ref topic_sysmon | the system monitor's tabs; the chip, CPU load, memory, storage, tasks, the last hour |
  * | @ref topic_lock | the lock screen and PIN setup; the PIN, the tries and the wait |
@@ -73,7 +76,8 @@
  * - @ref bsp : the board itself: display, touch, backlight, speaker and microphones, the microSD
  *   slot, power off.
  * - The RAM copy of the settings and statistics is in `store.cpp`, the `.sdx` puzzle format in
- *   `sdx.c`, Wi-Fi in `wifi_mgr.cpp` (its page: `ui_wifi.c`), sound effects in `sfx.c`, remote
+ *   `sdx.c`, Wi-Fi in `wifi_mgr.cpp` (its page: `ui_wifi.c`), sound effects in `sfx.c` (which mixes
+ *   Sounds in), the BOOT button as Back (or the screen saver, on Home) in `ui_boot_back.c`, remote
  *   control by sound in `gibberlink.cpp`, the USB drive in `usb_msc.cpp`, SQLite's VFS in
  *   `sqlite/sqlite3_esp.c`, the time zones offered in Settings in `timezones.c`.
  *
@@ -88,10 +92,12 @@
  *   Files, deleting for good, writing a screenshot, counting the card's free space, the task list
  *   for the system monitor.
  * - **The generator** makes puzzles on a worker core while the screen keeps going.
+ * - **Sounds' decoder** (ambient_core.c) runs on core 0 too, filling each playing sound's ring buffer
+ *   0.7 s at a time; the sound effects' task mixes them into the speaker.
  *
  * Internal RAM (768 KB) is the tight resource and PSRAM (32 MB) is plenty: `malloc()` goes to
- * PSRAM, and big buffers are asked for there explicitly; only DMA and the video encoder need
- * internal RAM.
+ * PSRAM, and big buffers are asked for there explicitly; DMA needs internal RAM, and the video encoder
+ * wants a 52 KB block of it (else it takes PSRAM: video_enc.c replaces its allocators).
  *
  * @section mp_rules Conventions
  *
@@ -127,6 +133,7 @@
  * | `make` | builds the firmware into `build/` |
  * | `make upload PORT=/dev/ttyACM0` | builds, then flashes it over the UART port |
  * | `make avatars PORT=/dev/ttyACM0` | flashes the emoji avatars into their partition (once per board) |
+ * | `make sounds PORT=/dev/ttyACM0` | flashes Sounds' loops (`extras/sounds.bin`) into their partition (once per board) |
  * | `make test` | the tests of the plain-C parts on the computer: the generator, the built-in puzzles, the `.sdx` format |
  * | `make format` / `make format-check` | formats the C code / checks it is formatted |
  * | `make doxygen` | these pages, into `build/doxygen/html` |

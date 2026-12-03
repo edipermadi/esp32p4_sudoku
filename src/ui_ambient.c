@@ -153,8 +153,8 @@ static void refresh(void)
                           "tap for the credits");
         lv_obj_set_style_text_color(s_foot, C_MUTED, 0);
     } else {
-        lv_label_set_text(s_foot, "No sounds in the flash: flash a release, or run make sounds "
-                          "(extras/sounds.bin)");
+        lv_label_set_text(s_foot, "No sounds in the flash: put sounds.bin (from a release, or extras/) in the "
+                          "card's root and restart, or flash a release");
         lv_obj_set_style_text_color(s_foot, C_ORANGE, 0);
     }
 }

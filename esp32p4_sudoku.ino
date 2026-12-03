@@ -33,6 +33,7 @@
 #include "src/ui_sudoku.h"
 #include "src/sfx.h"
 #include "src/ambient_core.h"
+#include "src/ambient_install_core.h"
 #include "src/devctl.h"
 #include "src/gibberlink.h"
 #include "src/avatar_store.h"
@@ -138,59 +139,100 @@ void setup()
     }
 }
 
-/** @brief The avatars, if they aren't in flash: installed from the card once it's mounted (sudoku.db open), the set's
- * emoji from avatars.bin, then their skin-tone versions from avatar_tones.bin, with the screen dark meanwhile (writing
- * the flash makes the panel flicker); it comes back with them. */
-static void avatars_poll(void)
+/* ---- installs from the card: what the flash should hold but doesn't (a board flashed from the IDE, "Erase All Flash")
+ * The avatars' emoji (avatars.bin), their skin tones (avatar_tones.bin) and Home > Sounds' loops (sounds.bin), each
+ * from the card's root, one at a time, with the screen dark meanwhile (writing the flash makes the panel flicker); it
+ * comes back with them. */
+
+/** @brief The avatars' emoji in flash. @return true if so */
+static bool inst_av_ready(void) { return is_avatars_ready(); }
+/** @brief The emoji can be installed. @return true if so */
+static bool inst_av_can(void) { return is_avatars_installable(AV_SET_MAIN); }
+/** @brief Starts the emoji's install. @return false: didn't start */
+static bool inst_av_start(void) { return avatars_install(AV_SET_MAIN); }
+/** @brief Their skin tones in flash (or not to be tried yet: the emoji first). @return true if so */
+static bool inst_tones_ready(void) { return is_avatar_tones_ready() || !is_avatars_ready(); }
+/** @brief The skin tones can be installed. @return true if so */
+static bool inst_tones_can(void) { return is_avatars_installable(AV_SET_TONES); }
+/** @brief Starts the skin tones' install. @return false: didn't start */
+static bool inst_tones_start(void) { return avatars_install(AV_SET_TONES); }
+/** @brief The avatars' install's state. @return 0 none, 1 running, 2 done, 3 failed */
+static int inst_av_poll(void) { return avatars_install_poll(NULL, NULL); }
+/** @brief Sounds' install's state. @return 0 none, 1 running, 2 done, 3 failed */
+static int inst_snd_poll(void) { return ambient_install_poll(NULL, NULL); }
+
+/** @brief One thing the card can install. */
+typedef struct {
+    const char *file;                               /**< in the card's root */
+    const char *what;                               /**< for the notices: "the avatars" */
+    const char *title;                              /**< the dark screen's title */
+    bool (*ready)(void);                            /**< in flash already (or not yet to be tried) */
+    bool (*can)(void);                              /**< the card has a file this firmware takes */
+    bool (*start)(void);                            /**< starts it (the screen dark) */
+    int (*poll)(void);                              /**< 0 none, 1 running, 2 done, 3 failed */
+} install_t;
+
+static const install_t INSTALLS[] = {
+    {"avatars.bin", "the avatars", "Installing the avatars", inst_av_ready, inst_av_can, inst_av_start, inst_av_poll},
+    {
+        "avatar_tones.bin", "the avatars' skin tones", "Installing the avatars' skin tones", inst_tones_ready,
+        inst_tones_can, inst_tones_start, inst_av_poll
+    },
+    {
+        "sounds.bin", "the sounds", "Installing the sounds", is_ambient_flashed, is_ambient_installable,
+        ambient_install, inst_snd_poll
+    },
+};
+#define INSTALL_COUNT (int)(sizeof(INSTALLS) / sizeof(INSTALLS[0]))   /**< the things the card can install */
+
+/** @brief Installs from the card, once it's mounted (sudoku.db open): each one tried once, in order. */
+static void installs_poll(void)
 {
-    static const char *const FILE_OF[AV_SETS] = {"avatars.bin", "avatar_tones.bin"};
-    static const char *const WHAT[AV_SETS] = {"the avatars", "the avatars' skin tones"};
     static uint32_t next, dark_at;
-    static bool tried[AV_SETS];
-    static int set = -1;                            /* the one being installed */
+    static bool tried[INSTALL_COUNT];
+    static int cur = -1;                            /* the one being installed */
     if (millis() < next) {
         return;
     }
     next = millis() + 500;
-    for (int k = 0; set < 0 && !dark_at && k < AV_SETS && is_stats_db_ready(); k++) {
-        if (tried[k] || (k == AV_SET_MAIN ? is_avatars_ready() : is_avatar_tones_ready())) {
+    for (int k = 0; cur < 0 && !dark_at && k < INSTALL_COUNT && is_stats_db_ready(); k++) {
+        const install_t *in = &INSTALLS[k];
+        if (tried[k] || in->ready()) {
             continue;
         }
-        if (k == AV_SET_TONES && !is_avatars_ready()) {
-            break;                                  /* (the set's emoji first) */
-        }
         tried[k] = true;
-        if (is_avatars_installable(k)) {
+        if (in->can()) {
             char text[160];
             snprintf(text, sizeof(text), "From %s on the card. The screen goes dark meanwhile (about a minute), "
-                     "then comes back with them.", FILE_OF[k]);
-            sudoku_ui_flash_busy(k == AV_SET_MAIN ? "Installing the avatars" : "Installing the avatars' skin tones", text);
+                     "then comes back with them.", in->file);
+            sudoku_ui_flash_busy(in->title, text);
             dark_at = millis() + 3000;
-            set = k;
+            cur = k;
         }
     }
     if (dark_at && millis() >= dark_at) {
         dark_at = 0;
         sudoku_ui_flash_dark();
-        if (!avatars_install(set)) {
+        if (!INSTALLS[cur].start()) {
             sudoku_ui_flash_done();
             char text[96];
-            snprintf(text, sizeof(text), "Couldn't install %s from %s.", WHAT[set], FILE_OF[set]);
+            snprintf(text, sizeof(text), "Couldn't install %s from %s.", INSTALLS[cur].what, INSTALLS[cur].file);
             sudoku_ui_notice(text, 5000);
-            set = -1;
+            cur = -1;
         }
+        return;
     }
-    int st = avatars_install_poll(NULL, NULL);
-    if (set >= 0 && (st == 2 || st == 3)) {
+    const int st = cur >= 0 ? INSTALLS[cur].poll() : 0;
+    if (st == 2 || st == 3) {
         sudoku_ui_flash_done();    /* (the screen is redrawn as it comes back) */
         char text[96];
         if (st == 2) {
-            snprintf(text, sizeof(text), "Installed %s.", WHAT[set]);
+            snprintf(text, sizeof(text), "Installed %s.", INSTALLS[cur].what);
         } else {
-            snprintf(text, sizeof(text), "Couldn't install %s from %s.", WHAT[set], FILE_OF[set]);
+            snprintf(text, sizeof(text), "Couldn't install %s from %s.", INSTALLS[cur].what, INSTALLS[cur].file);
         }
         sudoku_ui_notice(text, st == 2 ? 3000 : 5000);
-        set = -1;
+        cur = -1;
     }
 }
 
@@ -206,7 +248,7 @@ void loop()
     }
     devctl_poll();                     /* commands from tools/devctl.py, if any */
     gibberlink_poll();                 /* commands heard as sound (Settings > Sound > Gibberlink) */
-    avatars_poll();
+    installs_poll();                   /* avatars, their skin tones, Sounds' loops: from the card if missing */
     uint32_t wait_ms = lv_timer_handler();
     /* screen dark (bsp_power_save): poll every 50 ms, still quick enough for the waking tap */
     uint32_t max_ms = is_bsp_power_saving() ? 50 : 20;

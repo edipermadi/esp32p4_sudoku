@@ -56,7 +56,7 @@ app_kb=$(( $(stat -c %s "$build/$name.ino.bin") / 1024 ))
 cat > "$out/RELEASE.md" <<EOF
 Firmware for the Waveshare ESP32-P4-WIFI6-Touch-LCD-4B, built for **pre-v3.00 ESP32-P4 chips** (most 4B boards; \`ChipVariant=prev3\`), 32 MB flash, PSRAM. App: ${app_kb} KB.
 
-**Update a board that already runs Sudoku with the 4.4 MB app slots** (Settings → System → Storage says "of 4.4 MB"): copy \`$base-update.bin\` to the microSD card's root as \`update.bin\` (for example with \`python3 tools/devctl.py --port /dev/ttyACM0 "put $base-update.bin update.bin"\`, or Settings → Data → USB drive), then **Settings → Data → Firmware update**. Game data on the card is kept. A board with the older flash layout (one 12.5 MB slot) needs one USB flash, below, first.
+**Update a board that already runs Sudoku with the 4.4 MB app slots** (Settings → System → Storage says "of 4.4 MB"): copy \`$base-update.bin\` to the microSD card's root as \`update.bin\` (for example with \`python3 tools/devctl.py --port /dev/ttyACM0 "put $base-update.bin update.bin"\`, or Settings → Data → USB drive), then **Settings → Data → Firmware update**. Game data on the card is kept. If Home → Sounds says no sounds are flashed, also copy \`sounds.bin\` (in \`$base-flash.zip\`) to the card's root and restart: the board installs it. A board with the older flash layout (one 12.5 MB slot) needs one USB flash, below, first.
 
 **Flash over USB** (the UART port), keeping the board's Wi-Fi setting (it also writes the avatars, \`avatars.bin\`, and Home → Sounds' loops, \`sounds.bin\`, into their own flash partitions): unzip \`$base-flash.zip\` and, in its folder,
 \`\`\`
