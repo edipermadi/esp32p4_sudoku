@@ -1,12 +1,13 @@
 /**
  * @file ui_screens.c
- * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files).
+ * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds).
  */
 #include "ui_settings.h"
 
 /* this file's own functions, in any order */
 static void sysmon_back_cb(lv_event_t *e);
 static void files_back_cb(lv_event_t *e);
+static void ambient_back_cb(lv_event_t *e);
 
 static bool s_dark = true;                          /**< the dark look is on (dark mode, or night mode now) */
 static lv_obj_t *scr_home;                          /**< the Home screen */
@@ -19,6 +20,7 @@ static lv_obj_t *scr_history;                       /**< the History screen */
 static lv_obj_t *scr_game;                          /**< the game screen */
 static lv_obj_t *scr_sysmon;                        /**< the system monitor screen */
 static lv_obj_t *scr_files;                         /**< the file browser screen */
+static lv_obj_t *scr_ambient;                       /**< the Sounds screen */
 
 /**
  * @brief The system monitor's back button: Home.
@@ -38,6 +40,25 @@ static void files_back_cb(lv_event_t *e)
 {
     file_ui_set_shown(false);
     lv_screen_load(scr_home);                       /* (opened from the Home menu) */
+}
+
+/**
+ * @brief The Sounds screen's back button: Home (the mix plays on).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void ambient_back_cb(lv_event_t *e)
+{
+    ambient_ui_set_shown(false);
+    show_home();                                    /* (its Sounds line: what's playing) */
+}
+
+/**
+ * @brief Builds the Sounds screen (ui_ambient.c).
+ */
+void build_ambient(void)
+{
+    scr_ambient = make_screen();
+    ambient_ui_create(scr_ambient, ambient_back_cb);
 }
 
 /**
@@ -85,6 +106,7 @@ void apply_theme(bool dark)
     lv_obj_t *old_home = scr_home, *old_list = scr_list, *old_settings = scr_settings, *old_game = scr_game;
     lv_obj_t *old_stats = scr_stats, *old_wifi = scr_wifi, *old_profile = scr_profile, *old_history = scr_history;
     lv_obj_t *old_plays = screen_plays(), *old_trophy = screen_trophy(), *old_sysmon = scr_sysmon, *old_files = scr_files;
+    lv_obj_t *old_ambient = scr_ambient;
     lv_obj_t *act = lv_screen_active();
 
     build_game();
@@ -111,6 +133,8 @@ void apply_theme(bool dark)
     splash_built(11);
     build_trophies();
     splash_built(12);
+    build_ambient();
+    splash_built(13);
     if (game_id() != STORE_NO_GAME) {
         lv_obj_set_state(game_notes_btn(), LV_STATE_CHECKED, is_game_notes_mode());
         lv_obj_set_hidden(game_pause_ovl(), !is_game_paused());
@@ -121,12 +145,13 @@ void apply_theme(bool dark)
     refresh_list();
     refresh_home();
     refresh_stats();
-    splash_built(13);
+    splash_built(14);
     lv_obj_t *to = act && act == old_game     ? scr_game
                    : act && act == old_stats    ? scr_stats
                    : act && act == old_wifi     ? scr_wifi
                    : act && act == old_sysmon   ? scr_sysmon
                    : act && act == old_files    ? scr_files
+                   : act && act == old_ambient  ? scr_ambient
                    : act && act == old_profile  ? scr_profile
                    : act && act == old_history  ? scr_history
                    : act && act == old_plays    ? screen_plays()
@@ -140,6 +165,9 @@ void apply_theme(bool dark)
     }
     if (to == screen_trophy()) {
         tr_ask();
+    }
+    if (to == scr_ambient) {
+        ambient_ui_set_shown(true);                 /* (its timer: the rebuilt tiles follow the sounds) */
     }
 
     /* the old screens may be running this very event: delete them later */
@@ -163,6 +191,9 @@ void apply_theme(bool dark)
     }
     if (old_files) {
         lv_obj_delete_async(old_files);
+    }
+    if (old_ambient) {
+        lv_obj_delete_async(old_ambient);
     }
     if (old_profile) {
         lv_obj_delete_async(old_profile);
@@ -232,5 +263,8 @@ lv_obj_t *screen_sysmon(void) { return scr_sysmon; }
 
 /** @return the file browser screen */
 lv_obj_t *screen_files(void) { return scr_files; }
+
+/** @return the Sounds screen */
+lv_obj_t *screen_ambient(void) { return scr_ambient; }
 /* (documented in ui_settings.h) */
 void screen_set_settings(lv_obj_t *v) { scr_settings = v; }

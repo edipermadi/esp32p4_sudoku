@@ -4,6 +4,7 @@
  */
 #include "sfx.h"
 #include <math.h>
+#include "ambient_core.h"
 #include "bsp/bsp_board.h"
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
@@ -75,6 +76,7 @@ typedef struct {
 } voice_t;
 
 #define SFX_PCM_ID    0xFE          /**< queued: the PCM in s_pcm starts */
+#define SFX_WAKE_ID   0xFD          /**< queued: nothing, but an idle mixer looks again (sfx_wake()) */
 
 static QueueHandle_t s_queue;           /**< the sounds to start (sfx_id_t, or SFX_PCM_ID) */
 /** @brief one mono PCM clip at a time (sfx_play_pcm): the caller keeps it until done */
@@ -153,16 +155,20 @@ static float osc(uint8_t wave, float ph)
 }
 
 /**
- * @brief Mixes the voices and the PCM clip into stereo frames.
+ * @brief Mixes the voices, the PCM clip and the ambient sounds (ambient_mix()) into stereo frames.
  * @param[out] out  gets frames * 2 samples
- * @param[in] frames  how many
+ * @param[in] frames  how many (at most SFX_CHUNK)
  * @return false: all silent
  */
 static bool render(int16_t *out, int frames)
 {
-    bool any = false;
+    static float mix[SFX_CHUNK];
     for (int f = 0; f < frames; f++) {
-        float acc = 0;
+        mix[f] = 0;
+    }
+    bool any = ambient_mix(mix, frames);
+    for (int f = 0; f < frames; f++) {
+        float acc = mix[f];
         for (int i = 0; i < SFX_VOICES; i++) {
             voice_t *v = &s_voices[i];
             if (!v->note) {
@@ -261,6 +267,15 @@ void sfx_play(sfx_id_t id)
     }
     uint8_t b = (uint8_t)id;
     xQueueSend(s_queue, &b, 0);
+}
+
+/* (documented in sfx.h) */
+void sfx_wake(void)
+{
+    if (s_queue) {
+        uint8_t b = SFX_WAKE_ID;
+        xQueueSend(s_queue, &b, 0);
+    }
 }
 
 /* (documented in sfx.h) */

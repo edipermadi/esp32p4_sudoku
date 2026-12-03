@@ -151,6 +151,9 @@ void msgbox_button(lv_obj_t *m, const char *text, lv_event_cb_t cb, bool primary
         lv_obj_set_style_text_color(b, C_TEXT, 0);
     }
     lv_obj_add_event_cb(b, cb, LV_EVENT_CLICKED, m);
+    if (!primary) {
+        lv_obj_add_flag(b, LV_OBJ_FLAG_USER_1);     /* the dialog's way out: the BOOT button presses it */
+    }
     /* LVGL makes the footer LV_DPI_DEF / 3 (~43 px) tall, less than these
      * 52 px buttons, which then spill over the text and past the box edge */
     lv_obj_t *foot = lv_msgbox_get_footer(m);

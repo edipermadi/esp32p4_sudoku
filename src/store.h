@@ -136,6 +136,7 @@ void store_load_game_moves(void);
 
 #define STORE_TZ_LEN 48                       /**< a time zone's name, incl. the terminator */
 #define STORE_NAME_LEN 24                     /**< player name, incl. the terminator */
+#define STORE_AMBIENT_LEN 240                 /**< the Sounds mix as text (ambient_get_text()), incl. the terminator */
 /** @brief Everything except statistics, as one block: what sudoku.db is seeded with
  * on first use, and what it hands back at start-up. */
 typedef struct {
@@ -166,6 +167,8 @@ typedef struct {
     uint8_t night_end;                        /**< night ends, hour 0..23, local time */
     uint8_t night_brightness;                 /**< backlight at night, 10..100 % (at most the day's) */
     char timezone[STORE_TZ_LEN];        /**< the time zone, IANA ("UTC" until one is chosen) */
+    char ambient[STORE_AMBIENT_LEN];          /**< Home > Sounds: each sound's volume and whether it's in the mix */
+    uint8_t ambient_volume;                   /**< Home > Sounds: the mix's volume, 0..100 % */
     int32_t player_id;                        /**< who is playing (players.id in sudoku.db) */
     char player_name[STORE_NAME_LEN];   /**< who is playing: the name */
 } store_prefs_t;
@@ -410,6 +413,26 @@ uint8_t store_saver_minutes(void);
  * @param[in] min  minutes, 0 = until a touch
  */
 void store_set_saver_minutes(uint8_t min);
+/**
+ * @brief The Sounds screen's mix: each sound's volume and whether it's in it (ambient_get_text()'s text).
+ * @return the text ("" = every sound off, at its default volume)
+ */
+const char *store_ambient(void);
+/**
+ * @brief Sets it.
+ * @param[in] text  ambient_get_text()'s text
+ */
+void store_set_ambient(const char *text);
+/**
+ * @brief The Sounds screen's volume for the whole mix.
+ * @return 0..100 %
+ */
+uint8_t store_ambient_volume(void);
+/**
+ * @brief Sets it.
+ * @param[in] percent  0..100
+ */
+void store_set_ambient_volume(uint8_t percent);
 /**
  * @brief Colour-blind friendly colours (Okabe-Ito) are on.
  * @return true if so

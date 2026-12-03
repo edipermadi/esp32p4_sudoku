@@ -40,6 +40,10 @@ esp_err_t sfx_init(void);
  */
 void sfx_play(sfx_id_t id);
 /**
+ * @brief Wakes the mixer task if it's idle, so it calls ambient_mix() again (an ambient sound starting).
+ */
+void sfx_wake(void);
+/**
  * @brief Sound on or off (Settings).
  * @param[in] on  on
  */

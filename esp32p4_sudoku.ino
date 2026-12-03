@@ -32,6 +32,7 @@
 #include "src/store.h"
 #include "src/ui_sudoku.h"
 #include "src/sfx.h"
+#include "src/ambient_core.h"
 #include "src/devctl.h"
 #include "src/gibberlink.h"
 #include "src/avatar_store.h"
@@ -125,6 +126,7 @@ void setup()
     if (err != ESP_OK) {
         Serial.printf("Speaker init failed, no sound: %s\n", esp_err_to_name(err));
     }
+    ambient_init();                   /* Home > Sounds' reader task (it mixes through sfx) */
     sudoku_ui_start();
 
     Serial.println("DEVCTL ready");    /* serial control (devctl.h): screenshots, touches */

@@ -46,6 +46,10 @@ void settings_tab_display(lv_obj_t *pane);
 /** @brief Settings > Sound: sound effects, volume, Gibberlink.
  *  @param[in] pane  the tab's pane */
 void settings_tab_sound(lv_obj_t *pane);
+/**
+ * @brief Settings > Sound follows a change made elsewhere: Gibberlink switched off by Home > Sounds playing.
+ */
+void settings_sound_tick(void);
 /** @brief Settings > Game: timer, mistake check, no-notes challenge, left-handed, hints, tour.
  *  @param[in] pane  the tab's pane */
 void settings_tab_game(lv_obj_t *pane);

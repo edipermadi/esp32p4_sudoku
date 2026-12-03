@@ -20,6 +20,11 @@
  */
 
 /**
+ * @defgroup topic_sounds Sounds
+ * @brief Sounds: the screen (@ref ui_ambient) and the ambient sounds it plays (@ref ambient_core).
+ */
+
+/**
  * @defgroup topic_files Files
  * @brief Files: the screen (@ref ui_file) and its work on the microSD card (@ref files_core).
  */

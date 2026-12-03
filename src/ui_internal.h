@@ -22,6 +22,7 @@
 #include "puzzles.h"
 #include "store.h"
 #include "sfx.h"
+#include "ambient_core.h"
 #include "bsp/bsp_board.h"
 #include "ui_palette.h"
 #include "ui_ctx_menu.h"
@@ -29,6 +30,7 @@
 #include "ui_wifi.h"
 #include "ui_sysmon.h"
 #include "ui_file.h"
+#include "ui_ambient.h"
 #include "timezones.h"
 #include "stats_db.h"
 #include "gameplays_core.h"
@@ -96,6 +98,7 @@ LV_FONT_DECLARE(font_icons_20)    /**< the same at 20 px + Montserrat 20 */
 #define SYMBOL_REDO     "\xEF\x80\x9E"   /**< FontAwesome U+F01E (redo; font_icons_24 only) */
 #define SYMBOL_GRID     "\xEF\x80\x8A"   /**< FontAwesome U+F00A (th, a 3x3 grid): the built-in puzzles (font_icons_24 only) */
 #define SYMBOL_SEARCH   "\xEF\x80\x82"   /**< FontAwesome U+F002 (search, a magnifying glass): Puzzles' search (font_icons_24 only) */
+#define SYMBOL_MIC      "\xEF\x84\xB0"   /**< FontAwesome U+F130 (microphone): Gibberlink listening (font_icons_24 only) */
 #define P ui_palette()                  /**< the active palette, short */
 
 /* ------------------------------------------------------------- geometry */
@@ -974,6 +977,7 @@ lv_obj_t *screen_settings(void);
 lv_obj_t *screen_stats(void);
 void screen_set_stats(lv_obj_t *v);
 lv_obj_t *screen_sysmon(void);
+lv_obj_t *screen_ambient(void);
 lv_obj_t *screen_wifi(void);
 lv_obj_t *settings_lock_dd(void);
 lv_obj_t *settings_pin_btn(void);
@@ -1443,9 +1447,24 @@ void sysmon_open_cb(lv_event_t *e);
  * @param[in] e  the event
  */
 void files_open_cb(lv_event_t *e);
+/**
+ * @brief Home > Sounds.
+ * @param[in] e  the event
+ */
+void ambient_open_cb(lv_event_t *e);
+/**
+ * @brief Wakes the screen from the screen saver or dark, as a tap on it would (the BOOT button).
+ * @return false: it wasn't off
+ */
+bool saver_wake(void);
+/**
+ * @brief Starts watching the BOOT button, which then works as Back (ui_boot_back.c).
+ */
+void boot_back_init(void);
 void build_settings(void);
 void build_wifi(void);
 void build_sysmon(void);
+void build_ambient(void);
 void build_files(void);
 void notice_del_cb(lv_timer_t *t);
 /** @brief Shows the lock screen (under the screen saver's cover; ui_lock.c). @param[in] force the lock button on Home: even with the lock Off, as Swipe */

@@ -127,6 +127,8 @@ void apply_loaded_prefs(void)
     sfx_set_enabled(is_store_sound_enabled());
     gibberlink_set_enabled(is_store_gibberlink());
     bsp_audio_set_volume(store_volume());
+    ambient_set_text(store_ambient());     /* Home > Sounds' mix (not playing) */
+    ambient_set_master(store_ambient_volume());
     bsp_display_brightness_set(effective_brightness());
     tz_apply(store_timezone());
     ui_set_sleep_min(store_screen_timeout_min());

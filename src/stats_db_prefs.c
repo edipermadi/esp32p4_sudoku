@@ -88,6 +88,10 @@ void sdb_load_prefs(store_prefs_t *p)
                 p->night_end = v >= 0 && v < 24 ? v : 7;
             } else if (!strcmp(k, "night_brightness")) {
                 p->night_brightness = v < 10 ? 10 : (v > 100 ? 100 : v);
+            } else if (!strcmp(k, "ambient") && t) {
+                snprintf(p->ambient, sizeof(p->ambient), "%s", t);
+            } else if (!strcmp(k, "ambient_volume")) {
+                p->ambient_volume = v < 0 ? 0 : (v > 100 ? 100 : v);
             } else if (!strcmp(k, "time_zone") && t) {
                 snprintf(p->timezone, sizeof(p->timezone), "%s", t);
             } else if (!strcmp(k, "last_level") && t) {
@@ -134,6 +138,8 @@ void sdb_migrate_prefs(const store_prefs_t *p)
     sdb_set_setting("night_end", false, p->night_end, NULL);
     sdb_set_setting("night_brightness", false, p->night_brightness, NULL);
     sdb_set_setting("time_zone", true, 0, p->timezone);
+    sdb_set_setting("ambient", true, 0, p->ambient);
+    sdb_set_setting("ambient_volume", false, p->ambient_volume, NULL);
     sdb_set_setting("last_level", true, 0, puzzle_collection(p->last_collection < PUZZLE_COLLECTION_COUNT
                     ? p->last_collection : 0)->name);
     if (puzzle_id_valid(p->game.id)) {

@@ -4,6 +4,7 @@
  *        and the calls every part shares. The parts are listed in stats_db_internal.h.
  */
 #include "stats_db_internal.h"
+#include "ambient_core.h"
 
 static const char *TAG = "stats_db";          /**< the log's tag */
 
@@ -911,6 +912,7 @@ void stats_db_factory_reset(void)
 /* (documented in stats_db.h) */
 void stats_db_suspend(void)
 {
+    ambient_stop();                                       /* (Home > Sounds reads the card: done first) */
     if (!s_q) {
         return;
     }

@@ -225,4 +225,5 @@ void settings_tick(void)
         lv_label_set_text(settings_sd_hint(), sd);
     }
     usb_btn_update();
+    settings_sound_tick();
 }

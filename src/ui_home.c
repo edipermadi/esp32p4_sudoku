@@ -15,6 +15,7 @@ static void stats_cb(lv_event_t *e);
 static void plays_cb(lv_event_t *e);
 static void profile_cb(lv_event_t *e);
 static void status_data_cb(lv_event_t *e);
+static void status_sound_cb(lv_event_t *e);
 static void home_status_update(void);
 static void status_set(lv_obj_t *a, bool shown, lv_color_t c);
 static lv_obj_t *status_icon(lv_obj_t *parent, const char *sym, lv_event_cb_t cb);
@@ -37,7 +38,10 @@ static lv_obj_t *h_st_wifi;               /**< status: Wi-Fi (hidden while it's 
 static lv_obj_t *h_st_card;               /**< status: the microSD card */
 static lv_obj_t *h_st_usb;                /**< status: a computer on the OTG port (hidden without one) */
 static lv_obj_t *h_st_incog;              /**< status: incognito on (an eye, closed; hidden when off) */
+static lv_obj_t *h_st_sounds;             /**< status: Home > Sounds playing (a note; hidden when not) */
+static lv_obj_t *h_st_gibber;             /**< status: Gibberlink listening (a microphone; hidden when off) */
 static lv_obj_t *h_incog_sub;             /**< the Incognito button's line: on or off */
+static lv_obj_t *h_sounds_sub;            /**< the Sounds button's line: what's playing */
 
 static unsigned h_total_n;              /**< puzzles solved */
 
@@ -270,6 +274,9 @@ void build_home(void)
     h_st_card = status_icon(st, LV_SYMBOL_SD_CARD, status_data_cb);
     h_st_usb = status_icon(st, LV_SYMBOL_USB, status_data_cb);
     h_st_incog = status_icon(st, LV_SYMBOL_EYE_CLOSE, incognito_cb);   /* (a tap: leave it, asked first) */
+    h_st_sounds = status_icon(st, LV_SYMBOL_AUDIO, ambient_open_cb);    /* (a tap: Sounds) */
+    h_st_gibber = status_icon(st, SYMBOL_MIC, status_sound_cb);         /* (a tap: Settings > Sound) */
+    lv_obj_set_style_text_font(lv_obj_get_child(h_st_gibber, 0), &font_icons_24, 0);
 
     lv_obj_t *col = lv_obj_create(screen_home());
     lv_obj_remove_style_all(col);
@@ -355,6 +362,7 @@ void build_home(void)
     lv_obj_t *sb = home_btn(menu, SYMBOL_CHART "  System", sysmon_open_cb, NULL);    /* system monitor */
     lv_obj_set_style_text_font(lv_obj_get_child(sb, 0), &font_icons_24, 0);
     home_btn(menu, LV_SYMBOL_DIRECTORY "  Files", files_open_cb, NULL);              /* the microSD card */
+    home_btn(menu, LV_SYMBOL_AUDIO "  Sounds", ambient_open_cb, &h_sounds_sub);      /* rain, wind ...: ui_ambient.c */
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
@@ -415,8 +423,8 @@ static void status_set(lv_obj_t *a, bool shown, lv_color_t c)
 
 /**
  * @brief The status icons: Wi-Fi (connected, joining, failed; none while switched off), the card
- *        (sudoku.db open, opening, no card), a computer on the OTG port (only while there is one) and incognito
- *        (only while on); and the Incognito button's line.
+ *        (sudoku.db open, opening, no card), a computer on the OTG port (only while there is one), incognito,
+ *        Sounds playing and Gibberlink listening (each only while on); and the Incognito and Sounds buttons' lines.
  */
 static void home_status_update(void)
 {
@@ -431,8 +439,17 @@ static void home_status_update(void)
     status_set(h_st_card, true, !is_sd_present() ? C_RED : is_stats_db_ready() ? C_TEXT : C_MUTED);
     status_set(h_st_usb, is_usb_msc_host_connected(), C_TEXT);
     status_set(h_st_incog, is_stats_db_incognito(), C_ORANGE);
+    status_set(h_st_sounds, is_ambient_playing(), C_TEXT);
+    status_set(h_st_gibber, is_store_gibberlink(), C_TEXT);
     if (h_incog_sub) {
         lv_label_set_text(h_incog_sub, is_stats_db_incognito() ? "On: nothing you play is kept" : "Off");
+    }
+    if (h_sounds_sub) {
+        char line[96];
+        ambient_home_line(line, sizeof(line));
+        if (strcmp(lv_label_get_text(h_sounds_sub), line)) {
+            lv_label_set_text(h_sounds_sub, line);
+        }
     }
 }
 
@@ -444,6 +461,16 @@ static void status_data_cb(lv_event_t *e)
 {
     settings_cb(e);
     st_select_tab(ST_DATA);
+}
+
+/**
+ * @brief The Gibberlink status icon tapped: Settings > Sound, where it's switched.
+ * @param[in] e  the event
+ */
+static void status_sound_cb(lv_event_t *e)
+{
+    settings_cb(e);
+    st_select_tab(ST_SOUND);
 }
 
 /** @brief the Daily puzzle button: its line, and greyed out (not tappable) until
@@ -507,6 +534,13 @@ void files_open_cb(lv_event_t *e)
 {
     lv_screen_load(screen_files());
     file_ui_set_shown(true);
+}
+
+/* (documented in ui_internal.h) */
+void ambient_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_ambient());
+    ambient_ui_set_shown(true);
 }
 
 /* ---- accessors: the other UI files reach this file's state through these */

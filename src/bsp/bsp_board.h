@@ -293,6 +293,17 @@ bool is_bsp_power_saving(void);
  */
 void bsp_power_cpu_full(bool on);
 
+#define BSP_BOOT_BUTTON_GPIO 35  /**< the BOOT button: pulls the pin low (a strapping pin, free after reset) */
+/**
+ * @brief The BOOT button as an input (pull-up); call once at start-up.
+ */
+void bsp_boot_button_init(void);
+/**
+ * @brief The BOOT button is held down (read now: no debouncing).
+ * @return true if so
+ */
+bool is_bsp_boot_button_down(void);
+
 #ifdef __cplusplus
 }
 #endif

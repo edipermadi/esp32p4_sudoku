@@ -11,14 +11,14 @@ The board's settings, as key-value pairs: one set for the board, not per player.
 | Column | Type | Null | What it holds |
 |---|---|---|---|
 | `key` | TEXT | no | the setting's name (below) |
-| `value` | (any) | yes | its value: a number, or text for `lock_pin`, `time_zone` and `last_level` |
+| `value` | (any) | yes | its value: a number, or text for `lock_pin`, `time_zone`, `last_level` and `ambient` |
 
 ## Keys
 
 | Key | Value |
 |---|---|
 | `dark_mode`, `sound`, `show_timer`, `cvd`, `no_notes`, `left_hand`, `gibberlink`, `big_digits`, `hint_nudge`, `night_mode` | 0 or 1 |
-| `brightness`, `volume`, `night_brightness` | percent (brightness 10–100) |
+| `brightness`, `volume`, `night_brightness`, `ambient_volume` | percent (brightness 10–100; `ambient_volume`: the Sounds screen's mix) |
 | `screen_off_minutes` | 0 = never |
 | `assist` | Mistake check: 0 Off, 1 Rules, 2 Solution |
 | `saver_minutes` | Screen saver for: minutes before the saver goes dark, 0 = until a touch (10, 20, 30) |
@@ -30,6 +30,7 @@ The board's settings, as key-value pairs: one set for the board, not per player.
 | `night_start`, `night_end` | hours 0–23 |
 | `time_zone` | an IANA name, e.g. `Europe/Berlin` |
 | `last_level` | the collection last shown (its name) |
+| `ambient` | the Sounds screen's mix, the sounds moved from their defaults (off, 60 %) only: `key:volume:on`, comma-separated, e.g. `rain:70:1,fire:45:1,wind:60:0` (keys: `rain`, `storm`, `wind`, `waves`, `stream`, `birds`, `night`, `train`, `boat`, `city`, `cafe`, `fire`, `pink`, `white`). Not whether it was playing: the board starts silent |
 | `current_player` | `players.id` of who is playing |
 | `migrated_from_nvs` | 1 once old firmware's NVS settings were copied in |
 

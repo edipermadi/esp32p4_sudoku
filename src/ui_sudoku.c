@@ -147,10 +147,13 @@ esp_err_t sudoku_ui_start(void)
     sfx_set_enabled(is_store_sound_enabled());
     gibberlink_set_enabled(is_store_gibberlink());
     bsp_audio_set_volume(store_volume());
+    ambient_set_text(store_ambient());     /* Home > Sounds' mix (not playing) */
+    ambient_set_master(store_ambient_volume());
     bsp_display_brightness_set(effective_brightness());
     for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) {
         lv_indev_add_event_cb(in, touch_sound_cb, LV_EVENT_PRESSED, NULL);
     }
+    boot_back_init();                               /* the BOOT button as Back (ui_boot_back.c) */
     tz_apply(store_timezone());
     puzzles_set_coll(store_last_collection());
     puzzles_set_tab(coll_tab(puzzles_coll()));

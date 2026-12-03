@@ -243,6 +243,7 @@ static void saver_sleep(bool lock_now, int mode)
         set_paused(true);   /* stops the clock, hides the board, saves the game */
     }
     ui_lock_show(lock_now);                /* (if on) under the black cover: what the waking tap shows */
+    ambient_fade_out(3000);                /* Home > Sounds: fades out over 3 s, then paused (Play again after) */
     s_saver = lv_obj_create(lv_layer_sys());
     lv_obj_remove_style_all(s_saver);
     lv_obj_set_size(s_saver, LV_PCT(100), LV_PCT(100));
@@ -253,6 +254,17 @@ static void saver_sleep(bool lock_now, int mode)
     lv_obj_add_event_cb(s_saver, saver_wake_cb, LV_EVENT_RELEASED, NULL);
     lv_obj_add_event_cb(s_saver, saver_wake_cb, LV_EVENT_PRESS_LOST, NULL);
     saver_show(lock_now ? SAVER_MODE_DARK : mode >= 0 ? (uint8_t)mode : store_saver_mode());
+}
+
+/* (documented in ui_internal.h) */
+bool saver_wake(void)
+{
+    if (!s_saver) {
+        return false;
+    }
+    lv_obj_send_event(s_saver, LV_EVENT_PRESSED, NULL);    /* as the waking tap: light on ... */
+    lv_obj_send_event(s_saver, LV_EVENT_RELEASED, NULL);   /* ... and the cover gone */
+    return true;
 }
 
 /* (documented in ui_sudoku.h) */

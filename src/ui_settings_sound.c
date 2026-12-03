@@ -1,7 +1,7 @@
 /**
  * @file ui_settings_sound.c
  * @ingroup settings
- * @brief Settings > Sound: sound effects, volume, Gibberlink.
+ * @brief Settings > Sound: sound effects, volume, Gibberlink (never with Home > Sounds playing).
  */
 #include "ui_settings.h"
 
@@ -13,6 +13,7 @@ static void gibberlink_sw_cb(lv_event_t *e);
 static lv_obj_t *st_sound_sw;                       /**< the Sound effects switch */
 static lv_obj_t *st_vol_sl;                         /**< the Volume slider */
 static lv_obj_t *st_vol_lbl;                        /**< the Volume value */
+static lv_obj_t *st_gib_sw;                         /**< the Gibberlink switch */
 
 /**
  * @brief Sound effects on or off: applied and saved (switched on: the tap is heard).
@@ -45,13 +46,27 @@ static void vol_sl_cb(lv_event_t *e)
 
 /**
  * @brief Gibberlink (remote control by sound): saved, and the microphones start or stop listening.
+ *        Switched on, it pauses Home > Sounds: the two are never on together (the sounds would drown
+ *        what the mics listen for).
  * @param[in] e  the LVGL event (its target is the control)
  */
 static void gibberlink_sw_cb(lv_event_t *e)
 {
     bool on = lv_obj_has_state(lv_event_get_target_obj(e), LV_STATE_CHECKED);
+    if (on && is_ambient_playing()) {
+        ambient_play(false);
+        sudoku_ui_notice("Sounds paused: Gibberlink can't listen over them.", 3000);
+    }
     store_set_gibberlink(on);
     gibberlink_set_enabled(on);
+}
+
+/* (documented in ui_settings.h) */
+void settings_sound_tick(void)
+{
+    if (st_gib_sw && lv_obj_has_state(st_gib_sw, LV_STATE_CHECKED) != is_store_gibberlink()) {
+        lv_obj_set_state(st_gib_sw, LV_STATE_CHECKED, is_store_gibberlink());   /* (Sounds switched it off) */
+    }
 }
 
 /* (documented in ui_settings.h) */
@@ -66,5 +81,5 @@ void settings_tab_sound(lv_obj_t *pane)
     st_vol_sl = settings_slider(r, 0, 100, store_volume(), vol_sl_cb, &st_vol_lbl);
 
     r = settings_row(col, "Gibberlink", "Remote control by sound (ggwave): the mics listen");
-    settings_switch(r, is_store_gibberlink(), gibberlink_sw_cb);
+    st_gib_sw = settings_switch(r, is_store_gibberlink(), gibberlink_sw_cb);
 }

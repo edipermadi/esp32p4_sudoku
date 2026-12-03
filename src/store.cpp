@@ -56,6 +56,8 @@ static const store_prefs_t DEFAULT_PREFS = {
     .night_end = 7,
     .night_brightness = 20,
     .timezone = "UTC",
+    .ambient = "",
+    .ambient_volume = 80,
     .player_id = 0,
     .player_name = "Player 1",
 };
@@ -312,6 +314,38 @@ void store_set_saver_minutes(uint8_t min)
 {
     s_p.saver_min = min;
     stats_db_set_int("saver_minutes", min);
+}
+
+/* (documented in store.h) */
+const char *store_ambient(void)
+{
+    return s_p.ambient;
+}
+
+/* (documented in store.h) */
+void store_set_ambient(const char *text)
+{
+    if (!strcmp(s_p.ambient, text ? text : "")) {
+        return;                                 /* (unchanged: no write) */
+    }
+    snprintf(s_p.ambient, sizeof(s_p.ambient), "%s", text ? text : "");
+    stats_db_set_text("ambient", s_p.ambient);
+}
+
+/* (documented in store.h) */
+uint8_t store_ambient_volume(void)
+{
+    return s_p.ambient_volume > 100 ? 100 : s_p.ambient_volume;
+}
+
+/* (documented in store.h) */
+void store_set_ambient_volume(uint8_t percent)
+{
+    if (s_p.ambient_volume == percent) {
+        return;
+    }
+    s_p.ambient_volume = percent;
+    stats_db_set_int("ambient_volume", percent);
 }
 
 /* (documented in store.h) */

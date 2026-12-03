@@ -41,6 +41,7 @@
  *   wifi     [label="Wi-Fi", URL="\ref ui_wifi.c"];
  *   files    [label="Files", URL="\ref ui_file"];
  *   sysmon   [label="System monitor", URL="\ref ui_sysmon"];
+ *   sounds   [label="Sounds", URL="\ref ui_ambient"];
  *
  *   media    [label="Media viewer", style="rounded,dashed,filled", fillcolor="#ffffff", URL="\ref media"];
  *   saver    [label="Screen off\n(dim clock, dark)", style="rounded,dashed,filled", fillcolor="#ffffff", URL="\ref ui_saver.c"];
@@ -49,7 +50,7 @@
  *
  *   boot -> home [style=dashed, label="card and sudoku.db read"];
  *
- *   { rank=same; list; stats; history; plays; trophies; players; settings; files; sysmon; }
+ *   { rank=same; list; stats; history; plays; trophies; players; settings; files; sysmon; sounds; }
  *
  *   home -> list     [dir=both, label="Puzzles / Home"];
  *   home -> stats    [dir=both, label="Statistics / Home"];
@@ -60,6 +61,7 @@
  *   home -> settings [dir=both, label="Settings / Home"];
  *   home -> files    [dir=both, label="Files / Home"];
  *   home -> sysmon   [dir=both, label="System / Home"];
+ *   home -> sounds   [dir=both, label="Sounds / Back"];
  *   home -> game     [label="Continue, Daily puzzle,\nTime attack: Start"];
  *
  *   list -> game  [label="a puzzle, Starred;\nNew puzzle, Learn"];
