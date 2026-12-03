@@ -267,6 +267,7 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
         sudoku_quads_text(g, cages, cages_len);     /* (where cages go) */
         break;
     case VAR_DIFF:
+    case VAR_PRODDOT:
         sudoku_diff_text(g, cages, cages_len);      /* (the same) */
         break;
     case VAR_MATHRAX:
@@ -1119,12 +1120,19 @@ bool sudoku_quads_text(const sudoku_geom_t *g, char *buf, int len)
     return true;
 }
 
-/* (documented in generator.h) */
-bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out)
+/**
+ * @brief Difference Dots, Product Dots: a board from its dots as text (sudoku_geom_diff_text()'s form)
+ * @param[in] variant  VAR_DIFF or VAR_PRODDOT
+ * @param[in] text  the dots
+ * @param[out] out  gets the board
+ * @return false if the text isn't one
+ */
+static bool dots_text(int variant, const char *text, sudoku_geom_t *out)
 {
+    const bool prod = variant == VAR_PRODDOT;
     *out = *sudoku_geom(VAR_CLASSIC);
-    out->variant = VAR_DIFF;
-    out->edge_kind = EDGE_DIFF;
+    out->variant = (uint8_t)variant;
+    out->edge_kind = prod ? EDGE_PROD : EDGE_DIFF;
     const char *p = text;
     while (p && *p) {
         char *end;
@@ -1135,7 +1143,7 @@ bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out)
         const bool down = end[1] == 'd';
         p = end + 3;
         const long m = strtol(p, &end, 10);
-        if (end == p || m < 1 || m > 8 || (down ? c > 71 : c % 9 == 8)) {
+        if (end == p || (prod ? !is_sudoku_dot_product((int)m) : m < 1 || m > 8) || (down ? c > 71 : c % 9 == 8)) {
             return false;
         }
         const int r = EDGE_RIGHT(out->edge[c]), d = EDGE_DOWN(out->edge[c]);
@@ -1152,6 +1160,12 @@ bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out)
     }
     return true;
 }
+
+/* (documented in generator.h) */
+bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out) { return dots_text(VAR_DIFF, text, out); }
+
+/* (documented in generator.h) */
+bool sudoku_geom_prod_text(const char *text, sudoku_geom_t *out) { return dots_text(VAR_PRODDOT, text, out); }
 
 /* (documented in generator.h) */
 bool sudoku_diff_text(const sudoku_geom_t *g, char *buf, int len)

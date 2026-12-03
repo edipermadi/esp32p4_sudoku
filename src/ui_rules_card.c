@@ -10,12 +10,14 @@ static void rules_pic_draw_cb(lv_event_t *e);
 static void rules_show(int variant);
 
 /* ------------------------------------------------------------- the rules card */
-/** @brief cell size: a whole 9x9 board (Asterisk) smaller, so the dialog fits */
-#define RULES_PIC_CS(p) ((p)->h > 6 ? 28 : 40)
+/** @brief cell size: a whole 9x9 board (Asterisk) smaller, so the dialog fits; Product Dots' larger, so its
+ *  two-digit dots leave the digits beside them clear */
+#define RULES_PIC_CS(p) ((p)->h > 6 ? 28 : (p)->edge_kind == EDGE_PROD ? 52 : 40)
 
 static const uint8_t PIC_KROPKI[] = {0, MARK_WHITE, 1, MARK_BLACK, 0xFF};   /**< 3 4 8 2 */
 static const uint8_t PIC_MINMAX[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_MORE, 3, MARK_LESS, 0xFF};   /**< 4 < 8 > 6 > 1 < 5 */
 static const uint8_t PIC_DIFF[] = {0, 5, 2, 1, 0xFF};      /**< 3 8 2 1: 5 apart, none (not 1 apart), a plain dot */
+static const uint8_t PIC_PDOT[] = {0, 12, 2, 14, 0xFF};    /**< 3 4 7 2: 3 x 4 = 12, none, 7 x 2 = 14 */
 static const uint8_t PIC_XV[] = {0, MARK_V, 1, MARK_X, 0xFF};               /**< 2 3 7 9 */
 static const uint8_t PIC_GT[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_LESS, 0xFF};   /**< 2 < 5 > 4 < 9 */
 static const uint8_t PIC_BARS[] = {0, 1, 0xFF};    /**< 4|5: a bar; 5 3 and 3 7: none */
@@ -107,6 +109,7 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     },
     [VAR_KROPKI] = {4, 1, 0, 0, "3482", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_KROPKI, PIC_KROPKI},
     [VAR_DIFF] = {.w = 4, .h = 1, .digits = "3821", .left_clue = -1, .edge_kind = EDGE_DIFF, .edges = PIC_DIFF},
+    [VAR_PRODDOT] = {.w = 4, .h = 1, .digits = "3472", .left_clue = -1, .edge_kind = EDGE_PROD, .edges = PIC_PDOT},
     [VAR_XV] = {4, 1, 0, 0, "2379", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_XV, PIC_XV},
     [VAR_GT] = {4, 1, 0, 0, "2549", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_GT, PIC_GT},
     [VAR_QUAD] = {2, 2, 0, 0, "16" "93", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, 0, NULL, "139"},
@@ -169,6 +172,10 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
         5, 5, 0, 0, "....." "....." "..5.." "....." ".....", NULL, NULL, NULL,
         ".x.x." "xxxxx" ".x.x." "xxxxx" ".x.x.", NULL, NULL, NULL, -1
     },
+    [VAR_MIRACLE] = {
+        .w = 5, .h = 5, .digits = "....." "....." "..5.." "....." ".....",
+        .cross = ".x.x." "xxxxx" ".x.x." "xxxxx" ".x.x.", .left_clue = -1
+    },
     [VAR_MAGIC] = {3, 3, 3, 3, "816" "357" "492", "111" "111" "111", NULL, NULL, NULL, NULL, NULL, NULL, -1},
     [VAR_AVG] = {4, 1, 0, 0, "5384", NULL, NULL, NULL, NULL, NULL, PIC_AVG, NULL, -1, 0, NULL, NULL, LINE_AVG},
     [VAR_FLATMATES] = {.w = 2, .h = 3, .digits = "1." "55" ".9", .left_clue = -1},
@@ -176,6 +183,7 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     [VAR_N9] = {.w = 6, .h = 1, .digits = "512984", .left_clue = -1, .left_text = "28"},
     [VAR_BATTEN] = {.w = 3, .h = 2, .digits = "274" "586", .left_clue = -1, .batten = "100" "000"},
     [VAR_SEQ] = {.w = 4, .h = 1, .digits = "2468", .thermo = PIC_SEQ, .left_clue = -1, .line_kind = LINE_SEQ},
+    [VAR_SAMEDIFF] = {.w = 5, .h = 1, .digits = "25852", .thermo = PIC_GROUPS, .left_clue = -1, .line_kind = LINE_SAMEDIFF},
     [VAR_BF] = {.w = 9, .h = 1, .digits = "374951862", .left_clue = 23},
     [VAR_S9] = {.w = 6, .h = 1, .digits = "3.5962", .left_clue = -1, .s9 = "r....l"},
     [VAR_CLONE] = {.w = 4, .h = 2, .digits = "35.." "..35", .tint = "1100" "0011", .left_clue = -1},
@@ -243,6 +251,8 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     "ring a high one (6 to 9). A 5 is never on a mark.",
     [VAR_KLINE] = "Classic rules, and along each magenta line, neighbours are 1 apart or one is double the other: "
     "3 6 7 8 4. Digits may repeat along a line where the rules allow.",
+    [VAR_PRODDOT] = "Classic rules, and a dot between two cells holds their digits multiplied: 3 x 4 = 12, "
+    "7 x 2 = 14. Not every pair has its dot: no dot says nothing.",
     [VAR_DIFF] = "Classic rules, and a dot between two cells says how far apart their digits are: 3 and 8 are 5 apart; "
     "a plain dot means 1. Every pair 1 apart has its dot, so 8 and 2, with none, aren't 1 apart.",
     [VAR_PRIME] = "Classic rules, and some cells are marked: a shaded cell holds a prime (2, 3, 5, 7), a cell with a "
@@ -355,6 +365,9 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     "corner, and no digit repeats in a cage. Here 3 x 4 = 12, and the three empty cells make 70: 2, 5 and 7.",
     [VAR_CHESS] = "Classic rules, and no digit repeats a chess knight's move apart, nor in cells that touch, side by "
     "side or corner to corner: the 5 here rules out every crossed cell.",
+    [VAR_MIRACLE] = "Classic rules, and no digit repeats a chess knight's move apart, nor in cells that touch (the 5 "
+    "rules out every crossed cell), and two side-by-side cells never hold digits 1 apart: no 4 or 6 right beside "
+    "the 5. Very few digits are given: the rules fill in the rest.",
     [VAR_MAGIC] = "Classic rules, and the tinted centre box is a magic square: each of its rows, columns and both "
     "diagonals add up to 15, as here (8 + 1 + 6, 8 + 3 + 4, 8 + 5 + 2 ...). So its middle is always 5, its corners "
     "even and the rest odd.",
@@ -364,6 +377,9 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_BATTEN] = "Classic rules, and a mark where four cells meet says their odd and even digits make a "
     "checkerboard: here 2 7 / 5 8, even and odd on top, odd and even below. Every mark is shown, so four cells without "
     "one are no checkerboard: 7 4 / 8 6 has three even digits.",
+    [VAR_SAMEDIFF] = "Classic rules, and along each violet line, every two neighbours are the same distance apart: "
+    "here 2 5 8 5 2, 3 apart each time. The digits may go up or down, and each line has its own distance (not given). "
+    "Digits may repeat along a line where the rules allow.",
     [VAR_SEQ] = "Classic rules, and along each indigo line the digits go up or down by the same step from cell to "
     "cell, 1 or more: here 2 4 6 8, a step of 2. So no digit repeats on a line, and two digits on it give away the "
     "rest.",

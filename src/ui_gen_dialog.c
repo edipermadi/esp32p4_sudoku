@@ -19,7 +19,7 @@ static lv_obj_t *gen_pick_desc;                     /**< its line about the vari
 static int gen_pick_var = VAR_CLASSIC;              /**< variant chosen there (kept until power-off) */
 
 #define GEN_CATS     4                  /**< the dialog's tabs */
-#define GEN_CAT_SLOTS 24                /**< variant buttons per tab: 6 rows of 4 (the unused ones hidden) */
+#define GEN_CAT_SLOTS 28                /**< variant buttons per tab: 7 rows of 4 (the unused ones hidden) */
 #define GEN_CAT_END  0xFF               /**< after a tab's last variant */
 
 /** @brief the New puzzle dialog's tabs: their names */
@@ -34,12 +34,12 @@ static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
         VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_TORUS, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
     },
     {
-        VAR_EVENODD, VAR_PRIME, VAR_HILO, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_MINMAX, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_DIFF, VAR_KING, VAR_KNIGHT,
-        VAR_CHESS, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_DIAGNC, GEN_CAT_END
+        VAR_EVENODD, VAR_PRIME, VAR_HILO, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_MINMAX, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_DIFF, VAR_PRODDOT, VAR_KING,
+        VAR_KNIGHT, VAR_CHESS, VAR_MIRACLE, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_DIAGNC, GEN_CAT_END
     },
     {
         VAR_THERMO, VAR_SLOW, VAR_ARROW, VAR_AVG, VAR_PILL, VAR_PALINDROME, VAR_WPAL, VAR_RENBAN, VAR_PARITY, VAR_KLINE, VAR_WHISPER, VAR_DUTCH, VAR_DARROW,
-        VAR_REGIONSUM, VAR_ZIPPER, VAR_SEQ, VAR_NABNER, VAR_BETWEEN, VAR_LOCKOUT, VAR_TEN, VAR_ENTROPIC, VAR_MODULAR, GEN_CAT_END
+        VAR_REGIONSUM, VAR_ZIPPER, VAR_SEQ, VAR_SAMEDIFF, VAR_NABNER, VAR_BETWEEN, VAR_LOCKOUT, VAR_TEN, VAR_ENTROPIC, VAR_MODULAR, GEN_CAT_END
     },
     {
         VAR_KILLER, VAR_FRAME, VAR_OUTSIDE, VAR_SKY, VAR_LK, VAR_PRODUCT, VAR_CALC, VAR_SANDWICH, VAR_ROSSINI, VAR_XSUM,
@@ -50,7 +50,8 @@ static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
 static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
     [VAR_CLASSIC] = "Classic", [VAR_X] = "X-Sudoku", [VAR_MINI] = "Mini 6x6", [VAR_MINI8] = "Mini 8x8", [VAR_JIG7] = "Jigsaw 7x7", [VAR_JIG5] = "Jigsaw 5x5", [VAR_JIG6] = "Jigsaw 6x6", [VAR_JIG8] = "Jigsaw 8x8", [VAR_HYPER] = "Hyper",
     [VAR_JIGSAW] = "Jigsaw", [VAR_TORUS] = "Toroidal", [VAR_KILLER] = "Killer", [VAR_KNIGHT] = "Anti-Knight", [VAR_EVENODD] = "Even-Odd", [VAR_PRIME] = "Prime", [VAR_CIRCLES] = "Circles", [VAR_HILO] = "High-Low",
-    [VAR_KLINE] = "Kropki Lines", [VAR_DIFF] = "Difference",
+    [VAR_KLINE] = "Kropki Lines", [VAR_DIFF] = "Difference", [VAR_PRODDOT] = "Product Dots", [VAR_MIRACLE] = "Miracle",
+    [VAR_SAMEDIFF] = "Same Diff.",
     [VAR_CONSEC] = "Consecutive", [VAR_THERMO] = "Thermo", [VAR_SANDWICH] = "Sandwich", [VAR_KIDS] = "Kids 4x4",
     [VAR_KING] = "Anti-King", [VAR_NONCONSEC] = "Non-Consec.", [VAR_DISJOINT] = "Disjoint", [VAR_ASTERISK] = "Asterisk",
     [VAR_KROPKI] = "Kropki", [VAR_XV] = "XV", [VAR_GT] = "Greater-Than", [VAR_QUAD] = "Quadruple", [VAR_ARROW] = "Arrow",
@@ -160,6 +161,9 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_SLOW] = "9x9 with thermometers: the digits rise from the bulb, or stay the same where they may.",
     [VAR_FORTRESS] = "9x9: each grey cell holds a bigger digit than every white cell side by side with it.",
     [VAR_MINMAX] = "9x9: a grey cell is bigger than each cell beside it, a blue cell smaller; signs show it.",
+    [VAR_MIRACLE] = "9x9: Chess Sudoku and Non-Consecutive at once; a handful of digits fix the whole grid.",
+    [VAR_SAMEDIFF] = "9x9 with lines: along each, every two neighbours are the same distance apart.",
+    [VAR_PRODDOT] = "9x9 with dots: a dot's number is its two cells multiplied; no dot says nothing.",
     [VAR_ARGYLE] = "9x9, and no digit repeats along any of the eight diagonal lines of the argyle pattern.",
 };
 static lv_obj_t *gen_lvl_btn[GEN_LEVELS];          /**< the level buttons (Kids 4x4: Hard and Expert off) */
@@ -305,8 +309,8 @@ void new_puzzle_cb(lv_event_t *e)
     lv_obj_t *vm = lv_buttonmatrix_create(lv_msgbox_get_content(m));
     gen_var_bm = vm;
     lv_buttonmatrix_set_one_checked(vm, true);
-    lv_obj_set_size(vm, LV_PCT(100), 304);          /* six rows (44 px each) */
-    lv_obj_set_style_pad_row(vm, 8, 0);
+    lv_obj_set_size(vm, LV_PCT(100), 304);          /* seven rows (38 px each) */
+    lv_obj_set_style_pad_row(vm, 6, 0);
     lv_obj_set_style_pad_all(vm, 0, 0);
     lv_obj_set_style_pad_column(vm, 8, 0);
     lv_obj_set_style_margin_top(vm, 14, 0);

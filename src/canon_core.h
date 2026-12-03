@@ -27,7 +27,7 @@ extern "C" {
  *   Argyle, Girandola, Chess Sudoku and Anti-Diagonal: renumbered in reading order (the first digit met becomes
  *   1, the next new one 2 ...);
  * - Point Symmetry: the pairs that make 10 kept together, 5 kept;
- * - Non-Consecutive, Diagonal Non-Consecutive, Magic Square: each digit d kept, or every one turned into 10 - d;
+ * - Non-Consecutive, Miracle, Diagonal Non-Consecutive, Magic Square: each digit d kept, or every one turned into 10 - d;
  * - Dutch Flatmates: only the turns that keep up up or down (its rule is about the cells above and below); 5
  *   kept, 1 and 9 swapped where the board is turned upside down, the rest any way;
  * - 159 Sudoku: no quarter turns, and every digit d to 10 - d exactly when the columns are mirrored (its
@@ -41,9 +41,9 @@ extern "C" {
  *   (Calcudoku's: each cage's operation and number); Sumless
  *   Killer, Extra Regions: their cages or shaded regions (digits any way);
  * - the marks: Kropki, XV, Consecutive (between side-by-side cells), Greater-Than (its signs turned round with
- *   their cells), Even-Odd, Fortress, Prime Sudoku, Count Circles (on cells), Diagonal Consecutive (at corners);
+ *   their cells), Even-Odd, Fortress, Prime Sudoku, Count Circles (on cells), Diagonal Consecutive (at corners), Product Dots;
  * - Quadruple, Mathrax: their circles moved with their four cells, sorted;
- * - the 21 line variants: their lines sorted, each from its start where its way matters (a bulb, a circle, a
+ * - the 22 line variants: their lines sorted, each from its start where its way matters (a bulb, a circle, a
  *   pill), else whichever way round is smaller; Pill Arrows only as it is or mirrored about the main diagonal
  *   (its pill reads left to right or top to bottom);
  * - Sandwich, Next to Nine, Battlefield: each clue with its row or column (the same from either end: all 8);

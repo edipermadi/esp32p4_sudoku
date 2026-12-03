@@ -194,6 +194,9 @@ typedef enum {
     KIND_HILO,                           /**< High-Low */
     KIND_TORUS,                          /**< Toroidal Sudoku */
     KIND_MINMAX,                         /**< Local Min/Max */
+    KIND_MIRACLE,                        /**< Miracle */
+    KIND_SAMEDIFF,                       /**< Same Difference Lines */
+    KIND_PRODDOT,                        /**< Product Dots */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**
@@ -1086,7 +1089,7 @@ typedef enum {
     REC_DAYS,                            /**< days */
     REC_MINUTES                          /**< minutes */
 } rec_unit_t;
-#define STATS_MAX_RECORDS 96             /**< records at most (each holder is in PSRAM or static: room for more variants) */
+#define STATS_MAX_RECORDS 112            /**< records at most (each holder is in PSRAM or static: room for more variants) */
 /** @brief A personal record. */
 typedef struct {
     const char *title;                   /**< static string */

@@ -197,7 +197,29 @@ static void board_dmarks_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer
 /* (documented in ui_internal.h) */
 void draw_edge_mark(lv_layer_t *layer, int kind, int m, bool down, int cx, int cy)
 {
-    if (kind == EDGE_DIFF) {                        /* a white dot, with the difference in it when it's over 1 */
+    if (kind == EDGE_PROD) {                        /* a white dot with the product in it (one or two digits) */
+        lv_draw_rect_dsc_t d;
+        lv_draw_rect_dsc_init(&d);
+        d.radius = LV_RADIUS_CIRCLE;
+        d.bg_opa = LV_OPA_COVER;
+        d.bg_color = lv_color_white();
+        d.border_color = lv_color_hex(0x2B2F36);
+        d.border_width = 2;
+        const int rad = m > 9 ? 14 : 12;
+        lv_area_t r = {.x1 = cx - rad, .y1 = cy - rad, .x2 = cx + rad, .y2 = cy + rad};
+        lv_draw_rect(layer, &d, &r);
+        char t[4];
+        snprintf(t, sizeof(t), "%d", m);
+        lv_draw_label_dsc_t l;
+        lv_draw_label_dsc_init(&l);
+        l.text = t;
+        l.text_local = 1;
+        l.font = &lv_font_montserrat_16;
+        l.color = lv_color_hex(0x2B2F36);
+        l.align = LV_TEXT_ALIGN_CENTER;
+        lv_area_t a = {.x1 = cx - rad, .y1 = cy - 9, .x2 = cx + rad, .y2 = cy + 10};
+        lv_draw_label(layer, &l, &a);
+    } else if (kind == EDGE_DIFF) {                 /* a white dot, with the difference in it when it's over 1 */
         lv_draw_rect_dsc_t d;
         lv_draw_rect_dsc_init(&d);
         d.radius = LV_RADIUS_CIRCLE;
@@ -512,6 +534,11 @@ void draw_line_path(lv_layer_t *layer, int kind, const lv_point_t *pts, int n, i
         ld.color = lv_color_hex(0xC2408F);
         ld.opa = LV_OPA_70;
         ld.width = cs * 12 / 100;
+        break;
+    case LINE_SAMEDIFF:                             /* (a medium violet line) */
+        ld.color = lv_color_hex(0x6A3FA0);
+        ld.opa = LV_OPA_60;
+        ld.width = cs * 20 / 100;
         break;
     case LINE_SEQ:                                  /* (a medium indigo line) */
         ld.color = lv_color_hex(0x3F4FB8);

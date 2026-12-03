@@ -14,6 +14,8 @@
  * (s_edge_bwd) */
 static uint16_t s_edge_fwd[EDGE_KINDS][EDGE_MARKS][10];   /**< [kind][mark][a]: the digits the right / bottom cell may be */
 static uint16_t s_edge_bwd[EDGE_KINDS][EDGE_MARKS][10];   /**< [kind][mark][b]: the digits the left / top cell may be */
+static uint16_t s_prod_pair[PROD_MAX + 1][10];  /**< Product Dots: [product][a]: the digits beside a (either way round;
+                                                 *   product 0, no dot: any) */
 
 /* (documented in gen_internal.h) */
 void gen_edge_tables(void)
@@ -35,6 +37,15 @@ void gen_edge_tables(void)
             }
         }
     }
+    for (int m = 0; m <= PROD_MAX; m++) {
+        for (int a = 1; a <= 9; a++) {
+            uint16_t f = 0;
+            for (int o = 1; o <= 9; o++) {
+                f |= is_sudoku_edge_ok(EDGE_PROD, m, a, o) ? (uint16_t)(1u << o) : 0;
+            }
+            s_prod_pair[m][a] = f;
+        }
+    }
 }
 
 /* (documented in gen_internal.h) */
@@ -47,12 +58,15 @@ uint16_t gen_edge_allow(const sudoku_geom_t *G, int i, const uint8_t *v, const u
                        nb[2] >= 0 ? EDGE_DOWN(G->edge[i - 9]) : 0, EDGE_DOWN(G->edge[i])
                       };
     for (int j = 0; j < 4; j++) {
-        if (nb[j] < 0 || ((k == EDGE_GT || k == EDGE_FORT || k == EDGE_MINMAX) && !mk[j])) {
+        if (nb[j] < 0 || ((k == EDGE_GT || k == EDGE_FORT || k == EDGE_MINMAX || k == EDGE_PROD) && !mk[j])) {
             continue;
         }
         bool before = j == 0 || j == 2;             /* the neighbour is left of / above i */
+        /* (Product Dots: its own table, the same either way round) */
+        const uint16_t *tab = k == EDGE_PROD ? s_prod_pair[mk[j] <= PROD_MAX ? mk[j] : 0]
+                              : before ? s_edge_fwd[k][mk[j]] : s_edge_bwd[k][mk[j]];
         if (v[nb[j]]) {                             /* (filled, as in the search: its digit's row of the table) */
-            free &= before ? s_edge_fwd[k][mk[j]][v[nb[j]]] : s_edge_bwd[k][mk[j]][v[nb[j]]];
+            free &= tab[v[nb[j]]];
             continue;
         }
         uint16_t others = cand ? cand[nb[j]] : 0;
@@ -62,7 +76,7 @@ uint16_t gen_edge_allow(const sudoku_geom_t *G, int i, const uint8_t *v, const u
         uint16_t ok = 0;
         for (int w = 1; w <= 9; w++) {
             if (others >> w & 1) {
-                ok |= before ? s_edge_fwd[k][mk[j]][w] : s_edge_bwd[k][mk[j]][w];
+                ok |= tab[w];
             }
         }
         free &= ok;
@@ -302,6 +316,28 @@ uint16_t sudoku_ten_allow(const uint16_t *m, int n, int p)
         if ((m[p] >> d & 1) && (((sh & 0x3FF) | (sh >> 10 & 1)) & back)) {
             ok |= (uint16_t)(1u << d);
         }
+    }
+    return ok;
+}
+
+/* (documented in generator.h) */
+uint16_t sudoku_samediff_allow(const uint16_t *m, int n, int p)
+{
+    uint16_t ok = 0;
+    for (int d = 1; d <= 8; d++) {                  /* each distance: the digits each place can reach from both ends */
+        uint16_t fwd[9], back = m[n - 1];
+        fwd[0] = m[0];
+        for (int k = 1; k < n; k++) {
+            fwd[k] = (uint16_t)((fwd[k - 1] << d | fwd[k - 1] >> d) & m[k] & 0x3FE);
+        }
+        if (p < 0) {
+            ok |= fwd[n - 1];
+            continue;
+        }
+        for (int k = n - 2; k >= p; k--) {
+            back = (uint16_t)((back << d | back >> d) & m[k] & 0x3FE);
+        }
+        ok |= p == n - 1 ? fwd[p] : (uint16_t)(fwd[p] & back);
     }
     return ok;
 }
@@ -600,6 +636,14 @@ uint16_t gen_line_allow(const sudoku_geom_t *G, int t, int p, const uint8_t *v, 
             m[k] = k == p ? 0x3FE : LMASK(cell[k]);
         }
         free &= sudoku_ten_allow(m, n, p);
+        break;
+    }
+    case LINE_SAMEDIFF: {                           /* some distance d: each neighbour d away */
+        uint16_t m[9];
+        for (int k = 0; k < n; k++) {
+            m[k] = k == p ? 0x3FE : LMASK(cell[k]);
+        }
+        free &= sudoku_samediff_allow(m, n, p);
         break;
     }
     case LINE_SEQ: {                                /* a step s (not 0) and a start a: cell k holds a + k s */

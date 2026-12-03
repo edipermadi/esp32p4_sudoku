@@ -66,7 +66,7 @@ static const char *units_word(const sudoku_geom_t *geo)
     if (geo->variant == VAR_KNIGHT) {
         return "row, column, box or a knight's move away";
     }
-    if (geo->variant == VAR_CHESS) {
+    if (geo->variant == VAR_CHESS || geo->variant == VAR_MIRACLE) {
         return "row, column, box, a knight's move away or a touching cell";
     }
     if (geo->variant == VAR_ARGYLE) {
@@ -294,6 +294,7 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
                  lk == LINE_AVG ? "The circled digit is the average of the other digits on its line" :
                  lk == LINE_SEQ ? "Along this line the digits go up or down by the same step, cell to cell" :
                  lk == LINE_KLINE ? "Along this line, neighbours are 1 apart or one is double the other" :
+                 lk == LINE_SAMEDIFF ? "Along this line, every two neighbours are the same distance apart" :
                  "Along this line, neighbours are 5 or more apart",
                  c / 9 + 1, c % 9 + 1, digs);
     } else if (t->kind == TECH_THERMO) {            /* Thermo: the thermometer */
@@ -565,7 +566,7 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
                 len += snprintf(digs + len, sizeof(digs) - len, "%s%d", len ? ", " : "", d);
             }
         }
-        if (geo->variant == VAR_NONCONSEC)
+        if (geo->variant == VAR_NONCONSEC || geo->variant == VAR_MIRACLE)
             snprintf(tech, sizeof(tech), "Its neighbours can't be 1 apart from row %d, column %d, which leaves it "
                      "only %s. ", c / 9 + 1, c % 9 + 1, digs);
         else
@@ -606,10 +607,12 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
             }
             int ek = geo->edge_kind;
             snprintf(tech, sizeof(tech), "%s around row %d, column %d%s leave it only %s. ",
-                     ek == EDGE_KROPKI ? "The dots" : ek == EDGE_DIFF ? "The difference dots" : ek == EDGE_XV ? "The X and V marks" :
+                     ek == EDGE_KROPKI ? "The dots" : ek == EDGE_DIFF ? "The difference dots" :
+                     ek == EDGE_PROD ? "The product dots" : ek == EDGE_XV ? "The X and V marks" :
                      ek == EDGE_FORT ? "The grey cells (bigger than their white neighbours)" :
                      ek == EDGE_MINMAX ? "The maxima and minima (bigger or smaller than each neighbour)" : "The signs",
-                     c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT || ek == EDGE_MINMAX ? "" : " (and where there are none)",
+                     c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT || ek == EDGE_MINMAX ||
+                     ek == EDGE_PROD ? "" : " (and where there are none)",
                      digs);
         }
     } else if (t->kind == TECH_CAGE) {              /* Killer: the cage's cells */

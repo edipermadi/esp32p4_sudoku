@@ -113,6 +113,9 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {6, 39, 113, 168},     /* High-Low (2026-11-28) */
     {889, 865, 2505, 4062}, /* Toroidal Sudoku (2026-11-29) */
     {11, 72, 180, 437},    /* Local Min/Max (2026-11-29) */
+    {207, 612, 1632, 795}, /* Miracle (2026-12-03) */
+    {20, 72, 182, 1337},   /* Same Difference Lines (2026-12-03) */
+    {13, 60, 674, 4656},   /* Product Dots (2026-12-03) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */
@@ -192,7 +195,8 @@ static void gen_poll_cb(lv_timer_t *t)
     const char *cages = gen_var_req == VAR_KILLER || gen_var_req == VAR_SUMLESS || gen_var_req == VAR_PRODUCT ||
                         gen_var_req == VAR_CALC ||
                         gen_var_req == VAR_REGIONS || gen_var_req == VAR_QUAD || gen_var_req == VAR_LK ||
-                        gen_var_req == VAR_MATHRAX || gen_var_req == VAR_CLONE || gen_var_req == VAR_DIFF ? gen_cages : NULL;
+                        gen_var_req == VAR_MATHRAX || gen_var_req == VAR_CLONE || gen_var_req == VAR_DIFF ||
+                        gen_var_req == VAR_PRODDOT ? gen_cages : NULL;
     const char *marks = gen_marks[0] ? gen_marks : NULL;
     const char *thermos = gen_thermos[0] ? gen_thermos : NULL;
     int gid = is_stats_db_ready() ? stats_db_gen_add(gen_var_req, gen_level_got, gen_givens, regions, cages, marks,

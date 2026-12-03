@@ -112,7 +112,7 @@ static void why(const sudoku_geom_t *G, const uint8_t v[81], int c, int d, char 
         int o = G->xpeers[c][k];
         if (v[o] == d) {
             sprintf(b, "r%dc%d is %d (%s)", o / 9 + 1, o % 9 + 1, d,
-                    G->variant == VAR_KNIGHT || (G->variant == VAR_CHESS && abs(o / 9 - c / 9) + abs(o % 9 - c % 9) == 3)
+                    G->variant == VAR_KNIGHT || ((G->variant == VAR_CHESS || G->variant == VAR_MIRACLE) && abs(o / 9 - c / 9) + abs(o % 9 - c % 9) == 3)
                     ? "a knight's move away" : G->variant == VAR_ARGYLE ? "on an argyle line with it"
                     : "touching, corner to corner");
             return;
@@ -161,7 +161,7 @@ static int blocker(const sudoku_geom_t *G, const uint8_t v[81], int c, int d, ch
     for (int k = 0; k < G->nxpeers[c]; k++) {
         int o = G->xpeers[c][k];
         if (v[o] == d) {
-            strcpy(via, G->variant == VAR_KNIGHT || (G->variant == VAR_CHESS && abs(o / 9 - c / 9) + abs(o % 9 - c % 9) == 3)
+            strcpy(via, G->variant == VAR_KNIGHT || ((G->variant == VAR_CHESS || G->variant == VAR_MIRACLE) && abs(o / 9 - c / 9) + abs(o % 9 - c % 9) == 3)
                    ? "a knight's move" : G->variant == VAR_ARGYLE ? "an argyle line"
                    : "a touching cell");
             return o;
@@ -503,6 +503,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
         sudoku_quads_text(g, cages, len);
         break;
     case VAR_DIFF:
+    case VAR_PRODDOT:
         sudoku_diff_text(g, cages, len);
         break;
     case VAR_MATHRAX:
@@ -588,6 +589,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_PILL:
     case VAR_AVG:
     case VAR_SEQ:
+    case VAR_SAMEDIFF:
         sudoku_thermos_text(g, thermos, len);
         break;
     case VAR_BATTEN:
@@ -627,7 +629,7 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
             }
             printf(", \"rule\": \"%s\", \"with\": %d, \"mark\": %d, \"cell_first\": %s",
                    why == FIT_CONSEC ? "consec" : G->edge_kind == EDGE_KROPKI ? "kropki" : G->edge_kind == EDGE_XV ? "xv" :
-                   G->edge_kind == EDGE_DIFF ? "diff" :
+                   G->edge_kind == EDGE_DIFF ? "diff" : G->edge_kind == EDGE_PROD ? "pdot" :
                    G->edge_kind == EDGE_FORT ? "fortress" : G->edge_kind == EDGE_MINMAX ? "minmax" : "gt",
                    o, m, first ? "false" : "true");
             return;

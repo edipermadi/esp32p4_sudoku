@@ -200,6 +200,15 @@ static bool is_solved_ok(const sudoku_geom_t *g, const uint8_t givens[81], const
         if (g->line_kind == LINE_RENBAN && hi - lo != n - 1) {
             return false;
         }
+        for (int i = 2; g->line_kind == LINE_SAMEDIFF && i < n; i++) {   /* Same Difference: one distance, not 0 */
+            if (abs(sol[g->thermo_cell[t][i]] - sol[g->thermo_cell[t][i - 1]]) !=
+                    abs(sol[g->thermo_cell[t][1]] - sol[g->thermo_cell[t][0]])) {
+                return false;
+            }
+        }
+        if (g->line_kind == LINE_SAMEDIFF && sol[g->thermo_cell[t][1]] == sol[g->thermo_cell[t][0]]) {
+            return false;
+        }
         for (int i = 2; g->line_kind == LINE_SEQ && i < n; i++) {   /* Sequence: one step all along, not 0 */
             if (sol[g->thermo_cell[t][i]] - sol[g->thermo_cell[t][i - 1]] !=
                     sol[g->thermo_cell[t][1]] - sol[g->thermo_cell[t][0]] ||
@@ -606,7 +615,7 @@ static bool is_same_layout(const sudoku_geom_t *a, const sudoku_geom_t *b)
            !memcmp(a->lk_sum, b->lk_sum, a->nlk) && !memcmp(a->lk_dir, b->lk_dir, a->nlk) &&
            !memcmp(a->lk_cell, b->lk_cell, sizeof(a->lk_cell[0]) * a->nlk) &&
            a->line_kind == b->line_kind && a->sandwich == b->sandwich && !memcmp(a->sandwich_sum, b->sandwich_sum, 18) &&
-           a->edge_kind == b->edge_kind && !memcmp(a->edge, b->edge, 81) && a->nquads == b->nquads &&
+           a->edge_kind == b->edge_kind && !memcmp(a->edge, b->edge, sizeof(a->edge)) && a->nquads == b->nquads &&
            !memcmp(a->quad_at, b->quad_at, a->nquads) && !memcmp(a->quad_n, b->quad_n, a->nquads) &&
            !memcmp(a->quad_dig, b->quad_dig, sizeof(a->quad_dig[0]) * a->nquads) && a->nrooms == b->nrooms &&
            !memcmp(a->nroom, b->nroom, 18) && a->skysum == b->skysum && !memcmp(a->sky_sum, b->sky_sum, 18) &&
@@ -646,6 +655,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
         sudoku_quads_text(g, cages, len);
         break;
     case VAR_DIFF:
+    case VAR_PRODDOT:
         sudoku_diff_text(g, cages, len);
         break;
     case VAR_MATHRAX:
@@ -734,6 +744,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_PILL:
     case VAR_AVG:
     case VAR_SEQ:
+    case VAR_SAMEDIFF:
         sudoku_thermos_text(g, thermos, len);
         break;
     default:
@@ -827,10 +838,11 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
     tg = *b;
     const int v = b->variant;
     if (v == VAR_KROPKI || v == VAR_XV || v == VAR_GT || v == VAR_CONSEC || v == VAR_EVENODD || v == VAR_FORTRESS ||
-            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_DIFF || v == VAR_MINMAX) {
+            v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_DIFF || v == VAR_MINMAX ||
+            v == VAR_PRODDOT) {
         memset(tg.parity, 0, 81);
         memset(tg.consec, 0, 81);
-        memset(tg.edge, 0, 81);
+        memset(tg.edge, 0, sizeof(tg.edge));
         memset(tg.dmark, 0, 81);
         for (int c = 0; c < 81; c++) {
             tg.parity[canon_cell(t, 9, c)] = b->parity[c];
@@ -1210,7 +1222,7 @@ static void test_canon(void)
             } else if (v == VAR_DIAGCONSEC) {
                 tb.dmark[0] ^= DMARK_DR;
             } else if (board.edge_kind) {
-                tb.edge[0] = (uint8_t)(tb.edge[0] ^ 3);   /* (its mark to the right: another, or none) */
+                tb.edge[0] = (uint16_t)(tb.edge[0] ^ 3);   /* (its mark to the right: another, or none) */
             } else {
                 int lu = 0;
                 while (lu < 17 && !clue_get(&board, lu)) {
@@ -1477,6 +1489,7 @@ static void test_geometry(void)
         {VAR_159, 9, 81, 27, 20}, {VAR_ANTIDIAG, 9, 81, 27, 20},
         {VAR_CHESS, 9, 81, 27, 20},     {VAR_MAGIC, 9, 81, 27, 20}, {VAR_FLATMATES, 9, 81, 27, 20},
         {VAR_PSYM, 9, 81, 27, 20},      {VAR_QUADRO, 9, 81, 27, 20}, {VAR_AQ9, 9, 81, 27, 20},
+        {VAR_MIRACLE, 9, 81, 27, 20},
     };
     for (size_t i = 0; i < sizeof(G) / sizeof(G[0]); i++) {
         const sudoku_geom_t *g = sudoku_geom(G[i].variant);
@@ -1501,6 +1514,9 @@ static void test_geometry(void)
      * moves outside its box and 3 corners */
     CHECKF(sudoku_geom(VAR_CHESS)->npeers[30] == 29, "Chess Sudoku peers of cell 30: %d", sudoku_geom(VAR_CHESS)->npeers[30]);
     CHECKF(sudoku_geom(VAR_CHESS)->npeers[40] == 28, "Chess Sudoku peers of cell 40: %d", sudoku_geom(VAR_CHESS)->npeers[40]);
+    /* Miracle: Chess Sudoku's peers, and its neighbours never 1 apart */
+    CHECK(sudoku_geom(VAR_MIRACLE)->npeers[40] == 28 && sudoku_geom(VAR_MIRACLE)->consec_on &&
+          strcmp(variant_name(VAR_MIRACLE), "Miracle") == 0);
     CHECKF(sudoku_geom(VAR_KING)->npeers[2] == 21, "Anti-King peers of cell 2: %d", sudoku_geom(VAR_KING)->npeers[2]);
     CHECK(is_sudoku_geom_peer(sudoku_geom(VAR_KING), 2, 12) && !is_sudoku_geom_peer(sudoku_geom(VAR_CLASSIC), 2, 12));
     /* Disjoint: cell 0's group is the top-left cell of every box */
@@ -1716,7 +1732,7 @@ static void test_generate(void)
             CHECKF(board.variant == v, "%s: board variant %d", variant_name(v), board.variant);
             if (v == VAR_ZIPPER || v == VAR_BETWEEN || v == VAR_ENTROPIC || v == VAR_MODULAR || v == VAR_DUTCH ||
                     v == VAR_PARITY || v == VAR_KLINE || v == VAR_SLOW || v == VAR_NABNER || v == VAR_LOCKOUT || v == VAR_DARROW ||
-                    v == VAR_TEN || v == VAR_PILL || v == VAR_AVG || v == VAR_SEQ) {
+                    v == VAR_TEN || v == VAR_PILL || v == VAR_AVG || v == VAR_SEQ || v == VAR_SAMEDIFF) {
                 CHECKF(!is_lines_crossing(&board), "%s %s: two lines cross", variant_name(v), gen_level_name(lv));
             }
             CHECKF(is_givens_ok(&board, g), "%s %s: givens on the board", variant_name(v), gen_level_name(lv));
@@ -2141,6 +2157,55 @@ static void test_seq(void)
     v[40] = 0;
     v[20] = 5;                                      /* (a step of 0: also in a column, a repeat; the line says so too) */
     CHECK(game_conflicts(&b, v, out) > 0 && out[20] && out[30]);
+}
+
+/* Same Difference Lines: what a line leaves a cell (one distance all along), the conflicts; Product Dots: the text
+ * read back (a product no two different digits make refused), what a dot leaves its neighbour, the conflicts;
+ * Miracle: Chess Sudoku's peers and Non-Consecutive's rule together */
+static void test_samediff_pdot(void)
+{
+    static sudoku_geom_t b;
+    CHECK(sudoku_geom_lines_text(VAR_SAMEDIFF, "0,1,2,3;20,30,40", &b) && b.line_kind == LINE_SAMEDIFF);
+    uint8_t v[81] = {0};
+    bool out[81];
+    CHECK(gen_line_allow(&b, 0, 1, v, NULL) == 0x3FE);
+    v[0] = 2;
+    v[2] = 8;                                       /* 2 _ 8: 3 apart, 5 between and 5 after */
+    CHECK(gen_line_allow(&b, 0, 1, v, NULL) == 1u << 5 && gen_line_allow(&b, 0, 3, v, NULL) == 1u << 5);
+    v[2] = 7;                                       /* 2 _ 7: nothing the same distance from both */
+    CHECK(gen_line_allow(&b, 0, 1, v, NULL) == 0);
+    memset(v, 0, sizeof(v));
+    v[20] = 3;
+    v[30] = 5;
+    v[40] = 3;                                      /* down and back up: 2 apart each time */
+    CHECK(game_conflicts(&b, v, out) == 0);
+    v[40] = 6;
+    CHECK(game_conflicts(&b, v, out) > 0 && out[20] && out[30] && out[40]);
+
+    char buf[64];
+    CHECK(sudoku_geom_prod_text("0:r:12;9:d:7", &b) && b.edge_kind == EDGE_PROD && EDGE_RIGHT(b.edge[0]) == 12 &&
+          EDGE_DOWN(b.edge[9]) == 7);
+    CHECK(sudoku_diff_text(&b, buf, sizeof(buf)) && !strcmp(buf, "0:r:12;9:d:7"));
+    CHECK(!sudoku_geom_prod_text("0:r:11", &b) && !sudoku_geom_prod_text("0:r:25", &b) &&
+          !sudoku_geom_prod_text("8:r:12", &b) && !sudoku_geom_prod_text("0:r:81", &b));
+    CHECK(sudoku_geom_prod_text("0:r:12;9:d:7", &b));
+    memset(v, 0, sizeof(v));
+    v[0] = 3;                                       /* 3 x 4 = 12 */
+    CHECK(gen_edge_allow(&b, 1, v, NULL) == 1u << 4 && sudoku_fits_why(&b, v, 1, 5) == FIT_EDGE);
+    CHECK(gen_edge_allow(&b, 2, v, NULL) == 0x3FE);   /* (no dot: nothing said) */
+    v[9] = 1;
+    CHECK(gen_edge_allow(&b, 18, v, NULL) == 1u << 7);
+    v[1] = 4;
+    v[18] = 7;
+    CHECK(game_conflicts(&b, v, out) == 0);
+    v[1] = 5;
+    CHECK(game_conflicts(&b, v, out) > 0 && out[0] && out[1]);
+
+    const sudoku_geom_t *m = sudoku_geom(VAR_MIRACLE);
+    memset(v, 0, sizeof(v));
+    v[40] = 5;
+    CHECK(sudoku_fits_why(m, v, 41, 4) == FIT_CONSEC && sudoku_fits_why(m, v, 51, 5) == FIT_XPEER &&
+          sudoku_fits_why(m, v, 23, 5) == FIT_XPEER && is_sudoku_fits(m, v, 41, 7));
 }
 
 /* Battenburg: its text read back (and refused with a mark on the last row or column), what a marked and an unmarked
@@ -3787,7 +3852,7 @@ int main(int argc, char **argv)
         {"Point Symmetry and Before Nine", test_psym_b9}, {"Quadro and Anti-Queen 9s", test_quadro_aq9},
         {"Next to Nine and Clone Sudoku", test_n9_clone},
         {"Search Nine", test_s9},       {"Battlefield", test_bf},
-        {"Sequence Lines", test_seq},  {"Battenburg", test_batten},
+        {"Sequence Lines", test_seq}, {"Same Difference and Product Dots", test_samediff_pdot},  {"Battenburg", test_batten},
         {"Jigsaw 6x6, 7x7, 8x8", test_jig7}, {"Calcudoku Killer", test_calc},     {"hint words", test_hint_words},
         {"share", test_share},               {"daily puzzle", test_daily},
         {"undo history", test_history},      {"import parsing", test_import_parse},

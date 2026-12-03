@@ -204,6 +204,12 @@
  *                torus: the right edge meets the left, the bottom the top)
  *   VAR_MINMAX   Local Min/Max: Classic rules, and some cells are marked: a maximum (grey) holds a
  *                bigger digit than each cell side by side with it, a minimum (blue) a smaller one
+ *   VAR_MIRACLE  Miracle: Chess Sudoku and Non-Consecutive together: no digit repeats a knight's
+ *                move apart or in touching cells, and side-by-side cells are never 1 apart
+ *   VAR_SAMEDIFF Same Difference Lines: Classic rules, and along a line every two neighbours are the
+ *                same distance apart (the line's own, not given: 3 7 3 0... 2 5 8 5)
+ *   VAR_PRODDOT  Product Dots: Classic rules, and a dot between two side-by-side cells holds their
+ *                product (no dot: nothing said)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -347,6 +353,9 @@ typedef enum {
     VAR_HILO,                           /**< High-Low */
     VAR_TORUS,                          /**< Toroidal Sudoku */
     VAR_MINMAX,                         /**< Local Min/Max */
+    VAR_MIRACLE,                        /**< Miracle */
+    VAR_SAMEDIFF,                       /**< Same Difference Lines */
+    VAR_PRODDOT,                        /**< Product Dots */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -367,7 +376,7 @@ typedef enum {
  *         "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7",
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
  *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku",
- *         "Local Min/Max"
+ *         "Local Min/Max", "Miracle", "Same Difference Lines", "Product Dots"
  */
 const char *variant_name(int variant);
 
@@ -410,7 +419,8 @@ enum {
     LINE_AVG,                           /**< Average Lines: the first cell (the circle) is the others' average */
     LINE_SEQ,                           /**< Sequence Lines: the digits go up or down by the same step (1 or more) */
     LINE_WPAL,                          /**< Weak Palindrome: cells mirrored about the middle are both odd or both even */
-    LINE_KLINE                          /**< Kropki Lines: neighbours are 1 apart or one is double the other */
+    LINE_KLINE,                         /**< Kropki Lines: neighbours are 1 apart or one is double the other */
+    LINE_SAMEDIFF                       /**< Same Difference Lines: every two neighbours the same distance apart */
 };
 #define LK_MAX         16               /**< Little Killer: diagonals per board */
 #define LK_NONE        0xFF             /**< a cell on no diagonal */
@@ -448,6 +458,7 @@ enum {
     EDGE_DIFF,                          /**< Difference Dots: a dot with the two digits' difference (1-8; none: not 1) */
     EDGE_MINMAX,                        /**< Local Min/Max: the signs round a marked cell (MARK_LESS / MARK_MORE, drawn
                                          *   as Greater-Than's; none: nothing) */
+    EDGE_PROD,                          /**< Product Dots: a dot with the two digits' product (2-72; none: nothing) */
     EDGE_KINDS                          /**< how many (with EDGE_NONE) */
 };
 /** @brief Kropki's marks. */
@@ -466,10 +477,12 @@ enum {
     MARK_LESS = 1,                      /**< the left / top cell is smaller */
     MARK_MORE = 2                       /**< the left / top cell is bigger */
 };
-#define EDGE_MARKS    9                         /**< marks 0..8 (Difference Dots' differences; the others 0..2) */
-#define EDGE_RIGHT(e) ((e) & 15)                /**< the mark on the line to the right of a cell */
-#define EDGE_DOWN(e)  (((e) >> 4) & 15)         /**< ... below it */
-#define EDGE_PACK(r, d) ((uint8_t)((r) | (d) << 4))   /**< a cell's marks to the right and below, as edge[] keeps them */
+#define EDGE_MARKS    9                         /**< marks 0..8 (Difference Dots' differences; the others 0..2;
+                                                 *   Product Dots' products have a table of their own) */
+#define PROD_MAX      72                        /**< Product Dots: the biggest product (8 x 9) */
+#define EDGE_RIGHT(e) ((e) & 255)               /**< the mark on the line to the right of a cell */
+#define EDGE_DOWN(e)  (((e) >> 8) & 255)        /**< ... below it */
+#define EDGE_PACK(r, d) ((uint16_t)((r) | (d) << 8))  /**< a cell's marks to the right and below, as edge[] keeps them */
 
 /** @brief A board: its size, units, peers and every variant's extras (cages, marks, lines, clues). */
 typedef struct {
@@ -593,8 +606,8 @@ typedef struct {
     uint8_t lk_cell[LK_MAX][9];         /**< its cells, from the first */
     bool lk_from_top[LK_MAX];           /**< its clue above the column (else left of the row) */
     uint8_t lk_of[81][2];               /**< each cell's diagonals (the down-right one, then the other), LK_NONE padded */
-    uint8_t edge_kind;                  /**< Kropki, XV, Greater-Than, Difference Dots: EDGE_* */
-    uint8_t edge[81];                   /**< per cell, its marks (EDGE_RIGHT, EDGE_DOWN) */
+    uint8_t edge_kind;                  /**< Kropki, XV, Greater-Than, Difference Dots, Product Dots: EDGE_* */
+    uint16_t edge[81];                  /**< per cell, its marks (EDGE_RIGHT, EDGE_DOWN) */
     /* Quadruple: circles, each at the corner where the 2x2 cells from quad_at meet, with
      * 1-4 digits (sorted) that must be among them */
     uint8_t nquads;                     /**< Quadruple: circles */
@@ -1253,6 +1266,15 @@ bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out);
  */
 bool sudoku_diff_text(const sudoku_geom_t *g, char *buf, int len);
 /**
+ * @brief A Product Dots board from its dots as text: "cell:r:product;cell:d:product;..." (as Difference Dots',
+ * the product 2-72 of two different digits); no dot says nothing. sudoku_diff_text() writes it too. Kept where
+ * Killer keeps its cages.
+ * @param[in] text  the dots
+ * @param[out] out  gets the board
+ * @return false if the text isn't one
+ */
+bool sudoku_geom_prod_text(const char *text, sudoku_geom_t *out);
+/**
  * @brief A Mathrax board from its circles as text: "cell:clue;cell:clue;..." (cell 0..79 the top-left of the
  * four, not in the last column; clue a number and its operation, "9+", "2-", "12x", "3/", or "E" / "O");
  * sudoku_mathrax_text() writes it. Kept where Killer keeps its cages.
@@ -1448,6 +1470,31 @@ static inline bool is_sudoku_dmarked(const sudoku_geom_t *g, int cell, int k)
  * @return the digits (p -1: non-zero if there's a way)
  */
 uint16_t sudoku_ten_allow(const uint16_t *m, int n, int p);
+
+/**
+ * @brief Same Difference Lines: the digits a place of a line may hold, given what every other place may (every
+ * two neighbours on it are the same distance apart, 1-8, the line's own)
+ * @param[in] m  each place's digits (bit d = d), n of them
+ * @param[in] n  the line's length, 2..9
+ * @param[in] p  the place asked about, or -1: is there any way at all?
+ * @return the digits (p -1: non-zero if there's a way)
+ */
+uint16_t sudoku_samediff_allow(const uint16_t *m, int n, int p);
+
+/**
+ * @brief Product Dots: is a number the product of two different digits (a dot's product)?
+ * @param[in] p  the number
+ * @return true if it is
+ */
+static inline bool is_sudoku_dot_product(int p)
+{
+    for (int a = 1; a <= 9; a++) {
+        if (p % a == 0 && p / a > a && p / a <= 9) {
+            return true;
+        }
+    }
+    return false;
+}
 
 /**
  * @brief Entropic, Modular Lines: the group a digit belongs to (Entropic: 1-3, 4-6, 7-9; Modular:

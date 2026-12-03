@@ -9,6 +9,9 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+/** Product Dots: % of the pairs with a dot, per level (Expert's fewer: its counting slows down with more) */
+static const uint8_t PDOT_KEEP[GEN_LEVELS] = {30, 18, 12, 8};
+
 /**
  * @brief one attempt: clues taken away in random symmetric gen_pairs (a cell and its
  * 180-degree turn) while the solution stays unique; for Easy, stops at a
@@ -77,7 +80,8 @@ static void dig(const sudoku_geom_t *G, const uint8_t full[81], uint8_t out[81],
                                   G->line_kind == LINE_ENTROPIC || G->line_kind == LINE_MODULAR ||
                                   G->line_kind == LINE_NABNER || G->line_kind == LINE_LOCKOUT ||
                                   G->line_kind == LINE_DARROW || G->line_kind == LINE_TEN || G->line_kind == LINE_PILL ||
-                                  G->line_kind == LINE_AVG || G->line_kind == LINE_SEQ || G->line_kind == LINE_KLINE);
+                                  G->line_kind == LINE_AVG || G->line_kind == LINE_SEQ || G->line_kind == LINE_KLINE ||
+                                  G->line_kind == LINE_SAMEDIFF);
         if (G->edge_kind || G->nquads || G->nmx || (newest_lines && max_tier < 3)) {   /* (count only what the logic can't solve) */
             int tier = gen_technique_tier(G, out);
             ok = tier <= max_tier && (tier < 3 || gen_count_bounded(G, out, 2, node_limit) == 1);
@@ -315,7 +319,8 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const bool circ = variant == VAR_CIRCLES;
     const bool thermo = variant == VAR_THERMO || variant == VAR_SLOW, sandwich = variant == VAR_SANDWICH;
     const bool lines = variant == VAR_ARROW || variant == VAR_RENBAN || variant == VAR_WHISPER || variant == VAR_DUTCH ||
-                       variant == VAR_PARITY || variant == VAR_NABNER || variant == VAR_SEQ || variant == VAR_KLINE;
+                       variant == VAR_PARITY || variant == VAR_NABNER || variant == VAR_SEQ || variant == VAR_KLINE ||
+                       variant == VAR_SAMEDIFF;
     const bool sky = variant == VAR_SKY, lk = variant == VAR_LK, xsum = variant == VAR_XSUM;
     const bool pal = variant == VAR_PALINDROME || variant == VAR_WPAL, rsum = variant == VAR_REGIONSUM, frame = variant == VAR_FRAME;
     const bool zip = variant == VAR_ZIPPER, betw = variant == VAR_BETWEEN;
@@ -326,14 +331,14 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const bool grp = variant == VAR_ENTROPIC || variant == VAR_MODULAR;
     const bool outs = variant == VAR_OUTSIDE, ross = variant == VAR_ROSSINI;
     const bool edges = variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_GT, quad = variant == VAR_QUAD;
-    const bool diffs = variant == VAR_DIFF;
+    const bool diffs = variant == VAR_DIFF, pdots = variant == VAR_PRODDOT;
     const bool fort = variant == VAR_FORTRESS, mrx = variant == VAR_MATHRAX, minmax = variant == VAR_MINMAX;
     const bool nroom = variant == VAR_NROOMS, skysum = variant == VAR_SKYSUM, b9 = variant == VAR_B9;
     const bool n9 = variant == VAR_N9, clone = variant == VAR_CLONE, s9 = variant == VAR_S9;
     const bool bf = variant == VAR_BF, batten = variant == VAR_BATTEN;
     const bool own = jigsaw || killer || marks || thermo || sandwich || edges || quad || lines || sky || lk || xsum || fort ||
                      pal || rsum || frame || zip || betw || grp || outs || ross || nroom || skysum || ends || sumless || dcons || prodk || calc || xregions || pill || psky ||
-                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax;
+                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax || pdots;
     if (sandwich) {
         gen_bread_tables();
     }
@@ -454,6 +459,23 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
                     }
                     const int dif = abs(full[c] - full[o]);
                     m[k] = dif == 1 || (int)(rnd(&rng) % 100) < keep ? dif : 0;
+                }
+                jig->edge[c] = EDGE_PACK(m[0], m[1]);
+            }
+        } else if (pdots) {                         /* a grid, then a dot with its product on some pairs */
+            gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
+            *jig = *sudoku_geom(VAR_CLASSIC);
+            jig->variant = VAR_PRODDOT;
+            jig->edge_kind = EDGE_PROD;
+            const int keep = PDOT_KEEP[level];         /* % of the pairs with a dot */
+            for (int c = 0; c < 81; c++) {
+                int m[2] = {0, 0};
+                for (int k = 0; k < 2; k++) {
+                    const int o = k ? c + 9 : c + 1;
+                    if ((!k && c % 9 == 8) || o > 80) {
+                        continue;
+                    }
+                    m[k] = (int)(rnd(&rng) % 100) < keep ? full[c] * full[o] : 0;
                 }
                 jig->edge[c] = EDGE_PACK(m[0], m[1]);
             }
@@ -787,7 +809,7 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
             gen_geom_sandwich(sums, jig);
         } else if (variant == VAR_KNIGHT || variant == VAR_KING || variant == VAR_NONCONSEC || variant == VAR_DIAGNC ||
                    variant == VAR_ARGYLE || variant == VAR_CHESS || variant == VAR_MAGIC || variant == VAR_FLATMATES ||
-                   variant == VAR_PSYM || variant == VAR_QUADRO || variant == VAR_AQ9) {
+                   variant == VAR_PSYM || variant == VAR_QUADRO || variant == VAR_AQ9 || variant == VAR_MIRACLE) {
             /* not every fill works out quickly: try again */
             if (!gen_random_full_grid(G, full, &rng, 20000)) {
                 continue;

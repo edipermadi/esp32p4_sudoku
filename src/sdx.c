@@ -148,6 +148,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
         return sudoku_geom_quad_text(p->cages, out);   /* (its circles go where cages do) */
     case VAR_DIFF:
         return sudoku_geom_diff_text(p->cages, out);   /* (and Difference Dots' dots) */
+    case VAR_PRODDOT:
+        return sudoku_geom_prod_text(p->cages, out);   /* (and Product Dots') */
     case VAR_MATHRAX:
         return sudoku_geom_mathrax_text(p->cages, out);   /* (and Mathrax's) */
     case VAR_EVENODD:
@@ -184,6 +186,7 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
     case VAR_PILL:
     case VAR_AVG:
     case VAR_SEQ:
+    case VAR_SAMEDIFF:
         return sudoku_geom_lines_text(p->variant, p->thermos, out);   /* (lines go in thermos) */
     case VAR_SANDWICH:
         return sudoku_geom_sandwich_text(p->marks, out);

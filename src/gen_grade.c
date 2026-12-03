@@ -1659,6 +1659,9 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->ncages) {
         return 8;
     }
+    if (G->variant == VAR_MIRACLE) {
+        return 12;    /* a handful of digits fix the rest */
+    }
     if (G->variant == VAR_NONCONSEC) {
         return 24;
     }
@@ -1676,6 +1679,9 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     }
     if (G->edge_kind == EDGE_DIFF) {
         return 18;    /* every pair 1 apart has its dot, and some others say how far */
+    }
+    if (G->edge_kind == EDGE_PROD) {
+        return 24;
     }
     if (G->edge_kind == EDGE_FORT || G->edge_kind == EDGE_MINMAX) {
         return 26;

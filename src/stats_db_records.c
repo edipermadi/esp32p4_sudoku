@@ -111,6 +111,9 @@ static const rec_fast_t REC_FAST[] = {
     {"Fastest High-Low", OF_VARIANT(83)},
     {"Fastest Toroidal Sudoku", OF_VARIANT(84)},
     {"Fastest Local Min/Max", OF_VARIANT(85)},
+    {"Fastest Miracle", OF_VARIANT(86)},
+    {"Fastest Same Difference Lines", OF_VARIANT(87)},
+    {"Fastest Product Dots", OF_VARIANT(88)},
 };
 
 #define REC_OTHERS 5                    /**< the records after the fastest ones (a day, a run, a streak, solved, time) */

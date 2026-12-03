@@ -387,6 +387,16 @@ int game_conflicts(const sudoku_geom_t *geo, const uint8_t *val, bool *out)
             }
             break;
         }
+        case LINE_SAMEDIFF: {                       /* filled digits no one distance along it can join */
+            uint16_t m[9];
+            for (int i = 0; i < n; i++) {
+                m[i] = val[cell[i]] ? (uint16_t)(1u << val[cell[i]]) : 0x3FE;
+            }
+            for (int i = 0; !sudoku_samediff_allow(m, n, -1) && i < n; i++) {
+                out[cell[i]] = val[cell[i]] != 0;
+            }
+            break;
+        }
         case LINE_TEN: {                            /* no way left to split it into runs of 10 */
             uint16_t m[9];
             for (int i = 0; i < n; i++) {

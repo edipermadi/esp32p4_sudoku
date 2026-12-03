@@ -35,7 +35,8 @@ static const char *const VARIANT_NAMES[VAR_COUNT] = {"Classic", "X-Sudoku", "Min
                                                      "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5",
                                                      "Prime Sudoku", "Count Circles",
                                                      "Kropki Lines", "Difference Dots", "High-Low",
-                                                     "Toroidal Sudoku", "Local Min/Max"
+                                                     "Toroidal Sudoku", "Local Min/Max", "Miracle",
+                                                     "Same Difference Lines", "Product Dots"
                                                     };
 
 const char *gen_level_name(int level) { return GEN_LEVEL_NAMES[level]; }
@@ -58,6 +59,8 @@ bool is_sudoku_edge_ok(int kind, int mark, int a, int b)
     case EDGE_FORT:                                 /* (Fortress: a grey cell's sides, as signs) */
     case EDGE_MINMAX:                               /* (Local Min/Max: a marked cell's sides, as signs) */
         return mark == MARK_LESS ? a < b : mark == MARK_MORE ? a > b : true;
+    case EDGE_PROD:                                 /* (no dot: nothing said) */
+        return !mark || a * b == mark;
     default:
         return true;
     }
@@ -396,6 +399,9 @@ void sudoku_geom_init(void)
             }
         }
     }
+    g[VAR_MIRACLE] = g[VAR_CHESS];                  /* Miracle: Chess Sudoku, and no neighbours 1 apart */
+    g[VAR_MIRACLE].variant = VAR_MIRACLE;
+    g[VAR_MIRACLE].consec_on = true;
     g[VAR_NONCONSEC] = g[VAR_CLASSIC];              /* Consecutive with no bars: no neighbours 1 apart */
     g[VAR_NONCONSEC].variant = VAR_NONCONSEC;
     g[VAR_NONCONSEC].consec_on = true;
@@ -453,7 +459,8 @@ void sudoku_geom_init(void)
                                   VAR_FORTRESS, VAR_NABNER, VAR_NROOMS, VAR_SKYSUM, VAR_LOCKOUT, VAR_SUMLESS, VAR_DARROW,
                                   VAR_DIAGCONSEC, VAR_TEN, VAR_PRODUCT, VAR_REGIONS, VAR_PILL, VAR_PSKY,
                                   VAR_AVG, VAR_MATHRAX, VAR_B9, VAR_N9, VAR_CLONE, VAR_S9, VAR_BF, VAR_SEQ, VAR_BATTEN,
-                                  VAR_CALC, VAR_PRIME, VAR_CIRCLES, VAR_KLINE, VAR_DIFF, VAR_HILO, VAR_MINMAX
+                                  VAR_CALC, VAR_PRIME, VAR_CIRCLES, VAR_KLINE, VAR_DIFF, VAR_HILO, VAR_MINMAX,
+                                  VAR_SAMEDIFF, VAR_PRODDOT
                                  };
     for (size_t i = 0; i < sizeof(OWN); i++) {
         g[OWN[i]] = g[VAR_CLASSIC];
@@ -481,7 +488,8 @@ const sudoku_geom_t *sudoku_geom(int variant)
             variant == VAR_AVG || variant == VAR_MATHRAX || variant == VAR_B9 || variant == VAR_N9 ||
             variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BF || variant == VAR_SEQ ||
             variant == VAR_BATTEN || variant == VAR_CALC || variant == VAR_PRIME || variant == VAR_CIRCLES ||
-            variant == VAR_KLINE || variant == VAR_DIFF || variant == VAR_HILO || variant == VAR_MINMAX) {
+            variant == VAR_KLINE || variant == VAR_DIFF || variant == VAR_HILO || variant == VAR_MINMAX ||
+            variant == VAR_SAMEDIFF || variant == VAR_PRODDOT) {
         variant = VAR_CLASSIC;
     }
     return &s_geom[variant];
@@ -503,7 +511,7 @@ static int line_kind_of(int variant)
            variant == VAR_LOCKOUT ? LINE_LOCKOUT : variant == VAR_DARROW ? LINE_DARROW :
            variant == VAR_TEN ? LINE_TEN : variant == VAR_PILL ? LINE_PILL :
            variant == VAR_AVG ? LINE_AVG : variant == VAR_SEQ ? LINE_SEQ : variant == VAR_WPAL ? LINE_WPAL :
-           variant == VAR_KLINE ? LINE_KLINE : LINE_THERMO;
+           variant == VAR_KLINE ? LINE_KLINE : variant == VAR_SAMEDIFF ? LINE_SAMEDIFF : LINE_THERMO;
 }
 
 /* (documented in gen_internal.h) */

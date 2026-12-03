@@ -507,7 +507,7 @@ bool gen_rule_paths(int variant, const uint8_t full[81], uint32_t *rng, int want
     uint8_t cells[THERMOS_MAX][9], lens[THERMOS_MAX], used[81] = {0}, blocks[81] = {0};
     /* (Dutch Whispers, Parity: lines that never cross, as the newer line variants; the older ones' puzzles stay) */
     const bool uncrossed = variant == VAR_DUTCH || variant == VAR_PARITY || variant == VAR_NABNER || variant == VAR_SEQ ||
-                           variant == VAR_KLINE;
+                           variant == VAR_KLINE || variant == VAR_SAMEDIFF;
     int n = 0;
     for (int tries = 0; tries < 2000 && n < want; tries++) {
         int c = (int)(rnd(rng) % 81);
@@ -547,6 +547,8 @@ bool gen_rule_paths(int variant, const uint8_t full[81], uint32_t *rng, int want
                         for (int k = 0; k < len && ok; k++) {
                             ok = abs(x - full[cells[n][k]]) >= 2;
                         }
+                    } else if (variant == VAR_SAMEDIFF) {   /* the first step sets the distance (not 0), the rest keep it */
+                        ok = len == 1 ? x != full[c] : abs(x - full[cur]) == abs(full[cells[n][1]] - full[c]);
                     } else if (variant == VAR_SEQ) {   /* the first step sets it (not 0), the rest keep it */
                         ok = len == 1 ? x != full[c] : x - full[cur] == full[cells[n][1]] - full[c];
                     } else if (variant == VAR_RENBAN) {

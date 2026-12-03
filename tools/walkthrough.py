@@ -66,7 +66,8 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "weak-palindrome": "Weak", "calcudoku-killer": "Calcudoku", "jigsaw-5x5": "Jigsaw 5",
          "prime-sudoku": "Prime", "count-circles": "Count", "kropki-lines": "Kropki L",
          "difference-dots": "Difference", "high-low": "High", "toroidal-sudoku": "Toroidal",
-         "local-min-max": "Local"}
+         "local-min-max": "Local", "miracle": "Miracle", "same-difference-lines": "Same",
+         "product-dots": "Product D"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -91,6 +92,7 @@ PRIME_BG = (205, 236, 218)                                  # Prime Sudoku's pri
 CIRCLE = (62, 123, 250)                                     # Count Circles' circles (the board's blue)
 LOW_BG = (208, 222, 252)                                    # High-Low's low cells (the board's blue)
 KLINE = (226, 150, 196)                                     # Kropki Lines' lines (the board's magenta, on white)
+SAMEDIFF = (166, 140, 198)                                  # Same Difference Lines (the board's violet, on white)
 BAT_PINK, BAT_YELLOW = (238, 127, 166), (242, 205, 74)      # Battenburg's marks
 DARROW = (74, 127, 217)                                     # Double Arrow's lines and circles (the board's blue)
 TEN = (159, 209, 166)                                       # 10 Lines' green band (the board's, on white)
@@ -192,6 +194,11 @@ def rule_words(d, vals, c, v, r):
                 if r["mark"] > 1 else "a dot joins it to the %d in %s: it's %s" % (w, at, listing(map(str, near), "or"))
         near = [x for x in (w - 1, w + 1) if 1 <= x <= 9]
         return "there's no dot between it and the %d in %s: it isn't %s" % (w, at, listing(map(str, near), "or"))
+    if rule == "pdot":                                      # Product Dots: the dot's product (no dot: nothing)
+        if r["mark"] % w == 0 and 1 <= r["mark"] // w <= 9 and r["mark"] // w != w:
+            return "a dot with %d joins it to the %d in %s: it's %d (%d x %d = %d)" % (
+                r["mark"], w, at, r["mark"] // w, w, r["mark"] // w, r["mark"])
+        return "a dot with %d joins it to the %d in %s, and no other digit times %d makes %d" % (r["mark"], w, at, w, r["mark"])
     if rule == "xv":
         if r["mark"] == 1:
             return "a V joins it to the %d in %s: it's %d" % (w, at, 5 - w)
@@ -433,6 +440,23 @@ def rule_words(d, vals, c, v, r):
                             (run, a_n(v)) if run else "with %s there, the rest of its green line couldn't split "
                             "into runs of 10" % a_n(v))
             return "with %s there, its green line couldn't split into runs that each add up to 10" % a_n(v)
+        if kind == 22:                                      # Same Difference Lines: one distance all along, not 0
+            i = cells.index(c)
+            pairs = [(cells[k], cells[k + 1]) for k in range(len(cells) - 1) if vals[cells[k]] and vals[cells[k + 1]]]
+            nb = [cells[k] for k in (i - 1, i + 1) if 0 <= k < len(cells) and vals[cells[k]]]
+            for o in nb:
+                if vals[o] == v:
+                    return "the %d in %s is next to it on its violet line, and neighbours there are never the same" % (
+                        v, rc(o))
+            if pairs and nb:
+                a, b = pairs[0]
+                dist = abs(vals[a] - vals[b])
+                for o in nb:
+                    if abs(v - vals[o]) != dist:
+                        return ("the %d in %s and the %d in %s on its violet line are %d apart, so every two neighbours "
+                                "on it are, and %s isn't %d away from the %d in %s" % (
+                                    vals[a], rc(a), vals[b], rc(b), dist, a_n(v), dist, vals[o], rc(o)))
+            return "with %s here, no one distance between neighbours fits the digits on its violet line" % a_n(v)
         if kind == 19:                                      # Sequence Lines: one step all along, not 0
             i = cells.index(c)
             filled = [(k, vals[x]) for k, x in enumerate(cells) if x != c and vals[x]]
@@ -1184,6 +1208,8 @@ def make_drawer(d, fonts):
                 g.line(pts, fill=KLINE, width=int(CELL * 0.12), joint="curve")
             elif kind in (10, 11):                          # Dutch Whispers, Parity Lines: a narrow amber / red line
                 g.line(pts, fill=DUTCH if kind == 10 else PARITY, width=int(CELL * 0.12), joint="curve")
+            elif kind == 22:                                # Same Difference Lines: a medium violet line
+                g.line(pts, fill=SAMEDIFF, width=int(CELL * 0.2), joint="curve")
             elif kind == 19:                                # Sequence Lines: a medium indigo line
                 g.line(pts, fill=SEQ, width=int(CELL * 0.2), joint="curve")
             elif kind == 20:                                # Weak Palindrome: a medium olive line
@@ -1303,10 +1329,14 @@ def make_drawer(d, fonts):
                 if d["consec_on"] and d["consec"][c] & (1 if side == RIGHT else 2):
                     w, h = (8, 24) if side == RIGHT else (24, 8)
                     g.rounded_rectangle([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2], 3, fill=ORANGE)
-                m = (d["edge"][c] & 15) if side == RIGHT else (d["edge"][c] >> 4 & 15)
+                m = (d["edge"][c] & 255) if side == RIGHT else (d["edge"][c] >> 8 & 255)
                 if not m or not d["edge_kind"] or d["edge_kind"] == 4:   # (Fortress: the grey cells, no marks)
                     continue
-                if d["edge_kind"] == 5:                     # Difference Dots: a white dot, its difference in it
+                if d["edge_kind"] == 7:                     # Product Dots: a white dot, its product in it
+                    rr = 11 if m > 9 else 9
+                    g.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(255, 255, 255), outline=(43, 47, 54), width=2)
+                    g.text((cx, cy + 1), str(m), font=tiny, fill=(43, 47, 54), anchor="mm")
+                elif d["edge_kind"] == 5:                   # Difference Dots: a white dot, its difference in it
                     rr = 10 if m > 1 else 7
                     g.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(255, 255, 255), outline=(43, 47, 54), width=2)
                     if m > 1:

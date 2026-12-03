@@ -52,6 +52,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Argyle lines", "No digit repeats on an argyle line: the cells along one see each other, like a row's.", VAR_ARGYLE, TECH_NONE, false},
     /* Marks: rules between cells */
     {"Chess Sudoku", "Neither a knight's move nor a king's touch: each digit rules out up to twelve more cells.", VAR_CHESS, TECH_NONE, false},
+    {"Miracle", "Chess Sudoku with no neighbours 1 apart: each digit rules out its touching cells' neighbours too.", VAR_MIRACLE, TECH_CONSEC, false},
     {"Anti-Knight", "Cells a knight's move apart can't hold the same digit: they see each other too.", VAR_KNIGHT, TECH_NONE, false},
     {"Anti-King", "Cells that touch, also at a corner, can't hold the same digit: they see each other too.", VAR_KING, TECH_NONE, false},
     {"Non-Consecutive", "Side-by-side cells are never 1 apart: a digit's neighbours rule out the digits next to it.", VAR_NONCONSEC, TECH_CONSEC, false},
@@ -69,6 +70,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Consecutive bars", "A bar: the two cells differ by 1. No bar: they don't. Both narrow down a cell's digits.", VAR_CONSEC, TECH_CONSEC, false},
     {"Kropki dots", "White dot: 1 apart; black dot: one is double the other; no dot: neither.", VAR_KROPKI, TECH_EDGE, false},
     {"Difference dots", "A dot's number is how far apart its two digits are; a plain dot is 1, and no dot: not 1 apart.", VAR_DIFF, TECH_EDGE, false},
+    {"Product dots", "A dot's number is its two digits multiplied: 7 is only 1 x 7, 12 is 2 x 6 or 3 x 4.", VAR_PRODDOT, TECH_EDGE, false},
     {"XV marks", "V: the two add up to 5; X: to 10; no mark: to neither.", VAR_XV, TECH_EDGE, false},
     {"Greater-Than signs", "The signs inside a box chain up: a cell lies between the cells it's bigger and smaller than.", VAR_GT, TECH_EDGE, false},
     {"Quadruple circles", "A circle's digits must be among its four cells: where else they can go narrows them down.", VAR_QUAD, TECH_QUAD, false},
@@ -95,6 +97,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Average line", "The circle is the average of the line's other digits: they add up to it times their count.", VAR_AVG, TECH_LINE, false},
     {"Kropki line", "Neighbours on a magenta line are 1 apart or one is double the other: 5 and 7 can't sit side by side.", VAR_KLINE, TECH_LINE, false},
     {"Sequence line", "A line's digits go up or down by one step: two digits on it fix the step, and every other cell.", VAR_SEQ, TECH_LINE, false},
+    {"Same Difference line", "Every two neighbours on the line are the same distance apart: two of them fix it for all.", VAR_SAMEDIFF, TECH_LINE, false},
     {"Pill Arrow", "The pill's two cells read as a number are the shaft's sum: its first digit is small.", VAR_PILL, TECH_LINE, false},
     {"Double Arrow", "The two circles add up to the digits between them: each end bounds the other.", VAR_DARROW, TECH_LINE, false},
     {"10 Line", "The line splits into runs that each make 10: a big digit needs small ones beside it.", VAR_TEN, TECH_LINE, false},
@@ -176,6 +179,7 @@ int learn_group(int k)
     case VAR_KNIGHT:
     case VAR_KING:
     case VAR_CHESS:
+    case VAR_MIRACLE:
     case VAR_NONCONSEC:
     case VAR_DIAGNC:
     case VAR_DIAGCONSEC:
@@ -184,6 +188,7 @@ int learn_group(int k)
     case VAR_CIRCLES:
     case VAR_HILO:
     case VAR_DIFF:
+    case VAR_PRODDOT:
     case VAR_CONSEC:
     case VAR_KROPKI:
     case VAR_XV:

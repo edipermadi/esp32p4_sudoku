@@ -53,6 +53,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
         key = sudoku_quads_text(G, extra, sizeof(extra)) ? "circles" : NULL;
         break;
     case VAR_DIFF:
+    case VAR_PRODDOT:
         key = sudoku_diff_text(G, extra, sizeof(extra)) ? "dots" : NULL;
         break;
     case VAR_MATHRAX:
@@ -95,6 +96,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_PILL:
     case VAR_AVG:
     case VAR_SEQ:
+    case VAR_SAMEDIFF:
         key = sudoku_thermos_text(G, extra, sizeof(extra)) ? "lines" : NULL;
         break;
     case VAR_SANDWICH:
@@ -183,6 +185,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
         }
         break;
     case VAR_DIFF:
+    case VAR_PRODDOT:
         if (sudoku_diff_text(G, extra, sizeof(extra))) {
             cages = extra;
         }
@@ -314,6 +317,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_PILL:
     case VAR_AVG:
     case VAR_SEQ:
+    case VAR_SAMEDIFF:
         if (sudoku_thermos_text(G, extra, sizeof(extra))) {
             thermos = extra;
         }
