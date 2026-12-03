@@ -912,7 +912,7 @@ void stats_db_factory_reset(void)
 /* (documented in stats_db.h) */
 void stats_db_suspend(void)
 {
-    ambient_stop();                                       /* (Home > Sounds reads the card: done first) */
+    ambient_stop();                                       /* (Home > Sounds reads its icons from the card: done first) */
     if (!s_q) {
         return;
     }

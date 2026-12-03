@@ -28,8 +28,10 @@ extern "C" {
  * - **Reading them**: the partition is past 16 MiB, where flash reads pause the CPU cache and a lit
  *   panel flickers (as for the avatars' tones), so ambient_load() reads the whole image into PSRAM
  *   (4 MB, about half a second) at start-up, before the panel starts.
- * - **Decoding**: a task on core 0 (libopus, fixed point) keeps about a second of each playing sound in
- *   a ring buffer in PSRAM.
+ * - **Decoding**: a task on core 0 (libopus, fixed point, CELT-only streams) keeps up to 1.4 s of each
+ *   playing sound in a ring buffer in PSRAM, refilled 0.7 s at a time: libopus runs from flash, and in
+ *   small batches the screen's drawing pushes its code out of the cache (0.2 s batches cost 3x the
+ *   CPU). About 5 % of core 0 per playing sound.
  * - **Mixing**: sfx.c's mixer task calls ambient_mix() for every 10 ms it writes; each sound fades in
  *   and out (0.3 s), so tapping one on or off never clicks.
  * - **The card going away** (the USB drive, formatting, power off, a firmware update):
