@@ -24,7 +24,10 @@ extern "C" {
  * The maze is kept as a map of blocks (MAZE3D_MAP(n) a side: cells on odd squares, walls whole blocks between),
  * and drawn by casting a ray per two screen columns (maze3d_draw()): each wall slice textured with panels
  * (maze3d_texel(): the texture's column where the ray hits, stepped down the slice), shaded by its distance
- * (fading into the dark) and by which way it faces; far walls flat; the ceiling and floor in gradients.
+ * (fading into the dark) and by which way it faces; far walls flat; the ceiling and floor in gradients. The
+ * blocks walked keep a trail (maze3d_trail()): footprints on the floor, toes the way it went, each way on its
+ * own side of the corridor (a corridor walked there and back shows both), so the walk's choices can be read:
+ * the right hand turns it back from dead ends, and the prints show where it has been.
  * @{
  */
 
@@ -68,6 +71,7 @@ typedef struct {
     uint16_t sky_mid;                         /**< and at the horizon */
     uint16_t floor_mid;                       /**< the floor at the horizon */
     uint16_t floor_bottom;                    /**< and at the bottom */
+    uint16_t print;                           /**< the footprints' colour (mixed into the floor, less far away) */
 } maze3d_colours_t;
 
 /**
@@ -132,6 +136,13 @@ void maze3d_ends(int *sx, int *sy, int *ex, int *ey);
  * @param[out] y  its row
  */
 void maze3d_walker(int *x, int *y);
+/**
+ * @brief The trail: which ways the walker has gone through a block (the blocks of each finished step).
+ * @param[in] x  its column, 0..MAZE3D_MAP(n)-1
+ * @param[in] y  its row
+ * @return bit d set: walked in direction d (0 east, 1 south, 2 west, 3 north); 0 off the map
+ */
+int maze3d_trail(int x, int y);
 /**
  * @brief Mazes walked since maze3d_start() (each arrival and fade counts one).
  * @return how many

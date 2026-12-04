@@ -16,6 +16,11 @@
 #define PAUSE_MS   700                      /**< the pause before the fade out, and before the first step */
 #define DRAW_W_MAX 720                      /**< the widest picture maze3d_draw() takes */
 #define DRAW_H_MAX 720                      /**< the tallest */
+#define TRAIL_SIDE  0.18f                   /**< the trail's way to the right of the walk, blocks (each way its side) */
+#define PRINT_GAP   0.09f                   /**< each foot's from the trail's middle */
+#define PRINT_R     0.20f                   /**< a footprint's reach from its middle, blocks (its screen box) */
+#define PRINT_DIST  7.0f                    /**< blocks away at which footprints have faded out */
+#define PRINT_ALPHA 150                     /**< their colour's share at the walker's feet, of 256 */
 
 /** @brief What the walker is doing. */
 typedef enum {
@@ -30,6 +35,7 @@ static const int DX[4] = {1, 0, -1, 0};     /**< east, south, west, north (y dow
 static const int DY[4] = {0, 1, 0, -1};
 
 static uint8_t s_map[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];   /**< the blocks, row by row */
+static uint8_t s_trail[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX]; /**< each block's ways walked: bit d (maze3d_trail()) */
 static int s_n;                             /**< cells a side */
 static int s_m;                             /**< the map's side */
 static uint32_t s_rng;                      /**< the random state */
@@ -193,6 +199,7 @@ static void new_maze(void)
     s_n = MAZE3D_MIN + (int)(rnd() % (MAZE3D_MAX - MAZE3D_MIN + 1));
     s_m = MAZE3D_MAP(s_n);
     memset(s_map, MAZE3D_WALL, sizeof(s_map));
+    memset(s_trail, 0, sizeof(s_trail));
     dig(rnd() & 1);
     s_sx = (int)(rnd() % (uint32_t)s_n);
     s_sy = (int)(rnd() % (uint32_t)s_n);
@@ -280,6 +287,11 @@ void maze3d_step(int ms)
             s_cy += DY[s_dir];
             begin(PH_MOVE, MAZE3D_STEP_MS, 2 * s_cx + 1.5f, 2 * s_cy + 1.5f, s_ang);
         } else {
+            if (s_phase == PH_MOVE) {               /* (a step done: its three blocks on the trail) */
+                for (int k = 0; k <= 2; k++) {
+                    s_trail[(2 * s_cy + 1 - DY[s_dir] * k) * s_m + 2 * s_cx + 1 - DX[s_dir] * k] |= (uint8_t)(1 << s_dir);
+                }
+            }
             s_ang = fmodf(s_ang, FULL_TURN);     /* (kept small: turning only ever adds) */
             decide();
         }
@@ -373,6 +385,85 @@ int maze3d_texel(int u, int v)
     return s_tex[u & (MAZE3D_TEX - 1)][v & (MAZE3D_TEX - 1)];
 }
 
+/**
+ * @brief Whether a point is in a footprint (some a third of a block long): the ball, the big toe ahead of it
+ *        on the inner side, and apart from them the smaller heel; each an ellipse.
+ * @param[in] a  ahead of the print's middle, blocks
+ * @param[in] b  toward the inner side (the other foot's)
+ * @return true if so
+ */
+static bool is_in_print(float a, float b)
+{
+    const float ba = (a - 0.03f) * (1.0f / 0.085f), bb = b * (1.0f / 0.048f);
+    const float ta = (a - 0.14f) * (1.0f / 0.027f), tb = (b - 0.02f) * (1.0f / 0.024f);
+    const float ha = (a + 0.12f) * (1.0f / 0.045f), hb = b * (1.0f / 0.04f);
+    return ba * ba + bb * bb <= 1.0f || ta * ta + tb * tb <= 1.0f || ha * ha + hb * hb <= 1.0f;
+}
+
+/**
+ * @brief Draws one footprint on the floor: its box on the screen found by projecting it, then each pixel pair
+ *        in the box that shows floor cast back to the floor and tested (the walls before it are left alone).
+ * @param[in,out] px  the picture
+ * @param[in] stride  pixels a row
+ * @param[in] rays  the rays (pixel pairs) a row
+ * @param[in] h  rows
+ * @param[in] wx  the print's middle, blocks
+ * @param[in] wy
+ * @param[in] fx  its toes' way (a unit vector)
+ * @param[in] fy
+ * @param[in] inner  the inner side: 1 to the right of the toes' way (a left foot), -1 to the left
+ * @param[in] inv_det  the camera's inverse determinant
+ * @param[in] dir_x  the view's direction
+ * @param[in] dir_y
+ * @param[in] pl_x  the camera plane
+ * @param[in] pl_y
+ * @param[in] top  each ray's wall: first row
+ * @param[in] span  its rows less one
+ * @param[in] ray_x  each ray's direction
+ * @param[in] ray_y
+ * @param[in] row_bg  each row's floor colour
+ * @param[in] ink  the prints' colour
+ */
+static void draw_print(uint16_t *px, int stride, int rays, int h, float wx, float wy, float fx, float fy,
+                       float inner, float inv_det, float dir_x, float dir_y, float pl_x, float pl_y, const int32_t *top,
+                       const uint32_t *span, const float *ray_x, const float *ray_y, const uint16_t *row_bg,
+                       uint16_t ink)
+{
+    const float rx = wx - s_px, ry = wy - s_py;
+    const float tx = inv_det * (dir_y * rx - dir_x * ry);   /* across the view (the plane's lengths) */
+    const float ty = inv_det * (-pl_y * rx + pl_x * ry);    /* ahead */
+    const float near = ty - PRINT_R, far = ty + PRINT_R;
+    if (near < 0.5f || far > PRINT_DIST + PRINT_R) {
+        return;                                           /* (under the view, or faded out) */
+    }
+    int y0 = (int)(h / 2 + h / (2 * far)), y1 = (int)(h / 2 + h / (2 * near)) + 1;
+    y0 = y0 <= h / 2 ? h / 2 + 1 : y0;
+    y1 = y1 > h - 1 ? h - 1 : y1;
+    const float mid = rays * 0.5f * (1.0f + tx / ty), half = rays * 0.5f * (PRINT_R / PLANE) / near + 1.0f;
+    int i0 = (int)(mid - half), i1 = (int)(mid + half);
+    i0 = i0 < 0 ? 0 : i0;
+    i1 = i1 > rays - 1 ? rays - 1 : i1;
+    for (int y = y0; y <= y1; y++) {
+        const float rd = (float)h / (2 * y - h);            /* the floor's distance at this row */
+        const int alpha = (int)(PRINT_ALPHA * (1.0f - rd / PRINT_DIST));
+        if (alpha <= 0) {
+            continue;
+        }
+        const uint16_t col = mix565(row_bg[y], ink, alpha);
+        const float lx0 = s_px - wx, ly0 = s_py - wy;
+        for (int i = i0; i <= i1; i++) {
+            if (y <= top[i] + (int32_t)span[i]) {
+                continue;                                   /* (a wall, not the floor) */
+            }
+            const float lx = lx0 + rd * ray_x[i], ly = ly0 + rd * ray_y[i];
+            if (is_in_print(lx * fx + ly * fy, inner * (-lx * fy + ly * fx))) {
+                uint16_t *p = px + y * stride + 2 * i;
+                p[0] = p[1] = col;
+            }
+        }
+    }
+}
+
 /* (documented in saver_maze3d_core.h) */
 void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c)
 {
@@ -385,6 +476,7 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
     static const uint16_t *pal[DRAW_W_MAX / 2];            /* the materials' colours at its shade */
     static uint16_t row_bg[DRAW_H_MAX];                    /* each row's ceiling or floor */
     static uint32_t line[DRAW_W_MAX / 2];                  /* a row built here (internal RAM), then copied */
+    static float ray_x[DRAW_W_MAX / 2], ray_y[DRAW_W_MAX / 2];   /* each ray's direction (the floor cast) */
     make_texture();
     w = (w > DRAW_W_MAX ? DRAW_W_MAX : w) & ~1;
     h = h > DRAW_H_MAX ? DRAW_H_MAX : h;
@@ -394,6 +486,8 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
     for (int i = 0; i < rays; i++) {
         const float cam = 2.0f * (i + 0.5f) / rays - 1.0f;
         const float rx = dir_x + pl_x * cam, ry = dir_y + pl_y * cam;
+        ray_x[i] = rx;
+        ray_y[i] = ry;
         int mx = (int)s_px, my = (int)s_py;
         const float ddx = rx == 0 ? 1e30f : fabsf(1.0f / rx), ddy = ry == 0 ? 1e30f : fabsf(1.0f / ry);
         const int stx = rx < 0 ? -1 : 1, sty = ry < 0 ? -1 : 1;
@@ -460,6 +554,29 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         }
         memcpy(px + y * stride, line, (size_t)w * sizeof(uint16_t));
     }
+    /* the trail: each footprint near enough projected, its screen box cast onto the floor (on top) */
+    const float inv_det = 1.0f / (pl_x * dir_y - dir_x * pl_y);
+    const int reach = (int)PRINT_DIST + 1;
+    for (int by = (int)s_py - reach; by <= (int)s_py + reach; by++) {
+        for (int bx = (int)s_px - reach; bx <= (int)s_px + reach; bx++) {
+            int ways = maze3d_trail(bx, by);
+            if ((bx & by & 1) && (ways & (ways - 1))) {
+                ways = 0;                                   /* (a cell walked more than one way: left clear) */
+            }
+            for (int d = 0; ways && d < 4; d++) {
+                if (!(ways >> d & 1)) {
+                    continue;
+                }
+                const float fx = (float)DX[d], fy = (float)DY[d], sx = -fy, sy = fx;   /* ahead, and to the right */
+                for (int foot = 0; foot < 2; foot++) {
+                    const float along = foot ? 0.25f : -0.25f, aside = TRAIL_SIDE + (foot ? PRINT_GAP : -PRINT_GAP);
+                    const float wx = bx + 0.5f + fx * along + sx * aside, wy = by + 0.5f + fy * along + sy * aside;
+                    draw_print(px, stride, rays, h, wx, wy, fx, fy, foot ? -1.0f : 1.0f, inv_det, dir_x, dir_y, pl_x, pl_y, top, span,
+                               ray_x, ray_y, row_bg, c->print);
+                }
+            }
+        }
+    }
 }
 
 /* (documented in saver_maze3d_core.h) */
@@ -493,6 +610,12 @@ void maze3d_walker(int *x, int *y)
         *x = s_cx;
         *y = s_cy;
     }
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_trail(int x, int y)
+{
+    return x < 0 || y < 0 || x >= s_m || y >= s_m ? 0 : s_trail[y * s_m + x];
 }
 
 /* (documented in saver_maze3d_core.h) */

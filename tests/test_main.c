@@ -4888,6 +4888,23 @@ static void test_maze3d(void)
                 wx = x;
                 wy = y;
             }
+            if (!at_exit && x == ex && y == ey) {         /* the trail so far: on open blocks, the start and */
+                int cells = 0;                              /* every cell the walk went through */
+                bool trail_ok = maze3d_trail(2 * sx + 1, 2 * sy + 1) != 0;
+                for (int by = 0; by < MAZE3D_MAP(n); by++) {
+                    for (int bx = 0; bx < MAZE3D_MAP(n); bx++) {
+                        const int t = maze3d_trail(bx, by);
+                        trail_ok = trail_ok && (t == 0 || maze3d_block(bx, by) == MAZE3D_OPEN);
+                        if (bx % 2 == 0 && by % 2 == 1) {   /* (a passage east-west: only walked that way) */
+                            trail_ok = trail_ok && (t & 0xA) == 0;
+                        } else if (bx % 2 == 1 && by % 2 == 0) {
+                            trail_ok = trail_ok && (t & 0x5) == 0;
+                        }
+                        cells += bx % 2 == 1 && by % 2 == 1 && t != 0;
+                    }
+                }
+                CHECKF(trail_ok && cells > dist[ey * n + ex], "maze3d trail: seed %u", seed);
+            }
             at_exit = at_exit || (x == ex && y == ey);
             peak = maze3d_bright() > peak ? maze3d_bright() : peak;
         }
