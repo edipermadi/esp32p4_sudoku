@@ -6,13 +6,15 @@
  * Nothing is registered per screen: the button looks for what a finger would tap.
  * - The screen saver or a dark screen: woken (saver_wake()), as by a tap.
  * - The lock screen (or anything else covering the system layer): nothing, so BOOT never gets past it.
- * - A dialog or overlay on the top layer (the topmost one the size of the screen): its way out, the first of
- *   a ✕ (a label or LVGL's header button showing LV_SYMBOL_CLOSE), the button msgbox_button() made
- *   not primary (Cancel, Close, Later: flagged LV_OBJ_FLAG_USER_1), its only footer button (OK), or
- *   a tap on the overlay itself (a context menu's backdrop closes it).
+ * - A dialog or overlay on the top layer (the topmost one the size of the screen that takes taps): its way out,
+ *   the first of a ✕ (a label or LVGL's header button showing LV_SYMBOL_CLOSE), a button flagged
+ *   LV_OBJ_FLAG_USER_1 (msgbox_button()'s not primary one: Cancel, Close, Later; a dialog's own Cancel or Skip),
+ *   its only footer button (OK), or a tap on the overlay itself (a context menu's backdrop closes it).
  * - Otherwise the screen's own way back: the button in its top-left corner whose label starts with
  *   LV_SYMBOL_LEFT ("‹  Home", "‹  Back", "‹  List", "‹  Settings"). Home has none: there it starts the screen
  *   saver chosen in Settings, as the screen timeout would (sudoku_ui_screen_off()); BOOT again wakes it.
+ *
+ * devctl home takes the same steps, one at a time, until Home shows (sudoku_ui_home_step()).
  */
 #include "ui_internal.h"
 
@@ -24,6 +26,8 @@ static lv_obj_t *find_flagged(lv_obj_t *o);
 static lv_obj_t *find_back(lv_obj_t *o);
 static lv_obj_t *clickable_of(lv_obj_t *o);
 static bool is_screen_sized(lv_obj_t *o);
+static lv_obj_t *way_out(bool *is_dialog);
+static bool is_lock_up(void);
 
 #define BOOT_POLL_MS   20                   /**< the button is read this often */
 #define BOOT_STABLE    2                    /**< reads in a row that count as a press (40 ms: no bounce) */
@@ -144,25 +148,37 @@ static void press(lv_obj_t *o)
 }
 
 /**
- * @brief The BOOT button pressed: wake, close the dialog on top, or go back (see the file's description).
+ * @brief Whether the lock screen is up (or, the screen saver off, anything else covering the system layer).
+ * @return true if so
  */
-static void boot_back(void)
+static bool is_lock_up(void)
 {
-    lv_display_trigger_activity(NULL);              /* (a press, as far as the screen timeout knows) */
-    if (saver_wake()) {
-        return;
+    if (is_lock_shown()) {
+        return true;
     }
     lv_obj_t *sys = lv_layer_sys();
-    for (uint32_t i = 0; i < lv_obj_get_child_count(sys); i++) {
+    for (uint32_t i = 0; !is_saver_shown() && i < lv_obj_get_child_count(sys); i++) {
         if (is_screen_sized(lv_obj_get_child(sys, (int32_t)i))) {
-            return;                                 /* the lock screen: never past it */
+            return true;
         }
     }
+    return false;
+}
+
+/**
+ * @brief What Back presses now: the way out of the dialog on top (see the file's description), else the
+ *        screen's Back button.
+ * @param[out] is_dialog  true if a dialog is open (whether or not it has a way out)
+ * @return the object to press, or NULL (a dialog without one, or a screen without Back: Home)
+ */
+static lv_obj_t *way_out(bool *is_dialog)
+{
+    *is_dialog = false;
     lv_obj_t *top = lv_layer_top();
     for (int32_t i = (int32_t)lv_obj_get_child_count(top) - 1; i >= 0; i--) {
         lv_obj_t *ov = lv_obj_get_child(top, i);
-        if (!is_screen_sized(ov)) {
-            continue;                               /* (a notice, the Gibberlink icon) */
+        if (!is_screen_sized(ov) || !lv_obj_has_flag(ov, LV_OBJ_FLAG_CLICKABLE)) {
+            continue;                               /* (a notice, the Gibberlink icon; confetti: taps go through) */
         }
         lv_obj_t *b = find_close(ov);
         if (!b) {
@@ -180,17 +196,85 @@ static void boot_back(void)
         if (!b && lv_obj_has_flag(ov, LV_OBJ_FLAG_CLICKABLE) && lv_obj_get_event_count(ov)) {
             b = ov;                                 /* a tap outside: a context menu closes */
         }
-        if (b) {
-            press(b);
-        }
-        return;                                     /* (never the screen under a dialog) */
+        *is_dialog = true;
+        return b;                                   /* (never the screen under a dialog) */
     }
-    lv_obj_t *b = find_back(lv_screen_active());
+    return find_back(lv_screen_active());
+}
+
+/**
+ * @brief The BOOT button pressed: wake, close the dialog on top, or go back (see the file's description).
+ */
+static void boot_back(void)
+{
+    lv_display_trigger_activity(NULL);              /* (a press, as far as the screen timeout knows) */
+    if (saver_wake() || is_lock_up()) {
+        return;                                     /* (the lock screen: never past it) */
+    }
+    bool is_dialog;
+    lv_obj_t *b = way_out(&is_dialog);
     if (b) {
         press(b);
-    } else if (lv_screen_active() == screen_home()) {
+    } else if (!is_dialog && lv_screen_active() == screen_home()) {
         sudoku_ui_screen_off();                     /* Home: the screen saver now */
     }
+}
+
+/* (documented in ui_sudoku.h) */
+int sudoku_ui_home_step(char *why, size_t n)
+{
+    const char *busy = sudoku_ui_io_busy();
+    if (busy) {
+        snprintf(why, n, "%s: it can't be interrupted", busy);
+        return -1;
+    }
+    if (is_flash_busy_shown()) {
+        snprintf(why, n, "the flash is being written (a firmware update, or avatars or Sounds from the card)");
+        return -1;
+    }
+    if (is_gen_busy() || is_learn_busy() || is_edit_checking()) {
+        snprintf(why, n, "waiting for the puzzle being made or checked");
+        return 1;                                   /* (it opens on its own: then back from there) */
+    }
+    bool is_dialog;
+    lv_obj_t *b = way_out(&is_dialog);
+    if (!is_dialog && lv_screen_active() == screen_home()) {
+        if (home_menu()) {
+            lv_obj_scroll_to_x(home_menu(), 0, LV_ANIM_OFF);   /* (its first page) */
+        }
+        snprintf(why, n, is_lock_up() ? "home, under the lock screen" : is_saver_shown() ? "home, the screen dark" : "home");
+        return 0;
+    }
+    const bool is_game_on = !is_dialog && lv_screen_active() == screen_game() && !is_game_solved();
+    if (is_game_on && is_game_attack()) {
+        snprintf(why, n, "a time attack is running: stop it first");
+        return -1;
+    }
+    if (is_game_on && game_practice() >= 0 && has_progress()) {
+        snprintf(why, n, "a Learn practice puzzle is under way (it isn't kept): finish or leave it first");
+        return -1;
+    }
+    if (!is_dialog && screen_edit() && lv_screen_active() == screen_edit()) {
+        const int digits = edit_digits();
+        if (digits > 0) {
+            snprintf(why, n, "Enter puzzle has %d digit%s typed in (Cancel drops them): finish or cancel it first",
+                     digits, digits == 1 ? "" : "s");
+            return -1;
+        }
+        edit_close();                               /* (empty: its ✕ Cancel, which Back doesn't find) */
+        snprintf(why, n, "out of an empty Enter puzzle");
+        return 1;
+    }
+    char where[48];
+    sudoku_ui_screen_name(where, sizeof(where));
+    if (!b) {
+        snprintf(why, n, "no way back from %s", where);
+        return -1;
+    }
+    lv_display_trigger_activity(NULL);              /* (the screen timeout counts it, as a press) */
+    lv_obj_send_event(b, LV_EVENT_CLICKED, NULL);   /* (no tick: the screen may be dark) */
+    snprintf(why, n, "back from %s", where);
+    return 1;
 }
 
 /**

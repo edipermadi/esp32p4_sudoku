@@ -1,11 +1,12 @@
 /**
  * @file devctl_screen.c
  * @ingroup devctl
- * @brief shot, bench, screenoff: what the screen shows, how fast it redraws, turning it off.
+ * @brief shot, bench, screenoff, home: what the screen shows, how fast it redraws, turning it off, back to Home.
  */
 #include "devctl_internal.h"
 #include <stdio.h>
 #include <stdint.h>
+#include <string.h>
 #include <lvgl.h>
 #include "esp_timer.h"
 #include "bsp/bsp_board.h"
@@ -78,6 +79,39 @@ void devctl_screenoff(void)
 {
     sudoku_ui_screen_off();                     /* as the timeout: black, then the lock screen if on */
     devctl_pump(200);
+}
+
+#define HOME_STEPS    20                  /**< devctl home: the most Backs it presses */
+#define HOME_STEP_MS  150                 /**< and the time LVGL gets after each (dialogs close async) */
+#define HOME_WAIT_MS  40000               /**< the longest it waits, a puzzle being made included */
+
+/* (documented in devctl_internal.h) */
+void devctl_home(void)
+{
+    char why[96];
+    int presses = 0;
+    const int64_t end = esp_timer_get_time() + (int64_t)HOME_WAIT_MS * 1000;
+    for (;;) {
+        const int r = sudoku_ui_home_step(why, sizeof(why));
+        if (r == 0) {
+            devctl_reply("OK home %d %s\n", presses, why);
+            return;
+        }
+        if (r < 0) {
+            devctl_reply("ERR home: %s\n", why);
+            return;
+        }
+        if (strncmp(why, "waiting", 7) != 0 && ++presses > HOME_STEPS) {
+            devctl_reply("ERR home: still not there after %d steps (last: %s; a dialog asking first?)\n", HOME_STEPS,
+                         why);
+            return;
+        }
+        if (esp_timer_get_time() > end) {
+            devctl_reply("ERR home: timed out (%s)\n", why);
+            return;
+        }
+        devctl_pump(HOME_STEP_MS);
+    }
 }
 
 /**

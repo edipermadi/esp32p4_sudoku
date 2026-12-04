@@ -220,6 +220,20 @@ bool sudoku_ui_puzzle_part(const char *args, char *out, size_t n);
 const char *sudoku_ui_io_busy(void);
 
 /**
+ * @brief One step back towards Home, for devctl home: what the BOOT button's Back would press (the dialog on
+ *        top's way out, else the screen's "‹ Back" button), but without waking a dark screen (the steps go on under
+ *        the screen saver, or under the lock screen, which stays) or starting the saver on Home. It never
+ *        interrupts what can't be (sudoku_ui_io_busy(): a firmware update, an MP4 export, ...; the flash being
+ *        written: avatars or Sounds installed) or drops work that leaving loses: a time attack, a Learn practice
+ *        with entries, the digits typed into Enter puzzle (an empty one is closed). A puzzle being made, or Enter
+ *        puzzle's check, is waited for. Call from the LVGL task, and let LVGL run between steps (dialogs close async).
+ * @param[out] why  what it did, or why it can't go on
+ * @param[in]  n    its size
+ * @return 1: a step taken, or waiting (call again); 0: on Home (its first page), no dialog open; -1: it can't (why)
+ */
+int sudoku_ui_home_step(char *why, size_t n);
+
+/**
  * @brief A full-screen panel that blocks the screen (title "Benchmarking", the text under it), or
  *        updates its text (devctl genbench).
  * @param[in] text  the text; NULL takes the panel away

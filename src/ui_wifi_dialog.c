@@ -122,7 +122,8 @@ void wifi_dlg_build(void)
     lv_obj_t *btns = wifi_plain_row(panel);
     lv_obj_set_flex_align(btns, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(btns, 14, 0);
-    wifi_pill_btn(btns, "Cancel", false, on_dlg_cancel);
+    lv_obj_t *cancel = wifi_pill_btn(btns, "Cancel", false, on_dlg_cancel);
+    lv_obj_add_flag(cancel, LV_OBJ_FLAG_USER_1);   /* (the way out: the BOOT button, devctl home) */
     wifi_pill_btn(btns, "Join", true, on_dlg_join);
 
     lv_obj_t *kb = lv_keyboard_create(s_dlg);

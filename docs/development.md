@@ -369,7 +369,7 @@ src/ui_avatar_picker.c  the avatar picker
 src/players_core.c      Players' data without LVGL calls: the list, switching, colours, avatars, add, rename, delete
 src/devctl.c            serial control: screenshots, simulated touches, files, SQL (tools/devctl.py)
 src/devctl_touch.c      devctl: tap, long, swipe, press, move, release
-src/devctl_screen.c     devctl: shot, bench, screenoff
+src/devctl_screen.c     devctl: shot, bench, screenoff, home
 src/devctl_files.c      devctl: ls, get, put, mv, rm, mkdir
 src/devctl_game.c       devctl: state, fill
 src/devctl_genbench.c   devctl: genbench

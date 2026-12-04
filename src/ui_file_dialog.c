@@ -199,7 +199,8 @@ void file_dialog_build(void)
     lv_obj_t *btns = file_ui_row(panel);
     lv_obj_set_flex_align(btns, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(btns, 14, 0);
-    file_ui_pill_btn(btns, "Cancel", C_CARD2, C_TEXT, on_dlg_cancel);
+    lv_obj_t *cancel = file_ui_pill_btn(btns, "Cancel", C_CARD2, C_TEXT, on_dlg_cancel);
+    lv_obj_add_flag(cancel, LV_OBJ_FLAG_USER_1);   /* (the way out: the BOOT button, devctl home) */
     s_dlg_ok = file_ui_pill_btn(btns, "OK", C_ACCENT, lv_color_white(), on_dlg_ok);
 
     s_kb = lv_keyboard_create(s_dlg);

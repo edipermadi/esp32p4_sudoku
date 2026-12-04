@@ -20,6 +20,12 @@ static bool fb_dark;                                /**< the screen is dark for 
  */
 static void fb_keep_cb(lv_timer_t *t) { lv_display_trigger_activity(NULL); }
 
+/* (documented in ui_internal.h) */
+bool is_flash_busy_shown(void)
+{
+    return fb_ovl != NULL;
+}
+
 /* (documented in ui_sudoku.h) */
 void sudoku_ui_flash_busy(const char *title, const char *text)
 {

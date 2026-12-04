@@ -198,10 +198,14 @@ static void tour_show(int step)
     lv_obj_t *nb = make_btn(row, 0, 0, 140, 52, step + 1 < TOUR_STEPS ? "Next  " LV_SYMBOL_RIGHT : "Done",
                             &lv_font_montserrat_18, tour_next_cb, NULL);
     lv_obj_set_style_bg_color(nb, C_ACCENT, 0);
+    if (step + 1 == TOUR_STEPS) {
+        lv_obj_add_flag(nb, LV_OBJ_FLAG_USER_1);   /* (the way out: the BOOT button, devctl home) */
+    }
     lv_obj_set_style_text_color(lv_obj_get_child(nb, 0), lv_color_white(), 0);
     lv_obj_align(nb, LV_ALIGN_RIGHT_MID, 0, 0);
     if (step + 1 < TOUR_STEPS) {
         lv_obj_t *sb = make_btn(row, 0, 0, 110, 52, "Skip", &lv_font_montserrat_18, tour_skip_cb, NULL);
+        lv_obj_add_flag(sb, LV_OBJ_FLAG_USER_1);   /* (the way out: the BOOT button, devctl home) */
         lv_obj_set_style_bg_color(sb, C_CARD2, 0);
         lv_obj_align(sb, LV_ALIGN_RIGHT_MID, -150, 0);
     }

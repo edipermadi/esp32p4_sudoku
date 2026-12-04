@@ -156,6 +156,10 @@ static void run(char *line)
         devctl_genbench(line);
         return;
     }
+    if (!strcmp(cmd, "home")) {                    /* home: back to Home, unless something can't be interrupted */
+        devctl_home();
+        return;
+    }
     if (!strcmp(cmd, "fill")) {                    /* fill <cell> <digit> ...: any separators, e.g. (12,5),(13,7) */
         devctl_fill(line);
         return;

@@ -263,6 +263,12 @@ static void saver_sleep(bool lock_now, int mode)
 }
 
 /* (documented in ui_internal.h) */
+bool is_saver_shown(void)
+{
+    return s_saver != NULL;
+}
+
+/* (documented in ui_internal.h) */
 bool saver_wake(void)
 {
     if (!s_saver) {

@@ -12,6 +12,15 @@ Commands (on the command line, or one per line in a script; # starts a comment):
     swipe X1 Y1 X2 Y2 [MS]  a drag (default 300 ms)
     press X Y | move X Y | release [X Y]
     wait MS                 let the UI run
+    home                    back to Home (its first page): closes the dialogs and leaves the
+                            screens as the BOOT button's Back does, a step at a time; a dark
+                            screen stays dark and a lock screen stays up (Home goes under it);
+                            waits for a puzzle being made; ERR, nothing touched, while
+                            something can't be interrupted (a firmware update, avatars or
+                            Sounds being installed, an MP4 export, a screenshot or Files at
+                            work, the USB drive, sudoku.db busy) or leaving would drop work (a
+                            time attack, a Learn practice with entries, digits typed into Enter
+                            puzzle)
     screenoff               turn the screen off as its timeout does (the next tap wakes it)
     saver N                 show screen saver N now (sudoku.db's saver_clock numbers: 0 Dark,
                             2 Life ...) without changing the one Settings chose; one showing
@@ -827,6 +836,11 @@ def run(board, words):
         print("typed %s, the box now %s" % (line.split()[2], line.split(" ", 3)[3] if len(line.split()) > 3 else '""'))
     elif cmd == "key":                              # a key of that keyboard: enter, backspace, clear, cancel
         board.command(" ".join(words), timeout=20, fail="ERR")
+    elif cmd == "home":                             # back to Home: "OK home <steps> home[, ...]" or ERR
+        board.ser.write(b"home\n")
+        line = board.wait_for("OK home", 60, fail="ERR")
+        steps, where = line.split(" ", 3)[2:4] if len(line.split(" ", 3)) > 3 else ("0", "home")
+        print("%s (%s step%s back)" % (where, steps, "" if steps == "1" else "s"))
     elif cmd == "ping":                             # (it answers "OK pong")
         board.command("ping", expect="OK pong")
     elif cmd in ("tap", "long", "swipe", "press", "move", "release", "wait", "screenoff", "saver"):

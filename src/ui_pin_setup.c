@@ -98,6 +98,7 @@ static void pin_setup_open(bool from_dd)
     lv_obj_t *pad = pin_pad(ps_ovl, pin_setup_key_cb);
     lv_obj_align(pad, LV_ALIGN_TOP_MID, 0, 200);
     lv_obj_t *c = make_btn(ps_ovl, 0, 0, 240, 56, "Cancel", &lv_font_montserrat_20, pin_setup_cancel_cb, NULL);
+    lv_obj_add_flag(c, LV_OBJ_FLAG_USER_1);   /* (the way out: the BOOT button, devctl home) */
     lv_obj_set_style_bg_color(c, C_CARD2, 0);
     lv_obj_align(c, LV_ALIGN_BOTTOM_MID, 0, -30);
 }

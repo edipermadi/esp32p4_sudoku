@@ -131,6 +131,12 @@ static void lock_swipe_cb(lv_event_t *e)
 }
 
 /* (documented in ui_internal.h) */
+bool is_lock_shown(void)
+{
+    return lk_ovl != NULL;
+}
+
+/* (documented in ui_internal.h) */
 void ui_lock_show(bool force)
 {
     int mode = lock_mode_shown(force);

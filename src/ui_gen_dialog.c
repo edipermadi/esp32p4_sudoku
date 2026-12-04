@@ -1,9 +1,11 @@
 /**
  * @file ui_gen_dialog.c
  * @ingroup ui_game
- * @brief The New puzzle dialog: the variants in four tabs (Grids, Marks, Lines, Clues), what each is, the levels.
+ * @brief The New puzzle dialog: the variants in four tabs (Grids, Marks, Lines, Clues) that scroll when they hold
+ *        more than seven rows, a search across them all (the magnifier), what each is, the levels.
  */
 #include "ui_internal.h"
+#include "search_core.h"
 
 /* this file's own functions, in any order */
 static void gen_levels_update(void);
@@ -11,6 +13,10 @@ static void gen_pick_close(void);
 static void gen_level_cb(lv_event_t *e);
 static void gen_var_cb(lv_event_t *e);
 static void gen_cat_cb(lv_event_t *e);
+static void gen_scroll_cb(lv_event_t *e);
+static void gen_search_cb(lv_event_t *e);
+static void gen_search_done(const char *text);
+static void gen_search_show(void);
 static void gen_cancel_cb(lv_event_t *e);
 static void gen_backdrop_cb(lv_event_t *e);
 
@@ -19,8 +25,12 @@ static lv_obj_t *gen_pick_desc;                     /**< its line about the vari
 static int gen_pick_var = VAR_CLASSIC;              /**< variant chosen there (kept until power-off) */
 
 #define GEN_CATS     4                  /**< the dialog's tabs */
-#define GEN_CAT_SLOTS 28                /**< variant buttons per tab: 7 rows of 4 (the unused ones hidden) */
+#define GEN_CAT_MAX  48                 /**< the most variants a tab can list (it scrolls past seven rows) */
 #define GEN_CAT_END  0xFF               /**< after a tab's last variant */
+#define GEN_ROW_H    38                 /**< a row of variant buttons: its height */
+#define GEN_ROW_GAP  6                  /**< and the gap between rows */
+#define GEN_ROWS_SHOWN 7                /**< rows in view; more scroll */
+#define GEN_QUERY_LEN 24                /**< the longest search */
 
 /** @brief the New puzzle dialog's tabs: their names */
 static const char *const GEN_CAT_NAMES[GEN_CATS] = {"Grids", "Marks", "Lines", "Clues"};
@@ -28,7 +38,7 @@ static const char *const GEN_CAT_NAMES[GEN_CATS] = {"Grids", "Marks", "Lines", "
  * between cells; lines; clues (cages, and sums or counts outside the grid). Each tab runs from the easiest,
  * top left, to the hardest, bottom right: the familiar rules and those marked on the board first, those where
  * a missing mark says something, and the less familiar kinds, later. */
-static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
+static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_MAX + 1] = {
     {
         VAR_KIDS, VAR_MINI, VAR_MINI8, VAR_CLASSIC, VAR_CENTERDOT, VAR_GIRANDOLA, VAR_ASTERISK, VAR_X, VAR_HYPER, VAR_REGIONS,
         VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_JIGX, VAR_TORUS, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
@@ -74,7 +84,14 @@ static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
 /** @brief each tab's variant picked last (the one a tab opens on; kept until power-off) */
 static uint8_t gen_cat_pick[GEN_CATS] = {VAR_CLASSIC, VAR_KNIGHT, VAR_THERMO, VAR_KILLER};
 static int gen_pick_cat;                            /**< the tab shown (kept until power-off) */
-static lv_obj_t *gen_var_bm;                        /**< the variant buttons of the tab shown */
+static lv_obj_t *gen_var_bm;                        /**< the variant buttons of the tab shown (or the search's) */
+static lv_obj_t *gen_var_box;                       /**< the box they scroll in */
+static lv_obj_t *gen_tabs;                          /**< the tabs */
+static lv_obj_t *gen_search_btn;                    /**< the magnifier (lit while a search's results show) */
+static uint8_t gen_shown[VAR_COUNT];                /**< the variants in the buttons, in order */
+static int gen_shown_n;                             /**< how many */
+static char gen_query[GEN_QUERY_LEN + 1];           /**< the search on now ("": the tab shows) */
+static bool is_gen_none;                            /**< a search found nothing: no variant chosen, no level */
 /** each variant's rules in a sentence (New puzzle's dialog) */
 static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_CLASSIC] = "9x9: rows, columns and 3x3 boxes hold 1-9 once each.",
@@ -177,7 +194,8 @@ static void gen_levels_update(void)
 {
     for (int lv = 0; lv < GEN_LEVELS; lv++) {
         if (gen_lvl_btn[lv]) {
-            lv_obj_set_state(gen_lvl_btn[lv], LV_STATE_DISABLED, lv > (int)sudoku_top_level(gen_pick_var));
+            lv_obj_set_state(gen_lvl_btn[lv], LV_STATE_DISABLED,
+                             is_gen_none || lv > (int)sudoku_top_level(gen_pick_var));
         }
     }
 }
@@ -205,6 +223,23 @@ static void gen_level_cb(lv_event_t *e)
 }
 
 /**
+ * @brief The tab a variant is in.
+ * @param[in] var  the variant
+ * @return its tab (0: not in any)
+ */
+static int gen_cat_of(int var)
+{
+    for (int c = 0; c < GEN_CATS; c++) {
+        for (int i = 0; GEN_CAT_VARS[c][i] != GEN_CAT_END; i++) {
+            if (GEN_CAT_VARS[c][i] == var) {
+                return c;
+            }
+        }
+    }
+    return 0;
+}
+
+/**
  * @brief A variant picked: the levels it has.
  * @param[in] e  the event
  */
@@ -212,57 +247,180 @@ static void gen_var_cb(lv_event_t *e)
 {
     lv_obj_t *bm = lv_event_get_target_obj(e);
     uint32_t sel = lv_buttonmatrix_get_selected_button(bm);
-    if (sel == LV_BUTTONMATRIX_BUTTON_NONE || sel >= GEN_CAT_SLOTS || GEN_CAT_VARS[gen_pick_cat][sel] == GEN_CAT_END) {
+    if (sel == LV_BUTTONMATRIX_BUTTON_NONE || sel >= (uint32_t)gen_shown_n) {
         return;
     }
-    gen_pick_var = GEN_CAT_VARS[gen_pick_cat][sel];
-    gen_cat_pick[gen_pick_cat] = (uint8_t)gen_pick_var;
+    gen_pick_var = gen_shown[sel];
+    gen_cat_pick[gen_cat_of(gen_pick_var)] = (uint8_t)gen_pick_var;
     lv_label_set_text(gen_pick_desc, GEN_VAR_DESC[gen_pick_var]);
     gen_levels_update();
 }
 
 /**
- * @brief Shows a tab's variants in the variant buttons, with its last pick checked (and chosen).
- * @param[in] cat  the tab
+ * @brief The box of variant buttons scrolled: the button under the finger isn't picked when it lifts.
+ * @param[in] e  the event
  */
-static void gen_cat_show(int cat)
+static void gen_scroll_cb(lv_event_t *e)
 {
-    static const char *map[GEN_CAT_SLOTS + GEN_CAT_SLOTS / 4];   /* the labels, a "\n" after each row of four */
-    int k = 0, n = 0;
-    while (n < GEN_CAT_SLOTS && GEN_CAT_VARS[cat][n] != GEN_CAT_END) {
-        n++;
-    }
-    for (int i = 0; i < GEN_CAT_SLOTS; i++) {
-        map[k++] = i < n ? GEN_VAR_LABEL[GEN_CAT_VARS[cat][i]] : " ";   /* (" ": a slot kept, hidden below) */
-        if (i % 4 == 3 && i + 1 < GEN_CAT_SLOTS) {
+    (void)e;
+    lv_buttonmatrix_set_selected_button(gen_var_bm, LV_BUTTONMATRIX_BUTTON_NONE);
+}
+
+/**
+ * @brief Shows variants in the buttons, rows of four that scroll past seven, with gen_pick_var checked (and
+ *        scrolled into view) if it's among them.
+ * @param[in] vars  the variants, in order
+ * @param[in] n     how many (0: an empty box)
+ */
+static void gen_grid_show(const uint8_t *vars, int n)
+{
+    static const char *map[VAR_COUNT + VAR_COUNT / 4 + 8];   /* the labels, a "\n" after each row of four */
+    const int rows = n > 0 ? (n + 3) / 4 : 1;
+    int k = 0, picked = -1;
+    gen_shown_n = n;
+    for (int i = 0; i < rows * 4; i++) {
+        if (i < n) {
+            gen_shown[i] = vars[i];
+            if (vars[i] == gen_pick_var) {
+                picked = i;
+            }
+        }
+        map[k++] = i < n ? GEN_VAR_LABEL[vars[i]] : " ";   /* (" ": the last row's rest, hidden below) */
+        if (i % 4 == 3 && i + 1 < rows * 4) {
             map[k++] = "\n";
         }
     }
     map[k] = "";
+    lv_buttonmatrix_set_map(gen_var_bm, map);
+    lv_buttonmatrix_clear_button_ctrl_all(gen_var_bm, LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_CHECKED);
+    /* (picked when the finger lifts, not when it lands: a drag to scroll picks nothing, gen_scroll_cb()) */
+    lv_buttonmatrix_set_button_ctrl_all(gen_var_bm, LV_BUTTONMATRIX_CTRL_CHECKABLE | LV_BUTTONMATRIX_CTRL_CLICK_TRIG);
+    for (int i = n; i < rows * 4; i++) {
+        lv_buttonmatrix_set_button_ctrl(gen_var_bm, (uint32_t)i, LV_BUTTONMATRIX_CTRL_HIDDEN);
+    }
+    if (picked >= 0) {
+        lv_buttonmatrix_set_button_ctrl(gen_var_bm, (uint32_t)picked, LV_BUTTONMATRIX_CTRL_CHECKED);
+    }
+    lv_obj_set_height(gen_var_bm, rows * GEN_ROW_H + (rows - 1) * GEN_ROW_GAP);
+    lv_obj_update_layout(gen_var_box);
+    int y = 0;                                      /* the checked row in view: a row above it shows too */
+    if (picked >= 0 && picked / 4 >= GEN_ROWS_SHOWN) {
+        y = (picked / 4 - GEN_ROWS_SHOWN + 2) * (GEN_ROW_H + GEN_ROW_GAP);
+    }
+    lv_obj_scroll_to_y(gen_var_box, y, LV_ANIM_OFF);
+}
+
+/**
+ * @brief Shows a tab's variants in the variant buttons, with its last pick checked (and chosen); ends a search.
+ * @param[in] cat  the tab
+ */
+static void gen_cat_show(int cat)
+{
+    int n = 0;
+    while (n < GEN_CAT_MAX && GEN_CAT_VARS[cat][n] != GEN_CAT_END) {
+        n++;
+    }
+    gen_query[0] = 0;
+    is_gen_none = false;
+    lv_obj_set_state(gen_search_btn, LV_STATE_CHECKED, false);
+    lv_buttonmatrix_clear_button_ctrl_all(gen_tabs, LV_BUTTONMATRIX_CTRL_CHECKED);
+    lv_buttonmatrix_set_button_ctrl(gen_tabs, (uint32_t)cat, LV_BUTTONMATRIX_CTRL_CHECKED);
     gen_pick_cat = cat;
     gen_pick_var = gen_cat_pick[cat];
-    lv_buttonmatrix_set_map(gen_var_bm, map);       /* (the same count: LVGL keeps the old flags) */
-    lv_buttonmatrix_clear_button_ctrl_all(gen_var_bm, LV_BUTTONMATRIX_CTRL_HIDDEN | LV_BUTTONMATRIX_CTRL_CHECKED);
-    lv_buttonmatrix_set_button_ctrl_all(gen_var_bm, LV_BUTTONMATRIX_CTRL_CHECKABLE);
-    for (int i = 0; i < GEN_CAT_SLOTS; i++) {
-        if (i >= n) {
-            lv_buttonmatrix_set_button_ctrl(gen_var_bm, (uint32_t)i, LV_BUTTONMATRIX_CTRL_HIDDEN);
-        } else if (GEN_CAT_VARS[cat][i] == gen_pick_var) {
-            lv_buttonmatrix_set_button_ctrl(gen_var_bm, (uint32_t)i, LV_BUTTONMATRIX_CTRL_CHECKED);
-        }
-    }
+    gen_grid_show(GEN_CAT_VARS[cat], n);
     lv_label_set_text(gen_pick_desc, GEN_VAR_DESC[gen_pick_var]);
     gen_levels_update();
 }
 
 /**
- * @brief A tab tapped: its variants shown.
+ * @brief Shows the variants of every tab that match the search (gen_query): by their button's name, their full
+ *        name, their tab and their rules (is_search_match(): "dots", "jigsaw", "sum lines"). The variant chosen
+ *        stays if it's among them, else the first one is chosen; none: no level to tap.
+ */
+static void gen_search_show(void)
+{
+    static const char *const CAT_WORDS[GEN_CATS] = {"Grids", "Marks", "Lines", "Clues"};
+    uint8_t found[VAR_COUNT];
+    int n = 0;
+    bool is_kept = false;
+    char query[GEN_QUERY_LEN + 1];                  /* a plural's "s" off ("dots": "dot" finds Kropki's "a white dot") */
+    snprintf(query, sizeof query, "%s", gen_query);
+    for (char *w = query; *w;) {
+        size_t len = strcspn(w, " ");
+        if (len > 3 && (w[len - 1] == 's' || w[len - 1] == 'S') && w[len - 2] != 's' && w[len - 2] != 'S') {
+            memmove(w + len - 1, w + len, strlen(w + len) + 1);
+            len--;
+        }
+        w += len;
+        w += strspn(w, " ");
+    }
+    for (int c = 0; c < GEN_CATS; c++) {
+        for (int i = 0; GEN_CAT_VARS[c][i] != GEN_CAT_END; i++) {
+            const int v = GEN_CAT_VARS[c][i];
+            char words[512];
+            snprintf(words, sizeof words, "%s %s %s %s", GEN_VAR_LABEL[v], variant_name(v), CAT_WORDS[c],
+                     GEN_VAR_DESC[v]);
+            if (n < VAR_COUNT && is_search_match(query, words)) {
+                is_kept |= v == gen_pick_var;
+                found[n++] = (uint8_t)v;
+            }
+        }
+    }
+    lv_buttonmatrix_clear_button_ctrl_all(gen_tabs, LV_BUTTONMATRIX_CTRL_CHECKED);   /* (no tab: the results) */
+    lv_obj_set_state(gen_search_btn, LV_STATE_CHECKED, true);
+    is_gen_none = n == 0;
+    if (n > 0 && !is_kept) {
+        gen_pick_var = found[0];
+        gen_cat_pick[gen_cat_of(gen_pick_var)] = (uint8_t)gen_pick_var;
+    }
+    gen_grid_show(found, n);
+    if (is_gen_none) {
+        lv_label_set_text_fmt(gen_pick_desc, "No variant matches \"%s\". Tap a tab to see them all.", gen_query);
+    } else {
+        lv_label_set_text(gen_pick_desc, GEN_VAR_DESC[gen_pick_var]);
+    }
+    gen_levels_update();
+}
+
+/**
+ * @brief The search box's Search: the variants that match (nothing typed: back to the tab).
+ * @param[in] text  what was typed
+ */
+static void gen_search_done(const char *text)
+{
+    if (!gen_pick) {                                /* (the dialog went meanwhile) */
+        return;
+    }
+    while (*text == ' ') {
+        text++;
+    }
+    if (!*text) {
+        gen_cat_show(gen_pick_cat);
+        return;
+    }
+    snprintf(gen_query, sizeof gen_query, "%s", text);
+    gen_search_show();
+}
+
+/**
+ * @brief The magnifier: a box to type a search in, holding the one on now.
+ * @param[in] e  the event
+ */
+static void gen_search_cb(lv_event_t *e)
+{
+    (void)e;
+    nd_open_ex("Search variants", gen_query, "Name or rule: dots, jigsaw, sum", GEN_QUERY_LEN, "Search",
+               gen_search_done);
+}
+
+/**
+ * @brief A tab tapped: its variants shown (a search on: ends it, even on the tab shown before).
  * @param[in] e  the event (the tabs' button matrix)
  */
 static void gen_cat_cb(lv_event_t *e)
 {
     uint32_t sel = lv_buttonmatrix_get_selected_button(lv_event_get_target_obj(e));
-    if (sel < GEN_CATS && (int)sel != gen_pick_cat) {
+    if (sel < GEN_CATS && ((int)sel != gen_pick_cat || gen_query[0])) {
         gen_cat_show((int)sel);
     }
 }
@@ -292,6 +450,8 @@ void new_puzzle_cb(lv_event_t *e)
 {
     lv_obj_t *m = make_msgbox("New puzzle", NULL);
     gen_pick = m;
+    gen_query[0] = 0;                               /* (a search lasts while the dialog is open) */
+    is_gen_none = false;
     lv_obj_set_width(m, 600);
     make_wrap_text(lv_msgbox_get_content(m), &lv_font_montserrat_16, C_TEXT,
                    "A new puzzle made on the board, with exactly one solution. Easy and Medium need only "
@@ -307,17 +467,30 @@ void new_puzzle_cb(lv_event_t *e)
             }
         }
     }
-    lv_obj_t *tabs = make_tab_strip(lv_msgbox_get_content(m), CAT_MAP, gen_pick_cat);
-    lv_obj_add_event_cb(tabs, gen_cat_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    gen_tabs = make_tab_strip(lv_msgbox_get_content(m), CAT_MAP, gen_pick_cat);
+    lv_obj_add_event_cb(gen_tabs, gen_cat_cb, LV_EVENT_VALUE_CHANGED, NULL);
 
-    lv_obj_t *vm = lv_buttonmatrix_create(lv_msgbox_get_content(m));
+    /* the variant buttons, in a box seven rows high that scrolls when a tab (or a search) has more */
+    lv_obj_t *box = lv_obj_create(lv_msgbox_get_content(m));
+    gen_var_box = box;
+    lv_obj_remove_style_all(box);
+    lv_obj_set_size(box, LV_PCT(100), GEN_ROWS_SHOWN * GEN_ROW_H + (GEN_ROWS_SHOWN - 1) * GEN_ROW_GAP);
+    lv_obj_set_style_margin_top(box, 14, 0);
+    lv_obj_set_scroll_dir(box, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(box, LV_SCROLLBAR_MODE_AUTO);   /* (a bar while there's more below) */
+    lv_obj_set_style_bg_color(box, C_MUTED, LV_PART_SCROLLBAR);
+    lv_obj_set_style_bg_opa(box, LV_OPA_60, LV_PART_SCROLLBAR);
+    lv_obj_set_style_width(box, 4, LV_PART_SCROLLBAR);
+    lv_obj_set_style_radius(box, 2, LV_PART_SCROLLBAR);
+    lv_obj_add_event_cb(box, gen_scroll_cb, LV_EVENT_SCROLL_BEGIN, NULL);
+    lv_obj_t *vm = lv_buttonmatrix_create(box);
     gen_var_bm = vm;
     lv_buttonmatrix_set_one_checked(vm, true);
-    lv_obj_set_size(vm, LV_PCT(100), 304);          /* seven rows (38 px each) */
-    lv_obj_set_style_pad_row(vm, 6, 0);
+    lv_obj_set_width(vm, LV_PCT(100));
+    lv_obj_set_style_pad_row(vm, GEN_ROW_GAP, 0);
     lv_obj_set_style_pad_all(vm, 0, 0);
+    lv_obj_set_style_pad_right(vm, 10, 0);          /* (room for the scroll bar) */
     lv_obj_set_style_pad_column(vm, 8, 0);
-    lv_obj_set_style_margin_top(vm, 14, 0);
     lv_obj_set_style_border_width(vm, 0, 0);
     lv_obj_set_style_bg_opa(vm, LV_OPA_TRANSP, 0);
     lv_obj_set_style_text_font(vm, &lv_font_montserrat_16, 0);   /* (four across: "Consecutive" fits) */
@@ -359,9 +532,19 @@ void new_puzzle_cb(lv_event_t *e)
         lv_obj_set_style_opa(b, LV_OPA_40, LV_STATE_DISABLED);   /* (Kids 4x4: no Hard, Expert) */
         gen_lvl_btn[lv] = b;
     }
+    /* the search (a magnifier) and closing (an X, or a tap beside the dialog) in the title bar, no Cancel row */
+    gen_search_btn = lv_msgbox_add_header_button(m, SYMBOL_SEARCH);
+    lv_obj_set_size(gen_search_btn, 52, 40);
+    lv_obj_set_style_bg_color(gen_search_btn, C_CARD2, 0);
+    lv_obj_set_style_bg_color(gen_search_btn, C_ACCENT, LV_STATE_CHECKED);
+    lv_obj_set_style_text_font(gen_search_btn, &font_icons_24, 0);
+    lv_obj_set_style_text_color(gen_search_btn, C_TEXT, 0);
+    lv_obj_set_style_text_color(gen_search_btn, lv_color_white(), LV_STATE_CHECKED);   /* (lit: a search on) */
+    lv_obj_set_style_radius(gen_search_btn, 8, 0);
+    lv_obj_set_style_shadow_width(gen_search_btn, 0, 0);
+    lv_obj_add_event_cb(gen_search_btn, gen_search_cb, LV_EVENT_CLICKED, NULL);
     gen_cat_show(gen_pick_cat);                     /* (the tab's variants, its description, the levels) */
 
-    /* closing: an X in the title bar (or a tap beside the dialog), no Cancel row */
     lv_obj_t *x = lv_msgbox_add_header_button(m, LV_SYMBOL_CLOSE);
     lv_obj_set_size(x, 52, 40);
     lv_obj_set_style_bg_color(x, C_CARD2, 0);

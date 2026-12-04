@@ -7,7 +7,7 @@
  * |--------------------|----------|
  * | devctl.c           | reading command lines, the answer (devctl_reply()), the dispatch; ping, baud, wait, screen, pz, heap |
  * | devctl_touch.c     | tap, long, swipe, press, move, release |
- * | devctl_screen.c    | shot, bench, screenoff |
+ * | devctl_screen.c    | shot, bench, screenoff, home |
  * | devctl_files.c     | ls, get, put, mv, rm, mkdir, import |
  * | devctl_game.c      | state, fill |
  * | devctl_clock.c     | clock, settime |
@@ -138,6 +138,11 @@ void devctl_shot(bool z);
 void devctl_bench(int n, const int *a);
 /** @brief screenoff: the screen off as its timeout does (devctl_screen.c). */
 void devctl_screenoff(void);
+/**
+ * @brief home: back to Home's first page, closing dialogs and leaving screens as the BOOT button's Back does,
+ *        unless something can't be interrupted (devctl_screen.c: sudoku_ui_home_step()). Replies itself.
+ */
+void devctl_home(void);
 /**
  * @brief perf [ms]: runs the UI for ms (default 5000, at most 60000) as loop() does, timing the screen
  *        saver showing and the screen refreshes; prints a PERF line (devctl_screen.c).

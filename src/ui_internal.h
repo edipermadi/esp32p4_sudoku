@@ -966,6 +966,18 @@ lv_obj_t *make_tab_strip(lv_obj_t *parent, const char *const *map, int checked);
  * @return it, NULL: not built
  */
 lv_obj_t *screen_edit(void);
+/**
+ * @brief Enter puzzle: how many digits have been typed in (ui_enter_puzzle.c).
+ * @return 0-81
+ */
+int edit_digits(void);
+/**
+ * @brief Enter puzzle: whether Check & play is checking the puzzle (it opens it when done).
+ * @return true while it is
+ */
+bool is_edit_checking(void);
+/** @brief Enter puzzle closed, as its Cancel does (the digits typed in are dropped): back to Puzzles. */
+void edit_close(void);
 /* ui_players.c */
 /* ui_replay.c */
 lv_obj_t *screen_replay(void);
@@ -1495,6 +1507,21 @@ void pairs_open_cb(lv_event_t *e);
  * @return false: it wasn't off
  */
 bool saver_wake(void);
+/**
+ * @brief Whether the screen saver (or the dark screen) covers everything (ui_saver.c).
+ * @return true while it does
+ */
+bool is_saver_shown(void);
+/**
+ * @brief Whether the lock screen is up (ui_lock.c).
+ * @return true while it is
+ */
+bool is_lock_shown(void);
+/**
+ * @brief Whether the flash-write card covers the screen (a firmware update being written: ui_flash_busy.c).
+ * @return true while it does
+ */
+bool is_flash_busy_shown(void);
 /**
  * @brief Starts watching the BOOT button, which then works as Back (ui_boot_back.c).
  */

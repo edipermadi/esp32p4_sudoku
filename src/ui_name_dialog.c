@@ -121,6 +121,7 @@ void nd_open_ex(const char *title, const char *current, const char *placeholder,
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 12, 0);
     lv_obj_t *cancel = make_btn(row, 0, 0, 150, 52, "Cancel", &lv_font_montserrat_18, nd_btn_cb, (void *)0);
+    lv_obj_add_flag(cancel, LV_OBJ_FLAG_USER_1);   /* (the way out: the BOOT button, devctl home) */
     lv_obj_set_style_bg_color(cancel, C_CARD2, 0);
     lv_obj_t *ok = make_btn(row, 0, 0, 150, 52, ok_text, &lv_font_montserrat_18,
                             nd_btn_cb, (void *)1);

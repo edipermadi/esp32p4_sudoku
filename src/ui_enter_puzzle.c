@@ -240,6 +240,28 @@ static void ed_play_cb(lv_event_t *e)
 }
 
 /* (documented in ui_internal.h) */
+int edit_digits(void)
+{
+    int n = 0;
+    for (int i = 0; scr_edit && i < 81; i++) {
+        n += ed_val[i] != 0;
+    }
+    return n;
+}
+
+/* (documented in ui_internal.h) */
+bool is_edit_checking(void)
+{
+    return ed_check_state != 0;
+}
+
+/* (documented in ui_internal.h) */
+void edit_close(void)
+{
+    ed_close();
+}
+
+/* (documented in ui_internal.h) */
 void enter_cb(lv_event_t *e)
 {
     memset(ed_val, 0, sizeof(ed_val));
