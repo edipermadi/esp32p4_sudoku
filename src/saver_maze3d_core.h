@@ -27,7 +27,9 @@ extern "C" {
  * (fading into the dark) and by which way it faces; far walls flat; the ceiling and floor in gradients. The
  * blocks walked keep a trail (maze3d_trail()): footprints on the floor, toes the way it went, each way on its
  * own side of the corridor (a corridor walked there and back shows both), so the walk's choices can be read:
- * the right hand turns it back from dead ends, and the prints show where it has been.
+ * the right hand turns it back from dead ends, and the prints show where it has been. A light hangs over each
+ * cell: a glowing square in a frame on the ceiling, a halo round it and a pool of light on the floor below
+ * (the ceiling and floor are mirror images, cast together).
  * @{
  */
 
@@ -72,6 +74,8 @@ typedef struct {
     uint16_t floor_mid;                       /**< the floor at the horizon */
     uint16_t floor_bottom;                    /**< and at the bottom */
     uint16_t print;                           /**< the footprints' colour (mixed into the floor, less far away) */
+    uint16_t light;                           /**< the ceiling lights' glow (their cores, halos and pools) */
+    uint16_t fixture;                         /**< the frame round each light */
 } maze3d_colours_t;
 
 /**

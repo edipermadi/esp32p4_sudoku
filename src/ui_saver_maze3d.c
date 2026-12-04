@@ -78,6 +78,8 @@ static void make_colours(int bright)
     mz_col.floor_mid = saver_pic_mix(0x000000, 0x0E1A1F, bright);
     mz_col.floor_bottom = saver_pic_mix(0x000000, 0x2B4652, bright);
     mz_col.print = saver_pic_mix(0x000000, SV_BLUE_A, bright);
+    mz_col.light = saver_pic_mix(0x000000, 0xEAF7FB, bright);
+    mz_col.fixture = saver_pic_mix(0x000000, 0x1E2E35, bright);
 }
 
 /**

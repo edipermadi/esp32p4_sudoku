@@ -262,7 +262,8 @@ src/saver_cloth_core.c  cloth without LVGL: 28x28 particles, Verlet steps, Jakob
 src/saver_maze3d_core.c a 3D maze without LVGL: a backtracker or Prim's maze on a block map, the exit at the
                         farthest dead end (BFS), the right-hand walk eased, a ray cast per two columns (DDA),
                         a 64x64 panel texture of materials stepped down each wall slice (far walls flat), the
-                        trail of blocks walked drawn as footprints (projected, their boxes cast onto the floor)
+                        trail of blocks walked drawn as footprints (projected, their boxes cast onto the floor),
+                        a ceiling light and floor pool over each cell (ceiling and mirrored floor rows cast together)
 src/saver_mandel_core.c a Mandelbrot zoom without LVGL: levels (keys) each twice as deep, a quarter of each from
                         the one before, inside spots skipped; the autopilot; a frame scaled from a key; past
                         level 10, perturbation: the middle in 128-bit fixed point (Q5.123), its orbit worked

@@ -20,6 +20,14 @@
 #define PRINT_GAP   0.09f                   /**< each foot's from the trail's middle */
 #define PRINT_R     0.20f                   /**< a footprint's reach from its middle, blocks (its screen box) */
 #define PRINT_DIST  7.0f                    /**< blocks away at which footprints have faded out */
+#define LIGHT_CORE  0.13f                   /**< a ceiling light's glowing square: half its side, blocks */
+#define LIGHT_RIM   0.17f                   /**< and its frame's */
+#define LIGHT_HALO  0.48f                   /**< its halo's reach on the ceiling, blocks */
+#define LIGHT_POOL  0.50f                   /**< its pool's on the floor */
+#define LIGHT_DIST  10.0f                   /**< blocks away at which lights have faded out */
+#define HALO_ALPHA  90                      /**< the halo's share of the light's colour at its brightest, of 256 */
+#define POOL_ALPHA  55                      /**< the pool's */
+#define LEVELS      16                      /**< halo and pool shades (each row's mixed once) */
 #define PRINT_ALPHA 150                     /**< their colour's share at the walker's feet, of 256 */
 
 /** @brief What the walker is doing. */
@@ -464,6 +472,109 @@ static void draw_print(uint16_t *px, int stride, int rays, int h, float wx, floa
     }
 }
 
+/**
+ * @brief Draws one ceiling light and its pool: its box on the screen found by projecting it, each row of the box
+ *        on the ceiling, and its mirror row on the floor, cast back to the ceiling and floor and shaded (the
+ *        walls before them left alone). Before the footprints: the pool is mixed into the bare floor.
+ * @param[in,out] px  the picture
+ * @param[in] stride  pixels a row
+ * @param[in] rays  the rays (pixel pairs) a row
+ * @param[in] h  rows
+ * @param[in] wx  the light's middle, blocks
+ * @param[in] wy
+ * @param[in] inv_det  the camera's inverse determinant
+ * @param[in] dir_x  the view's direction
+ * @param[in] dir_y
+ * @param[in] pl_x  the camera plane
+ * @param[in] pl_y
+ * @param[in] top  each ray's wall: first row
+ * @param[in] span  its rows less one
+ * @param[in] ray_x  each ray's direction
+ * @param[in] ray_y
+ * @param[in] row_bg  each row's ceiling or floor colour
+ * @param[in] c  the colours (light, fixture)
+ */
+static void draw_light(uint16_t *px, int stride, int rays, int h, float wx, float wy, float inv_det, float dir_x,
+                       float dir_y, float pl_x, float pl_y, const int32_t *top, const uint32_t *span,
+                       const float *ray_x, const float *ray_y, const uint16_t *row_bg, const maze3d_colours_t *c)
+{
+    const float rx = wx - s_px, ry = wy - s_py;
+    const float tx = inv_det * (dir_y * rx - dir_x * ry);
+    const float ty = inv_det * (-pl_y * rx + pl_x * ry);
+    const float reach = LIGHT_POOL > LIGHT_HALO ? LIGHT_POOL : LIGHT_HALO;
+    float near = ty - reach;
+    const float far = ty + reach;
+    if (far < 0.9f || near > LIGHT_DIST) {
+        return;                                           /* (over or behind the walker, or faded out) */
+    }
+    int i0 = 0, i1 = rays - 1;
+    if (near > 0.3f) {                                  /* (all ahead: its box across) */
+        const float mid = rays * 0.5f * (1.0f + tx / ty), half = rays * 0.5f * (reach / PLANE) / near + 1.0f;
+        i0 = mid - half < 0 ? 0 : (int)(mid - half);
+        i1 = mid + half > rays - 1 ? rays - 1 : (int)(mid + half);
+    } else {
+        near = 0.3f;
+    }
+    if (i0 > i1) {
+        return;
+    }
+    int y0 = (int)(h / 2 - h / (2 * near)), y1 = (int)(h / 2 - h / (2 * far)) + 1;   /* (its ceiling rows) */
+    y0 = y0 < 0 ? 0 : y0;
+    y1 = y1 > h / 2 - 1 ? h / 2 - 1 : y1;
+    const float lx0 = s_px - wx, ly0 = s_py - wy;
+    for (int y = y0; y <= y1; y++) {
+        const float rd = (float)h / (h - 2 * y);            /* the ceiling's distance at this row (and the floor's at
+                                                               its mirror) */
+        if (rd > LIGHT_DIST) {
+            continue;
+        }
+        const float fog = 1.0f - rd / LIGHT_DIST;
+        const int yf = h - 1 - y;
+        const uint16_t core = mix565(row_bg[y], c->light, (int)(256 * (0.45f + 0.55f * fog)));
+        const uint16_t rim = mix565(row_bg[y], c->fixture, (int)(256 * fog));
+        uint16_t halo[LEVELS + 1], pool[LEVELS + 1];
+        for (int k = 0; k <= LEVELS; k++) {
+            halo[k] = mix565(row_bg[y], c->light, (int)(HALO_ALPHA * fog * k / LEVELS));
+            pool[k] = mix565(row_bg[yf], c->light, (int)(POOL_ALPHA * fog * k / LEVELS));
+        }
+        /* (the row is a straight line on the ceiling, A + cam B: only where it's in reach, |A + cam B| < reach) */
+        const float ax0 = lx0 + rd * dir_x, ay0 = ly0 + rd * dir_y, bx0 = rd * pl_x, by0 = rd * pl_y;
+        const float qa = bx0 * bx0 + by0 * by0, qb = ax0 * bx0 + ay0 * by0;
+        const float disc = qb * qb - qa * (ax0 * ax0 + ay0 * ay0 - reach * reach);
+        if (disc <= 0) {
+            continue;
+        }
+        const float root = sqrtf(disc), cam0 = (-qb - root) / qa, cam1 = (-qb + root) / qa;
+        const float f0 = (cam0 + 1.0f) * rays * 0.5f - 0.5f, f1 = (cam1 + 1.0f) * rays * 0.5f - 0.5f;
+        const int j0 = f0 < i0 ? i0 : (int)f0, j1 = f1 > i1 ? i1 : (int)f1 + 1 > i1 ? i1 : (int)f1 + 1;
+        uint16_t *crow = px + y * stride, *frow = px + yf * stride;
+        for (int i = j0; i <= j1; i++) {
+            const float lx = lx0 + rd * ray_x[i], ly = ly0 + rd * ray_y[i];
+            const float r2 = lx * lx + ly * ly;
+            if (y < top[i]) {                               /* the ceiling */
+                const float ax = fabsf(lx), ay = fabsf(ly), sq = ax > ay ? ax : ay;
+                uint16_t col = 0;
+                bool hit = true;
+                if (sq < LIGHT_CORE) {
+                    col = core;
+                } else if (sq < LIGHT_RIM) {
+                    col = rim;
+                } else if (r2 < LIGHT_HALO * LIGHT_HALO) {
+                    col = halo[(int)(LEVELS * (1.0f - r2 * (1.0f / (LIGHT_HALO * LIGHT_HALO))))];
+                } else {
+                    hit = false;
+                }
+                if (hit) {
+                    crow[2 * i] = crow[2 * i + 1] = col;
+                }
+            }
+            if (yf > top[i] + (int32_t)span[i] && r2 < LIGHT_POOL * LIGHT_POOL) {   /* the floor */
+                frow[2 * i] = frow[2 * i + 1] = pool[(int)(LEVELS * (1.0f - r2 * (1.0f / (LIGHT_POOL * LIGHT_POOL))))];
+            }
+        }
+    }
+}
+
 /* (documented in saver_maze3d_core.h) */
 void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c)
 {
@@ -554,8 +665,18 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         }
         memcpy(px + y * stride, line, (size_t)w * sizeof(uint16_t));
     }
-    /* the trail: each footprint near enough projected, its screen box cast onto the floor (on top) */
     const float inv_det = 1.0f / (pl_x * dir_y - dir_x * pl_y);
+    /* the lights: one over each cell near enough */
+    const int lr = (int)LIGHT_DIST + 1;
+    for (int by = ((int)s_py - lr) | 1; by <= (int)s_py + lr; by += 2) {
+        for (int bx = ((int)s_px - lr) | 1; bx <= (int)s_px + lr; bx += 2) {
+            if (bx > 0 && by > 0 && bx < s_m && by < s_m && *at(bx, by) == MAZE3D_OPEN) {
+                draw_light(px, stride, rays, h, bx + 0.5f, by + 0.5f, inv_det, dir_x, dir_y, pl_x, pl_y, top, span,
+                           ray_x, ray_y, row_bg, c);
+            }
+        }
+    }
+    /* the trail: each footprint near enough projected, its screen box cast onto the floor (on top) */
     const int reach = (int)PRINT_DIST + 1;
     for (int by = (int)s_py - reach; by <= (int)s_py + reach; by++) {
         for (int bx = (int)s_px - reach; bx <= (int)s_px + reach; bx++) {
