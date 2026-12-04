@@ -1,6 +1,6 @@
 /**
  * @file ui_screens.c
- * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games, Four in a row, Reversi, Mines, Pairs).
+ * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games, Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles).
  */
 #include "ui_settings.h"
 
@@ -13,6 +13,9 @@ static void four_back_cb(lv_event_t *e);
 static void reversi_back_cb(lv_event_t *e);
 static void mines_back_cb(lv_event_t *e);
 static void pairs_back_cb(lv_event_t *e);
+static void nono_back_cb(lv_event_t *e);
+static void dots_back_cb(lv_event_t *e);
+static void slide_back_cb(lv_event_t *e);
 
 static bool s_dark = true;                          /**< the dark look is on (dark mode, or night mode now) */
 static lv_obj_t *scr_home;                          /**< the Home screen */
@@ -31,6 +34,9 @@ static lv_obj_t *scr_four;                          /**< the Four in a row scree
 static lv_obj_t *scr_reversi;                       /**< the Reversi screen */
 static lv_obj_t *scr_mines;                         /**< the Mines screen */
 static lv_obj_t *scr_pairs;                         /**< the Pairs screen */
+static lv_obj_t *scr_nono;                        /**< the Nonogram screen */
+static lv_obj_t *scr_dots;                        /**< the Dots and Boxes screen */
+static lv_obj_t *scr_slide;                       /**< the Sliding tiles screen */
 
 /**
  * @brief The system monitor's back button: Home.
@@ -86,7 +92,10 @@ static void games_back_cb(lv_event_t *e)
 void build_games(void)
 {
     scr_games = make_screen();
-    games_ui_create(scr_games, games_back_cb, four_open_cb, reversi_open_cb, mines_open_cb, pairs_open_cb);
+    static const games_ui_cbs_t CBS = {four_open_cb, reversi_open_cb, mines_open_cb, pairs_open_cb, nono_open_cb,
+                                       dots_open_cb, slide_open_cb
+                                      };
+    games_ui_create(scr_games, games_back_cb, &CBS);
 }
 
 /**
@@ -166,6 +175,63 @@ void build_pairs(void)
 }
 
 /**
+ * @brief The Nonogram's back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void nono_back_cb(lv_event_t *e)
+{
+    nono_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Nonogram screen (ui_nono.c).
+ */
+void build_nono(void)
+{
+    scr_nono = make_screen();
+    nono_ui_create(scr_nono, nono_back_cb);
+}
+
+/**
+ * @brief Dots and Boxes' back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void dots_back_cb(lv_event_t *e)
+{
+    dots_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Dots and Boxes screen (ui_dots.c).
+ */
+void build_dots(void)
+{
+    scr_dots = make_screen();
+    dots_ui_create(scr_dots, dots_back_cb);
+}
+
+/**
+ * @brief The Sliding tiles screen's back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void slide_back_cb(lv_event_t *e)
+{
+    slide_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Sliding tiles screen (ui_slide.c).
+ */
+void build_slide(void)
+{
+    scr_slide = make_screen();
+    slide_ui_create(scr_slide, slide_back_cb);
+}
+
+/**
  * @brief Builds the Wi-Fi screen (ui_wifi.c).
  */
 void build_wifi(void)
@@ -212,6 +278,7 @@ void apply_theme(bool dark)
     lv_obj_t *old_plays = screen_plays(), *old_trophy = screen_trophy(), *old_sysmon = scr_sysmon, *old_files = scr_files;
     lv_obj_t *old_ambient = scr_ambient, *old_games = scr_games, *old_four = scr_four;
     lv_obj_t *old_reversi = scr_reversi, *old_mines = scr_mines, *old_pairs = scr_pairs;
+    lv_obj_t *old_nono = scr_nono, *old_dots = scr_dots, *old_slide = scr_slide;
     lv_obj_t *act = lv_screen_active();
 
     build_game();
@@ -250,6 +317,12 @@ void apply_theme(bool dark)
     splash_built(17);
     build_pairs();
     splash_built(18);
+    build_nono();
+    splash_built(19);
+    build_dots();
+    splash_built(20);
+    build_slide();
+    splash_built(21);
     if (game_id() != STORE_NO_GAME) {
         lv_obj_set_state(game_notes_btn(), LV_STATE_CHECKED, is_game_notes_mode());
         lv_obj_set_hidden(game_pause_ovl(), !is_game_paused());
@@ -260,7 +333,7 @@ void apply_theme(bool dark)
     refresh_list();
     refresh_home();
     refresh_stats();
-    splash_built(19);
+    splash_built(22);
     lv_obj_t *to = act && act == old_game     ? scr_game
                    : act && act == old_stats    ? scr_stats
                    : act && act == old_wifi     ? scr_wifi
@@ -272,6 +345,9 @@ void apply_theme(bool dark)
                    : act && act == old_reversi  ? scr_reversi
                    : act && act == old_mines    ? scr_mines
                    : act && act == old_pairs    ? scr_pairs
+                   : act && act == old_nono     ? scr_nono
+                   : act && act == old_dots     ? scr_dots
+                   : act && act == old_slide    ? scr_slide
                    : act && act == old_profile  ? scr_profile
                    : act && act == old_history  ? scr_history
                    : act && act == old_plays    ? screen_plays()
@@ -297,6 +373,15 @@ void apply_theme(bool dark)
     }
     if (to == scr_mines) {
         mines_ui_set_shown(true);
+    }
+    if (to == scr_nono) {
+        nono_ui_set_shown(true);
+    }
+    if (to == scr_dots) {
+        dots_ui_set_shown(true);
+    }
+    if (to == scr_slide) {
+        slide_ui_set_shown(true);
     }
 
     /* the old screens may be running this very event: delete them later */
@@ -338,6 +423,15 @@ void apply_theme(bool dark)
     }
     if (old_pairs) {
         lv_obj_delete_async(old_pairs);
+    }
+    if (old_nono) {
+        lv_obj_delete_async(old_nono);
+    }
+    if (old_dots) {
+        lv_obj_delete_async(old_dots);
+    }
+    if (old_slide) {
+        lv_obj_delete_async(old_slide);
     }
     if (old_profile) {
         lv_obj_delete_async(old_profile);
@@ -425,5 +519,14 @@ lv_obj_t *screen_mines(void) { return scr_mines; }
 
 /** @return the Pairs screen */
 lv_obj_t *screen_pairs(void) { return scr_pairs; }
+
+/** @return the Nonogram screen */
+lv_obj_t *screen_nono(void) { return scr_nono; }
+
+/** @return the Dots and Boxes screen */
+lv_obj_t *screen_dots(void) { return scr_dots; }
+
+/** @return the Sliding tiles screen */
+lv_obj_t *screen_slide(void) { return scr_slide; }
 /* (documented in ui_settings.h) */
 void screen_set_settings(lv_obj_t *v) { scr_settings = v; }

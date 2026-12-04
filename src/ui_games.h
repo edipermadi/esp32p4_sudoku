@@ -14,23 +14,31 @@ extern "C" {
 /**
  * @defgroup ui_games Games screen
  * @ingroup topic_games
- * @brief A card per mini game (Four in a row: @ref ui_four; Reversi: @ref ui_reversi; Mines: @ref ui_mines; Pairs: @ref ui_pairs), and a line saying
- *        nothing is kept. A game left half-played says so on its card.
+ * @brief A card per mini game, two across (Four in a row: @ref ui_four; Reversi: @ref ui_reversi; Mines:
+ *        @ref ui_mines; Pairs: @ref ui_pairs; Nonogram: @ref ui_nono; Dots and Boxes: @ref ui_dots; Sliding
+ *        tiles: @ref ui_slide), and a line saying nothing is kept. A game left half-played says so on its card.
  * @{
  */
+
+/** @brief What each game's card runs when tapped. */
+typedef struct {
+    lv_event_cb_t four;                 /**< Four in a row's */
+    lv_event_cb_t reversi;              /**< Reversi's */
+    lv_event_cb_t mines;                /**< Mines' */
+    lv_event_cb_t pairs;                /**< Pairs' */
+    lv_event_cb_t nono;                 /**< Nonogram's */
+    lv_event_cb_t dots;                 /**< Dots and Boxes' */
+    lv_event_cb_t slide;                /**< Sliding tiles' */
+} games_ui_cbs_t;
 
 /**
  * @brief Builds the page into an empty screen. Can be called again after a theme change (the caller
  *        deletes the old screen).
  * @param[in] scr      the screen
  * @param[in] back_cb  runs on the back button
- * @param[in] four_cb  runs on Four in a row's card
- * @param[in] reversi_cb  runs on Reversi's card
- * @param[in] mines_cb  runs on Mines' card
- * @param[in] pairs_cb  runs on Pairs' card
+ * @param[in] cbs      runs on each game's card
  */
-void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb, lv_event_cb_t reversi_cb,
-                     lv_event_cb_t mines_cb, lv_event_cb_t pairs_cb);
+void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t *cbs);
 /**
  * @brief The page is loaded: the cards' lines brought up to date.
  */

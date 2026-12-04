@@ -231,7 +231,7 @@ tap 206 448                 # Games
 wait 800
 expect games
 shot docs/screenshots/games.png
-tap 360 139                 # Four in a row (2 players: a game played to yellow's four up column 2)
+tap 183 144                 # Four in a row (2 players: a game played to yellow's four up column 2)
 wait 800
 expect four
 tap 360 450
@@ -254,7 +254,7 @@ shot docs/screenshots/four.png
 tap 72 36                   # Back to Games
 wait 800
 expect games
-tap 360 261                 # Reversi (2 players: four moves each)
+tap 537 144                 # Reversi (2 players: four moves each)
 wait 800
 expect reversi
 tap 327 337
@@ -277,7 +277,7 @@ shot docs/screenshots/reversi.png
 tap 72 36                   # Back to Games
 wait 800
 expect games
-tap 360 383                 # Mines: Medium, a first tap in the middle, a flag held on (each deal differs)
+tap 183 282                 # Mines: Medium, a first tap in the middle, a flag held on (each deal differs)
 wait 800
 expect mines
 tap 360 94
@@ -290,7 +290,7 @@ shot docs/screenshots/mines.png
 tap 72 36                   # Back to Games
 wait 800
 expect games
-tap 360 505                 # Pairs: 5 x 4, two cards turned (each deal differs)
+tap 537 282                 # Pairs: 5 x 4, two cards turned (each deal differs)
 wait 800
 expect pairs
 tap 360 94
@@ -300,6 +300,43 @@ wait 500
 tap 228 236
 wait 500
 shot docs/screenshots/pairs.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 183 420                 # Nonogram: 10 x 10, two cells filled near the middle (each picture differs)
+wait 800
+expect nonogram
+tap 440 448
+wait 300
+tap 487 448
+wait 500
+shot docs/screenshots/nonogram.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 537 420                 # Dots and Boxes: 2 players, 4 x 4, player 2 wins the first box
+wait 800
+expect dots
+tap 187 206
+wait 300
+tap 130 263
+wait 300
+tap 187 321
+wait 300
+tap 245 263
+wait 300
+tap 302 436
+wait 300
+tap 475 378
+wait 500
+shot docs/screenshots/dots.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 183 558                 # Sliding tiles: 4 x 4, a fresh shuffle (each one differs)
+wait 800
+expect slide
+shot docs/screenshots/slide.png
 tap 72 36                   # Back to Games, then Home
 wait 800
 expect games

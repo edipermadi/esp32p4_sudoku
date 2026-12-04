@@ -52,6 +52,9 @@
 #include "reversi_core.h"
 #include "mines_core.h"
 #include "pairs_core.h"
+#include "nono_core.h"
+#include "dots_core.h"
+#include "slide_core.h"
 
 static int s_checks, s_failed;
 
@@ -4423,6 +4426,351 @@ static void test_pairs(void)
     CHECK(is_pairs_done(&g) && g.score[0] == 7 && g.score[1] == 1 && pairs_winner(&g) == 0);
 }
 
+/**
+ * @brief Every way to fill a 5 x 5 nonogram's rows that matches its row and column clues (to check one
+ *        answer), up to 2.
+ * @param[in] g  the puzzle (5 x 5)
+ * @return 0, 1 or 2 (two or more)
+ */
+static int nono_count5(const nono_t *g)
+{
+    int cand[5][32], nc[5] = {0};                   /* each row's patterns that match its clue */
+    for (int r = 0; r < 5; r++) {
+        for (int m = 0; m < 32; m++) {
+            nono_t t = *g;
+            for (int c = 0; c < 5; c++) {
+                t.mark[r * 5 + c] = (m >> c & 1) ? NONO_FILL : NONO_BLANK;
+            }
+            if (is_nono_line_done(&t, false, r)) {
+                cand[r][nc[r]++] = m;
+            }
+        }
+    }
+    int found = 0;
+    int idx[5] = {0};
+    for (;;) {
+        nono_t t = *g;
+        for (int r = 0; r < 5; r++) {
+            for (int c = 0; c < 5; c++) {
+                t.mark[r * 5 + c] = (nc[r] && (cand[r][idx[r]] >> c & 1)) ? NONO_FILL : NONO_BLANK;
+            }
+        }
+        bool ok = true;
+        for (int r = 0; r < 5; r++) {
+            ok = ok && nc[r] > 0;
+        }
+        if (ok && is_nono_solved(&t) && ++found >= 2) {
+            return 2;
+        }
+        int r = 0;
+        while (r < 5 && ++idx[r] >= nc[r]) {
+            idx[r++] = 0;
+        }
+        if (r == 5) {
+            return found;
+        }
+    }
+}
+
+/**
+ * @brief Nonogram (nono_core.c): the pictures and clues, the line solver (sound, and only one answer for
+ *        what it fills), marks and the solved check.
+ */
+static void test_nono(void)
+{
+    static nono_t g, h;
+    uint8_t out[NONO_CELLS];
+    for (int lv = NONO_5; lv <= NONO_15; lv++) {
+        for (uint32_t seed = 1; seed <= 25; seed++) {
+            nono_init(&g, (nono_level_t)lv, seed * 2654435761u);
+            const int n = g.n;
+            CHECK(n == nono_side((nono_level_t)lv) && g.tries >= 1);
+            h = g;
+            nono_clues(&h);
+            CHECK(!memcmp(h.row_clue, g.row_clue, sizeof(g.row_clue)) && !memcmp(h.col_cnt, g.col_cnt, sizeof(g.col_cnt)));
+            CHECK(nono_line_solve(&g, out) == 0);   /* the line solver fills it all: the picture */
+            int filled = 0;
+            for (int c = 0; c < n * n; c++) {
+                CHECK(out[c] == g.sol[c] && g.mark[c] == NONO_BLANK);
+                filled += g.sol[c];
+            }
+            CHECK(filled * 4 >= n * n && filled * 4 <= 3 * n * n);
+            int empty_lines = 0;
+            for (int i = 0; i < n; i++) {
+                empty_lines += (g.row_cnt[i] == 0) + (g.col_cnt[i] == 0);
+            }
+            CHECK(empty_lines <= n / 5);
+            if (n == 5) {
+                CHECK(nono_count5(&g) == 1);        /* (and it's the only answer) */
+            }
+            CHECK(!is_nono_solved(&g) && nono_filled(&g) == 0);
+            for (int c = 0; c < n * n; c++) {       /* the picture filled, the rest crossed: solved */
+                nono_set(&g, c, g.sol[c] ? NONO_FILL : NONO_CROSS);
+            }
+            CHECK(is_nono_solved(&g) && nono_filled(&g) == filled);
+            CHECK(!nono_set(&g, 0, (nono_mark_t)g.mark[0]));       /* (no change) */
+            int c0 = 0;
+            while (!g.sol[c0]) {
+                c0++;
+            }
+            CHECK(nono_set(&g, c0, NONO_CROSS) && !is_nono_solved(&g));
+            CHECK(!is_nono_line_done(&g, false, c0 / n) && !is_nono_line_done(&g, true, c0 % n));
+            CHECK(is_nono_line_done(&g, false, (c0 / n + 1) % n) || g.sol[c0] == 0);
+        }
+    }
+    nono_init(&g, NONO_12, 99);
+    nono_init(&h, NONO_12, 99);
+    CHECK(!memcmp(&g, &h, sizeof(g)));
+    /* the solver is sound on any picture: what it settles is the picture's */
+    uint32_t s = 12345;
+    for (int k = 0; k < 400; k++) {
+        memset(&g, 0, sizeof(g));
+        g.n = (uint8_t)(k % 2 ? 8 : 5);
+        for (int c = 0; c < g.n * g.n; c++) {
+            s = s * 1103515245u + 12345u;
+            g.sol[c] = (s >> 16) % 100 < 55;
+        }
+        nono_clues(&g);
+        const int left = nono_line_solve(&g, out);
+        CHECK(left >= 0);
+        for (int c = 0; c < g.n * g.n; c++) {
+            CHECK(out[c] == 2 || out[c] == g.sol[c]);
+        }
+        if (g.n == 5) {
+            CHECK(left == 0 ? nono_count5(&g) == 1 : true);
+        }
+    }
+    /* two answers (a diagonal pair either way): not settled; clues that can't fit: -1 */
+    memset(&g, 0, sizeof(g));
+    g.n = 5;
+    g.sol[0] = g.sol[6] = 1;
+    nono_clues(&g);
+    CHECK(nono_line_solve(&g, out) == 4 && nono_count5(&g) == 2);
+    g.row_cnt[0] = 1;
+    g.row_clue[0][0] = 5;
+    CHECK(nono_line_solve(&g, out) == -1);
+}
+
+/**
+ * @brief The best the player to move can do, by trying every line (no shortcuts): to check dots_solve().
+ * @param[in,out] g  the game (put back)
+ * @return the open boxes the player to move ends with, less the other's
+ */
+static int dots_brute(dots_t *g)
+{
+    if (is_dots_over(g)) {
+        return 0;
+    }
+    int best = -100;
+    for (int l = 0; l < dots_lines(g); l++) {
+        const int k = dots_play(g, l);
+        if (k < 0) {
+            continue;
+        }
+        const int v = k ? k + dots_brute(g) : -dots_brute(g);
+        dots_undo(g);
+        best = v > best ? v : best;
+    }
+    return best;
+}
+
+/**
+ * @brief Dots and Boxes (dots_core.c): the rules, Undo, the search against trying everything, Hard playing
+ *        perfectly at the end, the levels' order.
+ */
+static void test_dots(void)
+{
+    dots_t g, h;
+    static const int LINES[3] = {24, 40, 60};
+    for (int size = 3; size <= 5; size++) {
+        dots_init(&g, size, 1);
+        CHECK(dots_lines(&g) == LINES[size - 3] && g.turn == 1 && g.moves == 0 && !is_dots_over(&g));
+    }
+    /* a box: three sides, then the fourth wins it and plays again; a drawn line can't be drawn again */
+    dots_init(&g, 3, 0);
+    const int H = 12;
+    CHECK(dots_play(&g, 0) == 0 && g.turn == 1 && dots_play(&g, 0) == -1 && dots_play(&g, 99) == -1);
+    CHECK(dots_play(&g, 3) == 0 && dots_play(&g, H + 0) == 0 && dots_sides(&g, 0) == 3 && g.turn == 1);
+    CHECK(dots_play(&g, H + 1) == 1 && g.turn == 1 && g.owner[0] == 1 && g.score[1] == 1 && is_dots_drawn(&g, H + 1));
+    CHECK(dots_undo(&g) && g.owner[0] == -1 && g.score[1] == 0 && g.turn == 1 && !is_dots_drawn(&g, H + 1));
+    /* random games: the boxes add up; Undo all the way back is the start again */
+    uint32_t s = 777;
+    for (int k = 0; k < 60; k++) {
+        const int size = 3 + k % 3;
+        dots_init(&g, size, k & 1);
+        h = g;
+        while (!is_dots_over(&g)) {
+            s = s * 1103515245u + 12345u;
+            CHECK(dots_play(&g, dots_best_move(&g, (dots_level_t)(k % 3 == 2 ? DOTS_EASY : k % 3), s, NULL)) >= 0);
+        }
+        CHECK(g.score[0] + g.score[1] == size * size && dots_winner(&g) == (g.score[0] == g.score[1] ? 2 : g.score[1] > g.score[0]));
+        while (dots_undo(&g)) {
+        }
+        CHECK(!memcmp(&g.owner, &h.owner, sizeof(g.owner)) && g.drawn == 0 && g.score[0] == 0 && g.score[1] == 0 && g.turn == h.turn);
+    }
+    /* the search against trying everything, and Hard's line keeps the best value, 3 x 3 with 4..8 left */
+    for (int k = 0; k < 80; k++) {
+        dots_init(&g, 3, 0);
+        const int left = 4 + k % 5;
+        while (dots_lines(&g) - g.moves > left) {
+            s = s * 1103515245u + 12345u;
+            dots_play(&g, dots_best_move(&g, DOTS_EASY, s, NULL));
+        }
+        int v;
+        CHECK(dots_solve(&g, 10000000u, &v) && v == dots_brute(&g));
+        s = s * 1103515245u + 12345u;
+        const int l = dots_best_move(&g, DOTS_HARD, s, NULL);
+        const int got = dots_play(&g, l);
+        CHECK(got >= 0);
+        const int after = is_dots_over(&g) ? 0 : dots_brute(&g);
+        CHECK((got ? got + after : -after) == v);
+    }
+    int v1;
+    dots_init(&g, 4, 0);
+    CHECK(!dots_solve(&g, 1, &v1));                 /* (over a budget of 1) */
+    /* each level beats the one below */
+    int wins[2] = {0, 0};
+    for (int k = 0; k < 20; k++) {
+        for (int pair = 0; pair < 2; pair++) {
+            dots_init(&g, 4 + pair, k & 1);
+            while (!is_dots_over(&g)) {
+                s = s * 1103515245u + 12345u;
+                const dots_level_t lv = (dots_level_t)(g.turn == 0 ? pair + 1 : pair);
+                dots_play(&g, dots_best_move(&g, lv, s, NULL));
+            }
+            wins[pair] += dots_winner(&g) == 0;
+        }
+    }
+    CHECK(wins[0] >= 15 && wins[1] >= 15);
+}
+
+/**
+ * @brief A 3 x 3 order's number among all 9! (to mark the ones reached).
+ * @param[in] t  the tiles
+ * @return 0..362879
+ */
+static int slide_index3(const uint8_t *t)
+{
+    int idx = 0;
+    for (int i = 0; i < 9; i++) {
+        int smaller = 0;
+        for (int j = i + 1; j < 9; j++) {
+            smaller += t[j] < t[i];
+        }
+        idx = idx * (9 - i) + smaller;
+    }
+    return idx;
+}
+
+/**
+ * @brief Sliding tiles (slide_core.c): the shuffle, the solvable test against every 3 x 3 order reached
+ *        from the solved one, sliding.
+ */
+static void test_slide(void)
+{
+    static uint8_t seen[362880];                    /* 3 x 3: every order slid to from the solved one */
+    static uint8_t queue[362880][9];
+    slide_t g;
+    memset(seen, 0, sizeof(seen));
+    int head = 0, tail = 0;
+    const uint8_t done[9] = {1, 2, 3, 4, 5, 6, 7, 8, 0};
+    memcpy(queue[tail++], done, 9);
+    seen[slide_index3(done)] = 1;
+    while (head < tail) {
+        memset(&g, 0, sizeof(g));
+        g.n = 3;
+        memcpy(g.tile, queue[head++], 9);
+        for (int i = 0; i < 9; i++) {
+            g.space = g.tile[i] ? g.space : (uint8_t)i;
+        }
+        const slide_t from = g;
+        for (int c = 0; c < 9; c++) {
+            g = from;
+            if (g.space == c || (g.space / 3 != c / 3 && g.space % 3 != c % 3)) {
+                continue;
+            }
+            /* (slide_tap refuses the solved order: slide by hand there) */
+            const int step = g.space / 3 == c / 3 ? (c < g.space ? -1 : 1) : (c < g.space ? -3 : 3);
+            for (int at = g.space; at != c; at += step) {
+                g.tile[at] = g.tile[at + step];
+            }
+            g.tile[c] = 0;
+            const int idx = slide_index3(g.tile);
+            if (!seen[idx]) {
+                seen[idx] = 1;
+                memcpy(queue[tail++], g.tile, 9);
+            }
+        }
+    }
+    CHECK(tail == 181440);                          /* half of all orders */
+    int agree = 0;
+    for (int k = 0; k < 362880; k += 7) {           /* the parity test says the same */
+        uint8_t t[9];
+        int rest = k;
+        bool used[9] = {false};
+        for (int i = 0; i < 9; i++) {
+            int f = 1;
+            for (int j = 1; j < 9 - i; j++) {
+                f *= j;
+            }
+            int pick = rest / f;
+            rest %= f;
+            for (int v = 0; v < 9; v++) {
+                if (!used[v] && pick-- == 0) {
+                    t[i] = (uint8_t)v;
+                    used[v] = true;
+                    break;
+                }
+            }
+        }
+        agree += is_slide_solvable(t, 3) == (seen[slide_index3(t)] == 1);
+    }
+    CHECK(agree == (362880 + 6) / 7);
+    /* shuffles: every tile once, solvable, not solved; 3 x 3 ones among those reached */
+    for (int lv = SLIDE_3; lv <= SLIDE_5; lv++) {
+        for (uint32_t seed = 1; seed <= 200; seed++) {
+            slide_init(&g, (slide_level_t)lv, seed * 2654435761u);
+            const int n = g.n, cells = n * n;
+            CHECK(n == 3 + lv && g.moves == 0 && !is_slide_solved(&g) && is_slide_solvable(g.tile, n));
+            int count[SLIDE_CELLS] = {0};
+            for (int i = 0; i < cells; i++) {
+                count[g.tile[i]]++;
+            }
+            for (int v = 0; v < cells; v++) {
+                CHECK(count[v] == 1);
+            }
+            CHECK(g.tile[g.space] == 0);
+            if (n == 3) {
+                CHECK(seen[slide_index3(g.tile)] == 1);
+            }
+            /* random taps keep it solvable; two tiles swapped is not */
+            uint32_t s = seed;
+            for (int k = 0; k < 200 && !is_slide_solved(&g); k++) {
+                s = s * 1103515245u + 12345u;
+                slide_tap(&g, (int)((s >> 16) % (uint32_t)cells));
+            }
+            CHECK(is_slide_solvable(g.tile, n));
+            const int a = g.tile[0] ? 0 : 2, b = g.tile[1] ? 1 : 2;
+            uint8_t t[SLIDE_CELLS];
+            memcpy(t, g.tile, sizeof(t));
+            const uint8_t x = t[a];
+            t[a] = t[b];
+            t[b] = x;
+            CHECK(!is_slide_solvable(t, n));
+        }
+    }
+    /* a tap: three tiles slid along the row; off the row and column, nothing */
+    memset(&g, 0, sizeof(g));
+    g.n = 4;
+    const uint8_t start[16] = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 0, 13, 14, 15};
+    memcpy(g.tile, start, 16);
+    g.space = 12;
+    CHECK(slide_tap(&g, 0) == 3 && g.space == 0 && g.tile[12] == 9 && g.tile[4] == 1 && g.moves == 3);
+    CHECK(slide_tap(&g, 5) == 0 && slide_tap(&g, 0) == 0);
+    CHECK(slide_tap(&g, 12) == 3 && g.space == 12 && slide_in_place(&g) == 12);
+    CHECK(slide_tap(&g, 15) == 3 && is_slide_solved(&g) && g.moves == 9 && slide_tap(&g, 14) == 0);
+}
+
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
@@ -4454,6 +4802,9 @@ int main(int argc, char **argv)
         {"reversi", test_reversi},
         {"mines", test_mines},
         {"pairs", test_pairs},
+        {"nonogram", test_nono},
+        {"dots and boxes", test_dots},
+        {"sliding tiles", test_slide},
     };
     sudoku_geom_init();
     int failed_tests = 0;

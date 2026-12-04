@@ -59,6 +59,9 @@ The parts of the firmware that are plain C run on a PC too: `make -C tests` buil
 | .sdx edge cases | `.sdm` lines, names and numbers, bad lines rejected, packed runs of empty cells, a Classic puzzle in one Send-by-sound part |
 | hints | the hint engine walks puzzles of several variants to their solution, a right digit at every step |
 | pairs | Games → Pairs: every size deals each face on exactly two cards, a perfect memory clears it in one move a pair, two players' turns (a miss passes, a match plays again), scores and the winner |
+| nonogram | Games → Nonogram: each size's pictures are filled in by the line solver alone, the clues match the picture, a 5 x 5 one has exactly one answer (every way of filling it tried), the solver never settles a cell wrongly on any picture, and finds two answers and clues that can't fit; marking, the lines' and the whole's solved check |
+| dots and boxes | Games → Dots and Boxes: a box won by its fourth side plays again, Undo puts back everything, random games add up to every box; the search against trying every line (endgames of 4 to 8 lines), Hard's line keeps the best result there is, and each level beats the one below |
+| sliding tiles | Games → Sliding tiles: every 3 x 3 order reachable from the solved one found by search (half of all orders), the solvable test agrees with it, shuffles are solvable and not solved, a tap slides a whole row or column part |
 | mines | Games → Mines: each level's size and mines, the first opening safe and opening an area, every deal cleared by the hint alone (so by logic, never a mine), flags on and off, chording (and losing with a wrong flag), opening a mine |
 | reversi | Games → Reversi's rules (the opening moves, flips several ways at once and none across an edge, passes, a wipe-out, the end, Undo back to the start) and the board's player: Hard's endgame moves keep the best margin there is (checked against every line of play), it keeps to its budget, and each level beats the one below |
 | four in a row | Games → Four in a row's rules (wins across, up and both slants, no wrapping between columns, full columns, draws, Undo), and the board's player: it takes a win and blocks one, Hard keeps to its node budget, and each level beats the one below |
@@ -439,7 +442,13 @@ src/mines_core.c        Games > Mines without LVGL: the deal (redealt until a lo
 src/ui_mines.c          Games > Mines: the grid, flags, the hint, the size tabs, the clock; the first tap's deal in a task
 src/pairs_core.c        Games > Pairs without LVGL: the deal, turning cards over, matches, turns and scores; plain C, tested on a PC
 src/ui_pairs.c          Games > Pairs: the cards (the avatars' emoji as faces), turning them over, the size tabs, one or two players
-src/ui_games.c          Home > Games: a card per mini game
+src/nono_core.c         Games > Nonogram without LVGL: random blob pictures kept once a line-by-line solver fills them, the clues, marks; plain C, tested on a PC
+src/ui_nono.c           Games > Nonogram: the clues and grid, filling and crossing by tap or drag, the size tabs, the clock; each picture made in a task
+src/dots_core.c         Games > Dots and Boxes without LVGL: lines as a 64-bit word, boxes, turns, Undo, the board's player (heuristics; an exact endgame search with a table of positions); plain C, tested on a PC
+src/ui_dots.c           Games > Dots and Boxes: the dots, lines and boxes, the opponent tabs, the size button, Undo, New game; the board's search in a task
+src/slide_core.c        Games > Sliding tiles without LVGL: the shuffle (always solvable), sliding a row or column part, the solved check; plain C, tested on a PC
+src/ui_slide.c          Games > Sliding tiles: the frame and tiles (sliding animation), the size tabs, the moves and the clock
+src/ui_games.c          Home > Games: a card per mini game, two across
 src/ui_boot_back.c      the BOOT button as Back: finds what a finger would tap (a dialog's way out, the ‹ button)
 src/sdx.c               the puzzle line format (Import puzzles, the Files preview, Send by sound): parse, pack, format; plain C, tested on a PC
 src/import_parse.c      the other puzzle files imported (a puzzle per line, OpenSudoku's XML); plain C, tested on a PC

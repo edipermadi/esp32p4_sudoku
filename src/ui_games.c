@@ -1,7 +1,7 @@
 /**
  * @file ui_games.c
  * @ingroup ui_games
- * @brief The Games screen: a card per mini game.
+ * @brief The Games screen: a card per mini game, two across.
  */
 #include "ui_games.h"
 #include "ui_internal.h"
@@ -9,107 +9,138 @@
 #include "ui_reversi.h"
 #include "ui_mines.h"
 #include "ui_pairs.h"
+#include "ui_nono.h"
+#include "ui_dots.h"
+#include "ui_slide.h"
 #include "avatar_store.h"
 
 static lv_obj_t *s_four_sub;            /**< Four in a row's card's second line */
 static lv_obj_t *s_reversi_sub;         /**< Reversi's */
 static lv_obj_t *s_mines_sub;           /**< Mines' */
 static lv_obj_t *s_pairs_sub;           /**< Pairs' */
+static lv_obj_t *s_nono_sub;            /**< Nonogram's */
+static lv_obj_t *s_dots_sub;            /**< Dots and Boxes' */
+static lv_obj_t *s_slide_sub;           /**< Sliding tiles' */
+
+#define CARD_W ((SCR_W - 36) / 2)       /**< a card's width: two across */
+#define CARD_H 128                      /**< its height */
+#define ICON   42                       /**< an icon's side */
 
 /**
- * @brief A disc drawn on a card (its icon: a red and a yellow one, overlapping).
- * @param[in] parent  the card
- * @param[in] x  where
+ * @brief One of a card's two icons: a disc (overlapping the other) or a tile (beside it).
+ * @param[in] card  the card
+ * @param[in] i  0 the first, 1 the second
  * @param[in] color  its colour
- * @param[in] ring  its edge's colour
+ * @param[in] is_disc  round, with an edge (else a rounded square)
+ * @param[in] ring  a disc's edge colour
+ * @return the icon (its own label or image can go in it)
  */
-static void card_disc(lv_obj_t *parent, int x, lv_color_t color, lv_color_t ring)
+static lv_obj_t *card_icon(lv_obj_t *card, int i, lv_color_t color, bool is_disc, lv_color_t ring)
 {
-    lv_obj_t *d = lv_obj_create(parent);
+    lv_obj_t *d = lv_obj_create(card);
     lv_obj_remove_style_all(d);
-    lv_obj_set_size(d, 44, 44);
-    lv_obj_align(d, LV_ALIGN_LEFT_MID, x, 0);
-    lv_obj_set_style_radius(d, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_size(d, ICON, ICON);
+    lv_obj_align(d, LV_ALIGN_TOP_LEFT, 14 + i * (is_disc ? 30 : ICON + 6), 14);
+    lv_obj_set_style_radius(d, is_disc ? LV_RADIUS_CIRCLE : 8, 0);
     lv_obj_set_style_bg_opa(d, LV_OPA_COVER, 0);
     lv_obj_set_style_bg_color(d, color, 0);
-    lv_obj_set_style_border_width(d, 3, 0);
+    lv_obj_set_style_border_width(d, is_disc ? 3 : 0, 0);
     lv_obj_set_style_border_color(d, ring, 0);
+    lv_obj_set_scrollable(d, false);
     lv_obj_remove_flag(d, LV_OBJ_FLAG_CLICKABLE);
+    return d;
 }
 
 /**
- * @brief A game's card: its icon (two discs), name, a line under it and an arrow.
- * @param[in] scr  the screen
- * @param[in] y  its top
- * @param[in] name  the game's name
- * @param[in] c0  the first disc's colour
- * @param[in] c1  the second's
- * @param[in] ring  the discs' edges
- * @param[in] cb  a tap
- * @return the line under the name (games_ui_refresh() sets it)
+ * @brief A text centred in an icon.
+ * @param[in] icon  the icon
+ * @param[in] font  its font
+ * @param[in] text  the text
+ * @param[in] color  its colour
  */
-static lv_obj_t *card(lv_obj_t *scr, int y, const char *name, lv_color_t c0, lv_color_t c1, lv_color_t ring,
-                      lv_event_cb_t cb)
+static void icon_text(lv_obj_t *icon, const lv_font_t *font, const char *text, lv_color_t color)
 {
-    lv_obj_t *b = make_btn(scr, 12, y, SCR_W - 24, 110, NULL, NULL, cb, NULL);
-    card_disc(b, 14, c0, ring);
-    card_disc(b, 44, c1, ring);
+    lv_obj_t *l = make_label(icon, font, color);
+    lv_label_set_text(l, text);
+    lv_obj_center(l);
+}
+
+/**
+ * @brief A game's card (two across): its icon at the top left (card_icon()), its name beside it, two lines
+ *        under them.
+ * @param[in] scr  the screen
+ * @param[in] k  which card, 0.. (left to right, top to bottom)
+ * @param[in] name  the game's name
+ * @param[in] cb  a tap
+ * @return the lines under the name (games_ui_refresh() sets them)
+ */
+static lv_obj_t *card(lv_obj_t *scr, int k, const char *name, lv_event_cb_t cb)
+{
+    lv_obj_t *b = make_btn(scr, 12 + (k % 2) * (CARD_W + 12), 80 + (k / 2) * (CARD_H + 10), CARD_W, CARD_H, NULL,
+                           NULL, cb, NULL);
     lv_obj_t *n = make_label(b, &lv_font_montserrat_24, C_TEXT);
     lv_label_set_text(n, name);
-    lv_obj_align(n, LV_ALIGN_LEFT_MID, 116, -16);
+    lv_obj_set_width(n, CARD_W - 120);
+    lv_label_set_long_mode(n, LV_LABEL_LONG_MODE_DOTS);
+    lv_obj_align(n, LV_ALIGN_TOP_LEFT, 112, 22);
     lv_obj_t *sub = make_label(b, &lv_font_montserrat_16, C_MUTED);
-    lv_obj_set_width(sub, SCR_W - 24 - 116 - 56);   /* (clear of the arrow) */
-    lv_label_set_long_mode(sub, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_align(sub, LV_ALIGN_LEFT_MID, 116, 18);
-    lv_obj_t *go = make_label(b, &lv_font_montserrat_24, C_MUTED);
-    lv_label_set_text(go, LV_SYMBOL_RIGHT);
-    lv_obj_align(go, LV_ALIGN_RIGHT_MID, -16, 0);
+    lv_obj_set_width(sub, CARD_W - 28);
+    lv_label_set_long_mode(sub, LV_LABEL_LONG_MODE_WRAP);
+    lv_obj_align(sub, LV_ALIGN_TOP_LEFT, 14, 70);
     return sub;
 }
 
 /* (documented in ui_games.h) */
-void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb, lv_event_cb_t reversi_cb,
-                     lv_event_cb_t mines_cb, lv_event_cb_t pairs_cb)
+void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t *cbs)
 {
     make_btn(scr, 12, 10, 120, 52, LV_SYMBOL_LEFT "  Back", &lv_font_montserrat_18, back_cb, NULL);
     lv_obj_t *t = make_label(scr, &lv_font_montserrat_28, C_TEXT);
     lv_label_set_text(t, "Games");
     lv_obj_set_pos(t, 150, 20);
 
-    s_four_sub = card(scr, 84, "Four in a row", C_RED, lv_color_hex(0xF5C518), C_CARD, four_cb);
-    s_reversi_sub = card(scr, 206, "Reversi", lv_color_hex(0x202020), lv_color_hex(0xF4F4F4),
-                         lv_color_hex(0x2E8B57), reversi_cb);
-    s_mines_sub = card(scr, 328, "Mines", C_ACCENT, C_ACCENT, C_CARD, mines_cb);
-    lv_obj_t *mb = lv_obj_get_parent(s_mines_sub);          /* its icon: a tile with a flag, a tile with a bomb */
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t *ic = make_label(lv_obj_get_child(mb, i), &font_icons_24, lv_color_white());
-        lv_label_set_text(ic, i ? SYMBOL_BOMB : SYMBOL_FLAG);
-        lv_obj_center(ic);
-        lv_obj_t *tile = lv_obj_get_child(mb, i);
-        lv_obj_set_scrollable(tile, false);
-        lv_obj_set_style_radius(tile, 8, 0);
-        lv_obj_set_style_border_width(tile, 0, 0);
-        lv_obj_set_size(tile, 40, 40);
-        lv_obj_align(tile, LV_ALIGN_LEFT_MID, 14 + i * 46, 0);   /* side by side, not overlapping as discs do */
-    }
-    s_pairs_sub = card(scr, 450, "Pairs", C_ACCENT, C_CARD2, C_CARD, pairs_cb);
-    lv_obj_t *pb = lv_obj_get_parent(s_pairs_sub);          /* its icon: a card face down, one face up */
-    for (int i = 0; i < 2; i++) {
-        lv_obj_t *tile = lv_obj_get_child(pb, i);
-        lv_obj_set_scrollable(tile, false);
-        lv_obj_set_style_radius(tile, 8, 0);
-        lv_obj_set_style_border_width(tile, 0, 0);
-        lv_obj_set_size(tile, 40, 40);
-        lv_obj_align(tile, LV_ALIGN_LEFT_MID, 14 + i * 46, 0);
-    }
-    lv_obj_t *q = make_label(lv_obj_get_child(pb, 0), &lv_font_montserrat_24, lv_color_white());
-    lv_label_set_text(q, "?");
-    lv_obj_center(q);
+    s_four_sub = card(scr, 0, "Four in a row", cbs->four);       /* a red and a yellow disc */
+    lv_obj_t *b = lv_obj_get_parent(s_four_sub);
+    card_icon(b, 0, C_RED, true, C_CARD);
+    card_icon(b, 1, lv_color_hex(0xF5C518), true, C_CARD);
+
+    s_reversi_sub = card(scr, 1, "Reversi", cbs->reversi);       /* a black and a white disc */
+    b = lv_obj_get_parent(s_reversi_sub);
+    card_icon(b, 0, lv_color_hex(0x202020), true, lv_color_hex(0x2E8B57));
+    card_icon(b, 1, lv_color_hex(0xF4F4F4), true, lv_color_hex(0x2E8B57));
+
+    s_mines_sub = card(scr, 2, "Mines", cbs->mines);             /* a tile with a flag, a tile with a bomb */
+    b = lv_obj_get_parent(s_mines_sub);
+    icon_text(card_icon(b, 0, C_ACCENT, false, C_CARD), &font_icons_24, SYMBOL_FLAG, lv_color_white());
+    icon_text(card_icon(b, 1, C_ACCENT, false, C_CARD), &font_icons_24, SYMBOL_BOMB, lv_color_white());
+
+    s_pairs_sub = card(scr, 3, "Pairs", cbs->pairs);             /* a card face down, one face up */
+    b = lv_obj_get_parent(s_pairs_sub);
+    icon_text(card_icon(b, 0, C_ACCENT, false, C_CARD), &lv_font_montserrat_24, "?", lv_color_white());
+    lv_obj_t *up = card_icon(b, 1, C_CARD2, false, C_CARD);
     if (is_avatars_ready()) {
-        lv_obj_t *im = lv_image_create(lv_obj_get_child(pb, 1));
+        lv_obj_t *im = lv_image_create(up);
         lv_image_set_src(im, avatar_image(avatar_group_first(2)));   /* (the animals' first) */
         lv_obj_center(im);
     }
+
+    s_nono_sub = card(scr, 4, "Nonogram", cbs->nono);            /* a cell filled, a cell crossed */
+    b = lv_obj_get_parent(s_nono_sub);
+    card_icon(b, 0, C_ACCENT, false, C_CARD);
+    icon_text(card_icon(b, 1, C_CARD2, false, C_CARD), &lv_font_montserrat_24, LV_SYMBOL_CLOSE, C_MUTED);
+
+    s_dots_sub = card(scr, 5, "Dots and Boxes", cbs->dots);      /* a box won by each player */
+    b = lv_obj_get_parent(s_dots_sub);
+    for (int i = 0; i < 2; i++) {
+        lv_obj_t *box = card_icon(b, i, lv_color_hex(i ? 0x8E6BD8 : 0xF08C2E), false, C_CARD);
+        lv_obj_set_style_bg_opa(box, LV_OPA_50, 0);
+        lv_obj_set_style_border_width(box, 4, 0);
+        lv_obj_set_style_border_color(box, lv_color_hex(i ? 0x8E6BD8 : 0xF08C2E), 0);
+    }
+
+    s_slide_sub = card(scr, 6, "Sliding tiles", cbs->slide);     /* tile 1 in place, tile 2 not */
+    b = lv_obj_get_parent(s_slide_sub);
+    icon_text(card_icon(b, 0, C_ACCENT, false, C_CARD), &lv_font_montserrat_24, "1", lv_color_white());
+    icon_text(card_icon(b, 1, C_CARD2, false, C_CARD), &lv_font_montserrat_24, "2", C_TEXT);
 
     lv_obj_t *foot = make_wrap_text(scr, &lv_font_montserrat_16, C_MUTED,
                                     "Just for fun: nothing is kept, no statistics or trophies. A game left half-played "
@@ -120,27 +151,27 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, lv_event_cb_t four_cb
     games_ui_refresh();
 }
 
+/**
+ * @brief A card's lines: what it is, or that a game waits.
+ * @param[in] sub  the card's lines (NULL: not built yet)
+ * @param[in] is_going  a game is in progress
+ * @param[in] what  what the game is
+ */
+static void card_text(lv_obj_t *sub, bool is_going, const char *what)
+{
+    if (sub) {
+        lv_label_set_text(sub, is_going ? "A game in progress: tap to carry on" : what);
+    }
+}
+
 /* (documented in ui_games.h) */
 void games_ui_refresh(void)
 {
-    if (s_four_sub) {
-        lv_label_set_text(s_four_sub, is_four_in_progress()
-                          ? "A game in progress: tap to carry on"
-                          : "Four in a line wins: two players, or against the board");
-    }
-    if (s_pairs_sub) {
-        lv_label_set_text(s_pairs_sub, is_pairs_in_progress()
-                          ? "A game in progress: tap to carry on"
-                          : "Find the matching emoji: alone, or two taking turns");
-    }
-    if (s_mines_sub) {
-        lv_label_set_text(s_mines_sub, is_mines_in_progress()
-                          ? "A game in progress: tap to carry on"
-                          : "Clear the grid without a guess: Easy, Medium, Hard");
-    }
-    if (s_reversi_sub) {
-        lv_label_set_text(s_reversi_sub, is_reversi_in_progress()
-                          ? "A game in progress: tap to carry on"
-                          : "Trap discs to flip them: two players, or against the board");
-    }
+    card_text(s_four_sub, is_four_in_progress(), "Four in a line wins: two players, or against the board");
+    card_text(s_reversi_sub, is_reversi_in_progress(), "Trap discs to flip them: two players, or against the board");
+    card_text(s_mines_sub, is_mines_in_progress(), "Clear the grid without a guess: Easy, Medium, Hard");
+    card_text(s_pairs_sub, is_pairs_in_progress(), "Find the matching emoji: alone, or two taking turns");
+    card_text(s_nono_sub, is_nono_in_progress(), "Fill the cells the numbers ask for, and a picture appears");
+    card_text(s_dots_sub, is_dots_in_progress(), "Close boxes to win them: two players, or against the board");
+    card_text(s_slide_sub, is_slide_in_progress(), "Slide the numbered tiles back in order: 3 x 3 to 5 x 5");
 }

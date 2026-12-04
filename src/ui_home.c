@@ -582,6 +582,27 @@ void pairs_open_cb(lv_event_t *e)
     pairs_ui_set_shown(true);
 }
 
+/* (documented in ui_internal.h) */
+void nono_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_nono());
+    nono_ui_set_shown(true);
+}
+
+/* (documented in ui_internal.h) */
+void dots_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_dots());
+    dots_ui_set_shown(true);
+}
+
+/* (documented in ui_internal.h) */
+void slide_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_slide());
+    slide_ui_set_shown(true);
+}
+
 /* ---- accessors: the other UI files reach this file's state through these */
 lv_obj_t *home_menu(void) { return h_menu; }
 lv_obj_t *const *home_page(void) { return h_page; }
