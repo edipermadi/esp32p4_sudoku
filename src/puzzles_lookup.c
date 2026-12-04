@@ -244,6 +244,9 @@ const sudoku_geom_t *puzzle_geom(uint16_t id, sudoku_geom_t *buf, int *variant)
     if (v == VAR_PRODDOT && buf && sudoku_geom_prod_text(cages, buf)) {
         return buf;    /* (and Product Dots') */
     }
+    if (v == VAR_RATIO && buf && sudoku_geom_ratio_text(cages, buf)) {
+        return buf;    /* (and Ratio Dots') */
+    }
     if (v == VAR_QUAD && buf && sudoku_geom_quad_text(cages, buf)) {
         return buf;    /* (its circles are in cages) */
     }

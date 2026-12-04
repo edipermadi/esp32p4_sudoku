@@ -122,7 +122,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
     case VAR_JIG6:
     case VAR_JIG7:
     case VAR_JIG8:
-    case VAR_TORUS: {
+    case VAR_TORUS:
+    case VAR_JIGX: {
         uint8_t reg[81];
         if (strlen(p->regions) != 81) {
             return false;
@@ -150,6 +151,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
         return sudoku_geom_diff_text(p->cages, out);   /* (and Difference Dots' dots) */
     case VAR_PRODDOT:
         return sudoku_geom_prod_text(p->cages, out);   /* (and Product Dots') */
+    case VAR_RATIO:
+        return sudoku_geom_ratio_text(p->cages, out);  /* (and Ratio Dots') */
     case VAR_MATHRAX:
         return sudoku_geom_mathrax_text(p->cages, out);   /* (and Mathrax's) */
     case VAR_EVENODD:

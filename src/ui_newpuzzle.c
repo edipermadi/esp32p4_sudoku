@@ -116,6 +116,9 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {207, 612, 1632, 795}, /* Miracle (2026-12-03) */
     {20, 72, 182, 1337},   /* Same Difference Lines (2026-12-03) */
     {13, 60, 674, 4656},   /* Product Dots (2026-12-03) */
+    {192, 254, 347, 1230}, /* Anti-XV (2026-12-04) */
+    {2960, 1226, 1651, 4325}, /* Jigsaw X (2026-12-04) */
+    {22, 63, 452, 5429},   /* Ratio Dots (2026-12-04) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */
@@ -196,7 +199,7 @@ static void gen_poll_cb(lv_timer_t *t)
                         gen_var_req == VAR_CALC ||
                         gen_var_req == VAR_REGIONS || gen_var_req == VAR_QUAD || gen_var_req == VAR_LK ||
                         gen_var_req == VAR_MATHRAX || gen_var_req == VAR_CLONE || gen_var_req == VAR_DIFF ||
-                        gen_var_req == VAR_PRODDOT ? gen_cages : NULL;
+                        gen_var_req == VAR_PRODDOT || gen_var_req == VAR_RATIO ? gen_cages : NULL;
     const char *marks = gen_marks[0] ? gen_marks : NULL;
     const char *thermos = gen_thermos[0] ? gen_thermos : NULL;
     int gid = is_stats_db_ready() ? stats_db_gen_add(gen_var_req, gen_level_got, gen_givens, regions, cages, marks,

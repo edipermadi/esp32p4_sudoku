@@ -114,6 +114,9 @@ static const rec_fast_t REC_FAST[] = {
     {"Fastest Miracle", OF_VARIANT(86)},
     {"Fastest Same Difference Lines", OF_VARIANT(87)},
     {"Fastest Product Dots", OF_VARIANT(88)},
+    {"Fastest Anti-XV", OF_VARIANT(89)},
+    {"Fastest Jigsaw X", OF_VARIANT(90)},
+    {"Fastest Ratio Dots", OF_VARIANT(91)},
 };
 
 #define REC_OTHERS 5                    /**< the records after the fastest ones (a day, a run, a streak, solved, time) */

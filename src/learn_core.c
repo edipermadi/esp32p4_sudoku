@@ -38,6 +38,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Jigsaw 5x5 regions", "Five irregular regions on a 5x5 board: count a digit's places region by region.", VAR_JIG5, TECH_NONE, false},
     {"Jigsaw 6x6 regions", "Six irregular regions on a 6x6 board: count a digit's places region by region.", VAR_JIG6, TECH_NONE, false},
     {"Jigsaw 8x8 regions", "Eight irregular regions on an 8x8 board: count a digit's places region by region.", VAR_JIG8, TECH_NONE, false},
+    {"Jigsaw X", "Irregular regions, and both long diagonals hold 1-9 too: count a digit's places on each.", VAR_JIGX, TECH_NONE, false},
     {"Toroidal regions", "Regions wrap around the edges: a region's cells at the far side count as one region.", VAR_TORUS, TECH_NONE, false},
     {"Disjoint groups", "The cells in the same place in each box hold 1-9 too: a digit can have one place left in a group.", VAR_DISJOINT, TECH_NONE, false},
     {"Asterisk", "The nine asterisk cells hold 1-9 too: a digit can have one place left among them.", VAR_ASTERISK, TECH_NONE, false},
@@ -70,7 +71,9 @@ static const learn_lesson_t LESSONS[] = {
     {"Consecutive bars", "A bar: the two cells differ by 1. No bar: they don't. Both narrow down a cell's digits.", VAR_CONSEC, TECH_CONSEC, false},
     {"Kropki dots", "White dot: 1 apart; black dot: one is double the other; no dot: neither.", VAR_KROPKI, TECH_EDGE, false},
     {"Difference dots", "A dot's number is how far apart its two digits are; a plain dot is 1, and no dot: not 1 apart.", VAR_DIFF, TECH_EDGE, false},
+    {"Ratio dots", "A dot's N: one digit is N times the other. 7 is only 1 and 7; 2 is 1-2, 2-4, 3-6 or 4-8.", VAR_RATIO, TECH_EDGE, false},
     {"Product dots", "A dot's number is its two digits multiplied: 7 is only 1 x 7, 12 is 2 x 6 or 3 x 4.", VAR_PRODDOT, TECH_EDGE, false},
+    {"Anti-XV", "No two side-by-side cells make 5 or 10: a 1 rules out a 4 and a 9 beside it, a 5 another 5.", VAR_ANTIXV, TECH_EDGE, false},
     {"XV marks", "V: the two add up to 5; X: to 10; no mark: to neither.", VAR_XV, TECH_EDGE, false},
     {"Greater-Than signs", "The signs inside a box chain up: a cell lies between the cells it's bigger and smaller than.", VAR_GT, TECH_EDGE, false},
     {"Quadruple circles", "A circle's digits must be among its four cells: where else they can go narrows them down.", VAR_QUAD, TECH_QUAD, false},
@@ -164,6 +167,7 @@ int learn_group(int k)
     case VAR_JIG7:
     case VAR_JIG8:
     case VAR_TORUS:
+    case VAR_JIGX:
     case VAR_DISJOINT:
     case VAR_ASTERISK:
     case VAR_CENTERDOT:
@@ -189,6 +193,8 @@ int learn_group(int k)
     case VAR_HILO:
     case VAR_DIFF:
     case VAR_PRODDOT:
+    case VAR_RATIO:
+    case VAR_ANTIXV:
     case VAR_CONSEC:
     case VAR_KROPKI:
     case VAR_XV:

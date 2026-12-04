@@ -1665,6 +1665,9 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->variant == VAR_NONCONSEC) {
         return 24;
     }
+    if (G->variant == VAR_ANTIXV) {
+        return 26;    /* (no marks: only what no neighbour may make) */
+    }
     if (G->variant == VAR_DIAGCONSEC) {
         return 22;    /* the marks say a lot */
     }
@@ -1682,6 +1685,9 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     }
     if (G->edge_kind == EDGE_PROD) {
         return 24;
+    }
+    if (G->edge_kind == EDGE_RATIO) {
+        return 16;    /* a ratio leaves few digits: 7 is only 1 and 7 */
     }
     if (G->edge_kind == EDGE_FORT || G->edge_kind == EDGE_MINMAX) {
         return 26;

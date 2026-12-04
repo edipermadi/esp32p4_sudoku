@@ -210,6 +210,11 @@
  *                same distance apart (the line's own, not given: 3 7 3 0... 2 5 8 5)
  *   VAR_PRODDOT  Product Dots: Classic rules, and a dot between two side-by-side cells holds their
  *                product (no dot: nothing said)
+ *   VAR_ANTIXV   Anti-XV: Classic rules, and no two side-by-side cells add up to 5 or 10 (XV with no
+ *                marks at all)
+ *   VAR_JIGX     Jigsaw X: a 9x9 Jigsaw whose two main diagonals also hold 1-9 once each
+ *   VAR_RATIO    Ratio Dots: Classic rules, and a black dot with a number N between two side-by-side
+ *                cells means one digit is N times the other (no dot: nothing said)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -356,6 +361,9 @@ typedef enum {
     VAR_MIRACLE,                        /**< Miracle */
     VAR_SAMEDIFF,                       /**< Same Difference Lines */
     VAR_PRODDOT,                        /**< Product Dots */
+    VAR_ANTIXV,                         /**< Anti-XV */
+    VAR_JIGX,                           /**< Jigsaw X */
+    VAR_RATIO,                          /**< Ratio Dots */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -376,7 +384,8 @@ typedef enum {
  *         "Search Nine", "Battlefield", "Sequence Lines", "Battenburg", "Mini 8x8", "Jigsaw 7x7",
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
  *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku",
- *         "Local Min/Max", "Miracle", "Same Difference Lines", "Product Dots"
+ *         "Local Min/Max", "Miracle", "Same Difference Lines", "Product Dots", "Anti-XV", "Jigsaw X",
+ *         "Ratio Dots"
  */
 const char *variant_name(int variant);
 
@@ -459,6 +468,8 @@ enum {
     EDGE_MINMAX,                        /**< Local Min/Max: the signs round a marked cell (MARK_LESS / MARK_MORE, drawn
                                          *   as Greater-Than's; none: nothing) */
     EDGE_PROD,                          /**< Product Dots: a dot with the two digits' product (2-72; none: nothing) */
+    EDGE_RATIO,                         /**< Ratio Dots: a dot with N, one digit N times the other (2-9; none:
+                                         *   nothing) */
     EDGE_KINDS                          /**< how many (with EDGE_NONE) */
 };
 /** @brief Kropki's marks. */
@@ -477,8 +488,9 @@ enum {
     MARK_LESS = 1,                      /**< the left / top cell is smaller */
     MARK_MORE = 2                       /**< the left / top cell is bigger */
 };
-#define EDGE_MARKS    9                         /**< marks 0..8 (Difference Dots' differences; the others 0..2;
-                                                 *   Product Dots' products have a table of their own) */
+#define EDGE_MARKS    10                        /**< marks 0..9 (Difference Dots' differences 1-8, Ratio Dots' ratios
+                                                 *   2-9; the others 0..2; Product Dots' products have a table of
+                                                 *   their own) */
 #define PROD_MAX      72                        /**< Product Dots: the biggest product (8 x 9) */
 #define EDGE_RIGHT(e) ((e) & 255)               /**< the mark on the line to the right of a cell */
 #define EDGE_DOWN(e)  (((e) >> 8) & 255)        /**< ... below it */
@@ -504,7 +516,7 @@ typedef struct {
     uint8_t ncu[81];                    /**< units of each cell: how many */
     uint8_t cu[81][5];                  /**< units of each cell: row, column, box (+ diagonals, window, group...) */
     uint8_t npeers[81];                 /**< peers of each cell: how many */
-    uint8_t peers[81][32];              /**< cells sharing a unit */
+    uint8_t peers[81][40];              /**< cells sharing a unit (Jigsaw X: up to 40) */
     uint32_t peer_bits[81][3];          /**< the same as bits (cell / 32, cell % 32) */
     /* Killer: cages (their cells are peers too: no digit twice in a cage) */
     uint8_t ncages;                     /**< Killer: cages */
@@ -716,7 +728,7 @@ bool sudoku_geom_torus(const uint8_t regions[81], sudoku_geom_t *out);
 /**
  * @brief A Jigsaw board of any size from its region map (sudoku_geom_jigsaw(), sudoku_geom_jigsaw_n(),
  * sudoku_geom_torus()).
- * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8 or VAR_TORUS
+ * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_TORUS or VAR_JIGX
  * @param[in] regions  the region of each cell
  * @param[out] out  gets the board
  * @return false if the map isn't one (or the variant isn't a Jigsaw)
@@ -725,17 +737,17 @@ bool sudoku_geom_jigsaw_of(int variant, const uint8_t regions[81], sudoku_geom_t
 /**
  * @brief Is it a Jigsaw variant (irregular regions instead of boxes, kept in regions)?
  * @param[in] variant  sudoku_variant_t
- * @return true for VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8 and VAR_TORUS
+ * @return true for VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_TORUS and VAR_JIGX
  */
 static inline bool is_jigsaw_variant(int variant)
 {
     return variant == VAR_JIGSAW || variant == VAR_JIG7 || variant == VAR_JIG6 || variant == VAR_JIG8 ||
-           variant == VAR_JIG5 || variant == VAR_TORUS;
+           variant == VAR_JIG5 || variant == VAR_TORUS || variant == VAR_JIGX;
 }
 /**
  * @brief A Jigsaw variant's side.
- * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8 or VAR_TORUS
- * @return 5, 6, 7, 8, or 9 (Jigsaw, Toroidal, and anything else)
+ * @param[in] variant  VAR_JIGSAW, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_TORUS or VAR_JIGX
+ * @return 5, 6, 7, 8, or 9 (Jigsaw, Toroidal, Jigsaw X, and anything else)
  */
 static inline int jigsaw_side(int variant)
 {
@@ -1274,6 +1286,14 @@ bool sudoku_diff_text(const sudoku_geom_t *g, char *buf, int len);
  * @return false if the text isn't one
  */
 bool sudoku_geom_prod_text(const char *text, sudoku_geom_t *out);
+/**
+ * @brief A Ratio Dots board from its dots as text: "cell:r:ratio;cell:d:ratio;..." (as Difference Dots', the
+ * ratio 2-9); no dot says nothing. sudoku_diff_text() writes it too. Kept where Killer keeps its cages.
+ * @param[in] text  the dots
+ * @param[out] out  gets the board
+ * @return false if the text isn't one
+ */
+bool sudoku_geom_ratio_text(const char *text, sudoku_geom_t *out);
 /**
  * @brief A Mathrax board from its circles as text: "cell:clue;cell:clue;..." (cell 0..79 the top-left of the
  * four, not in the last column; clue a number and its operation, "9+", "2-", "12x", "3/", or "E" / "O");

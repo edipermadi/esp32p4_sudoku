@@ -31,11 +31,12 @@ static const char *const GEN_CAT_NAMES[GEN_CATS] = {"Grids", "Marks", "Lines", "
 static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_SLOTS + 1] = {
     {
         VAR_KIDS, VAR_MINI, VAR_MINI8, VAR_CLASSIC, VAR_CENTERDOT, VAR_GIRANDOLA, VAR_ASTERISK, VAR_X, VAR_HYPER, VAR_REGIONS,
-        VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_TORUS, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
+        VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_JIGX, VAR_TORUS, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
     },
     {
-        VAR_EVENODD, VAR_PRIME, VAR_HILO, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_MINMAX, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_DIFF, VAR_PRODDOT, VAR_KING,
-        VAR_KNIGHT, VAR_CHESS, VAR_MIRACLE, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_DIAGNC, GEN_CAT_END
+        VAR_EVENODD, VAR_PRIME, VAR_HILO, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_MINMAX, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_DIFF, VAR_PRODDOT, VAR_RATIO,
+        VAR_KING, VAR_KNIGHT, VAR_CHESS, VAR_MIRACLE, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_ANTIXV, VAR_DIAGNC,
+        GEN_CAT_END
     },
     {
         VAR_THERMO, VAR_SLOW, VAR_ARROW, VAR_AVG, VAR_PILL, VAR_PALINDROME, VAR_WPAL, VAR_RENBAN, VAR_PARITY, VAR_KLINE, VAR_WHISPER, VAR_DUTCH, VAR_DARROW,
@@ -51,7 +52,7 @@ static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
     [VAR_CLASSIC] = "Classic", [VAR_X] = "X-Sudoku", [VAR_MINI] = "Mini 6x6", [VAR_MINI8] = "Mini 8x8", [VAR_JIG7] = "Jigsaw 7x7", [VAR_JIG5] = "Jigsaw 5x5", [VAR_JIG6] = "Jigsaw 6x6", [VAR_JIG8] = "Jigsaw 8x8", [VAR_HYPER] = "Hyper",
     [VAR_JIGSAW] = "Jigsaw", [VAR_TORUS] = "Toroidal", [VAR_KILLER] = "Killer", [VAR_KNIGHT] = "Anti-Knight", [VAR_EVENODD] = "Even-Odd", [VAR_PRIME] = "Prime", [VAR_CIRCLES] = "Circles", [VAR_HILO] = "High-Low",
     [VAR_KLINE] = "Kropki Lines", [VAR_DIFF] = "Difference", [VAR_PRODDOT] = "Product Dots", [VAR_MIRACLE] = "Miracle",
-    [VAR_SAMEDIFF] = "Same Diff.",
+    [VAR_SAMEDIFF] = "Same Diff.", [VAR_ANTIXV] = "Anti-XV", [VAR_JIGX] = "Jigsaw X", [VAR_RATIO] = "Ratio Dots",
     [VAR_CONSEC] = "Consecutive", [VAR_THERMO] = "Thermo", [VAR_SANDWICH] = "Sandwich", [VAR_KIDS] = "Kids 4x4",
     [VAR_KING] = "Anti-King", [VAR_NONCONSEC] = "Non-Consec.", [VAR_DISJOINT] = "Disjoint", [VAR_ASTERISK] = "Asterisk",
     [VAR_KROPKI] = "Kropki", [VAR_XV] = "XV", [VAR_GT] = "Greater-Than", [VAR_QUAD] = "Quadruple", [VAR_ARROW] = "Arrow",
@@ -86,6 +87,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_JIG8] = "8x8 with eight irregular regions (thick borders); rows, columns and regions hold 1-8 once each.",
     [VAR_HYPER] = "9x9, and the four tinted 3x3 windows also hold 1-9 once each.",
     [VAR_JIGSAW] = "9x9 with nine irregular regions (thick borders) instead of boxes; each holds 1-9 once.",
+    [VAR_JIGX] = "9x9 Jigsaw, and the two tinted diagonals also hold 1-9 once each.",
     [VAR_TORUS] = "9x9 Jigsaw on a torus: a region may run off one edge and on at the other (thin frame there).",
     [VAR_KILLER] = "9x9 with cages (dashed): a cage's digits add up to its sum, none repeated. Few or no givens.",
     [VAR_KNIGHT] = "9x9, and two cells a chess knight's move apart never hold the same digit.",
@@ -94,6 +96,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_CIRCLES] = "9x9 with circles: a digit in a circle is how many circles hold that digit.",
     [VAR_HILO] = "9x9: shaded cells hold a low digit (1-4), cells with a ring a high one (6-9).",
     [VAR_KLINE] = "9x9 with magenta lines: neighbours along a line are 1 apart or one is double the other.",
+    [VAR_RATIO] = "9x9 with black dots: a dot's N says one digit is N times the other; no dot says nothing.",
     [VAR_DIFF] = "9x9 with dots: a dot's number is how far apart its two cells are (plain: 1); no dot: not 1.",
     [VAR_CONSEC] = "9x9: a bar joins every two side-by-side cells whose digits are 1 apart; no bar, they aren't.",
     [VAR_THERMO] = "9x9 with thermometers: along each one, the digits rise from the round bulb.",
@@ -101,6 +104,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_KIDS] = "4x4 for kids, with big digits: rows, columns and 2x2 boxes hold 1-4 once each. Easy or Medium.",
     [VAR_KING] = "9x9, and two cells that touch, also corner to corner, never hold the same digit.",
     [VAR_NONCONSEC] = "9x9: two side-by-side cells never hold digits 1 apart (no 4 next to a 5).",
+    [VAR_ANTIXV] = "9x9: two side-by-side cells never add up to 5 or 10 (no 1 next to a 4 or a 9).",
     [VAR_DISJOINT] = "9x9, and the cells in the same place in each 3x3 box also hold 1-9 once each.",
     [VAR_ASTERISK] = "9x9, and the nine tinted cells of the asterisk also hold 1-9 once each.",
     [VAR_KROPKI] = "9x9: a white dot joins digits 1 apart, a black dot a digit and its double; no dot, neither.",

@@ -268,6 +268,7 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
         break;
     case VAR_DIFF:
     case VAR_PRODDOT:
+    case VAR_RATIO:
         sudoku_diff_text(g, cages, cages_len);      /* (the same) */
         break;
     case VAR_MATHRAX:
@@ -322,7 +323,8 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
         sudoku_rossini_text(g, marks, 82);
         break;
     default:
-        if (g->variant == VAR_EVENODD || g->variant == VAR_CONSEC || g->variant == VAR_DIAGCONSEC || g->edge_kind ||
+        if (g->variant == VAR_EVENODD || g->variant == VAR_CONSEC || g->variant == VAR_DIAGCONSEC ||
+                (g->edge_kind && g->variant != VAR_ANTIXV) ||   /* (Anti-XV: a fixed board, no marks to keep) */
                 g->variant == VAR_PRIME || g->variant == VAR_CIRCLES || g->variant == VAR_HILO) {
             sudoku_marks_text(g, marks, 82);
         }
@@ -1121,18 +1123,18 @@ bool sudoku_quads_text(const sudoku_geom_t *g, char *buf, int len)
 }
 
 /**
- * @brief Difference Dots, Product Dots: a board from its dots as text (sudoku_geom_diff_text()'s form)
- * @param[in] variant  VAR_DIFF or VAR_PRODDOT
+ * @brief Difference Dots, Product Dots, Ratio Dots: a board from its dots as text (sudoku_geom_diff_text()'s form)
+ * @param[in] variant  VAR_DIFF, VAR_PRODDOT or VAR_RATIO
  * @param[in] text  the dots
  * @param[out] out  gets the board
  * @return false if the text isn't one
  */
 static bool dots_text(int variant, const char *text, sudoku_geom_t *out)
 {
-    const bool prod = variant == VAR_PRODDOT;
+    const bool prod = variant == VAR_PRODDOT, ratio = variant == VAR_RATIO;
     *out = *sudoku_geom(VAR_CLASSIC);
     out->variant = (uint8_t)variant;
-    out->edge_kind = prod ? EDGE_PROD : EDGE_DIFF;
+    out->edge_kind = prod ? EDGE_PROD : ratio ? EDGE_RATIO : EDGE_DIFF;
     const char *p = text;
     while (p && *p) {
         char *end;
@@ -1143,7 +1145,8 @@ static bool dots_text(int variant, const char *text, sudoku_geom_t *out)
         const bool down = end[1] == 'd';
         p = end + 3;
         const long m = strtol(p, &end, 10);
-        if (end == p || (prod ? !is_sudoku_dot_product((int)m) : m < 1 || m > 8) || (down ? c > 71 : c % 9 == 8)) {
+        if (end == p || (prod ? !is_sudoku_dot_product((int)m) : ratio ? m < 2 || m > 9 : m < 1 || m > 8) ||
+                (down ? c > 71 : c % 9 == 8)) {
             return false;
         }
         const int r = EDGE_RIGHT(out->edge[c]), d = EDGE_DOWN(out->edge[c]);
@@ -1166,6 +1169,9 @@ bool sudoku_geom_diff_text(const char *text, sudoku_geom_t *out) { return dots_t
 
 /* (documented in generator.h) */
 bool sudoku_geom_prod_text(const char *text, sudoku_geom_t *out) { return dots_text(VAR_PRODDOT, text, out); }
+
+/* (documented in generator.h) */
+bool sudoku_geom_ratio_text(const char *text, sudoku_geom_t *out) { return dots_text(VAR_RATIO, text, out); }
 
 /* (documented in generator.h) */
 bool sudoku_diff_text(const sudoku_geom_t *g, char *buf, int len)

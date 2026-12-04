@@ -49,7 +49,7 @@ static void unit_name(const sudoku_geom_t *geo, int u, char *buf, size_t n)
 static const char *units_word(const sudoku_geom_t *geo)
 {
     if (geo->diag) {
-        return "row, column, box or diagonal";
+        return is_jigsaw_variant(geo->variant) ? "row, column, region or diagonal" : "row, column, box or diagonal";
     }
     if (geo->windows) {
         return "row, column, box or window";
@@ -606,14 +606,20 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
                 mark[c + 9] = 1;
             }
             int ek = geo->edge_kind;
-            snprintf(tech, sizeof(tech), "%s around row %d, column %d%s leave it only %s. ",
-                     ek == EDGE_KROPKI ? "The dots" : ek == EDGE_DIFF ? "The difference dots" :
-                     ek == EDGE_PROD ? "The product dots" : ek == EDGE_XV ? "The X and V marks" :
-                     ek == EDGE_FORT ? "The grey cells (bigger than their white neighbours)" :
-                     ek == EDGE_MINMAX ? "The maxima and minima (bigger or smaller than each neighbour)" : "The signs",
-                     c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT || ek == EDGE_MINMAX ||
-                     ek == EDGE_PROD ? "" : " (and where there are none)",
-                     digs);
+            if (geo->variant == VAR_ANTIXV) {       /* (no marks at all) */
+                snprintf(tech, sizeof(tech), "No two side-by-side cells add up to 5 or 10, so the neighbours of row %d, "
+                         "column %d leave it only %s. ", c / 9 + 1, c % 9 + 1, digs);
+            } else {
+                snprintf(tech, sizeof(tech), "%s around row %d, column %d%s leave it only %s. ",
+                         ek == EDGE_KROPKI ? "The dots" : ek == EDGE_DIFF ? "The difference dots" :
+                         ek == EDGE_PROD ? "The product dots" : ek == EDGE_RATIO ? "The ratio dots" :
+                         ek == EDGE_XV ? "The X and V marks" :
+                         ek == EDGE_FORT ? "The grey cells (bigger than their white neighbours)" :
+                         ek == EDGE_MINMAX ? "The maxima and minima (bigger or smaller than each neighbour)" : "The signs",
+                         c / 9 + 1, c % 9 + 1, ek == EDGE_GT || ek == EDGE_FORT || ek == EDGE_MINMAX ||
+                         ek == EDGE_PROD || ek == EDGE_RATIO ? "" : " (and where there are none)",
+                         digs);
+            }
         }
     } else if (t->kind == TECH_CAGE) {              /* Killer: the cage's cells */
         int k = t->unit;

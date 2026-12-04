@@ -487,6 +487,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_JIG7:
     case VAR_JIG8:
     case VAR_TORUS:
+    case VAR_JIGX:
         for (int i = 0; i < 81; i++) {
             regions[i] = (char)('0' + g->region[i]);
         }
@@ -504,6 +505,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
         break;
     case VAR_DIFF:
     case VAR_PRODDOT:
+    case VAR_RATIO:
         sudoku_diff_text(g, cages, len);
         break;
     case VAR_MATHRAX:
@@ -628,8 +630,10 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
                 }
             }
             printf(", \"rule\": \"%s\", \"with\": %d, \"mark\": %d, \"cell_first\": %s",
-                   why == FIT_CONSEC ? "consec" : G->edge_kind == EDGE_KROPKI ? "kropki" : G->edge_kind == EDGE_XV ? "xv" :
+                   why == FIT_CONSEC ? "consec" : G->variant == VAR_ANTIXV ? "antixv" :
+                   G->edge_kind == EDGE_KROPKI ? "kropki" : G->edge_kind == EDGE_XV ? "xv" :
                    G->edge_kind == EDGE_DIFF ? "diff" : G->edge_kind == EDGE_PROD ? "pdot" :
+                   G->edge_kind == EDGE_RATIO ? "ratio" :
                    G->edge_kind == EDGE_FORT ? "fortress" : G->edge_kind == EDGE_MINMAX ? "minmax" : "gt",
                    o, m, first ? "false" : "true");
             return;

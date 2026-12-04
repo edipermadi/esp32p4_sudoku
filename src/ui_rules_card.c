@@ -12,12 +12,13 @@ static void rules_show(int variant);
 /* ------------------------------------------------------------- the rules card */
 /** @brief cell size: a whole 9x9 board (Asterisk) smaller, so the dialog fits; Product Dots' larger, so its
  *  two-digit dots leave the digits beside them clear */
-#define RULES_PIC_CS(p) ((p)->h > 6 ? 28 : (p)->edge_kind == EDGE_PROD ? 52 : 40)
+#define RULES_PIC_CS(p) ((p)->h > 6 ? 28 : (p)->edge_kind == EDGE_PROD || (p)->edge_kind == EDGE_RATIO ? 52 : 40)
 
 static const uint8_t PIC_KROPKI[] = {0, MARK_WHITE, 1, MARK_BLACK, 0xFF};   /**< 3 4 8 2 */
 static const uint8_t PIC_MINMAX[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_MORE, 3, MARK_LESS, 0xFF};   /**< 4 < 8 > 6 > 1 < 5 */
 static const uint8_t PIC_DIFF[] = {0, 5, 2, 1, 0xFF};      /**< 3 8 2 1: 5 apart, none (not 1 apart), a plain dot */
 static const uint8_t PIC_PDOT[] = {0, 12, 2, 14, 0xFF};    /**< 3 4 7 2: 3 x 4 = 12, none, 7 x 2 = 14 */
+static const uint8_t PIC_RATIO[] = {0, 2, 2, 5, 0xFF};     /**< 3 6 5 1: 6 = 2 x 3, none, 5 = 5 x 1 */
 static const uint8_t PIC_XV[] = {0, MARK_V, 1, MARK_X, 0xFF};               /**< 2 3 7 9 */
 static const uint8_t PIC_GT[] = {0, MARK_LESS, 1, MARK_MORE, 2, MARK_LESS, 0xFF};   /**< 2 < 5 > 4 < 9 */
 static const uint8_t PIC_BARS[] = {0, 1, 0xFF};    /**< 4|5: a bar; 5 3 and 3 7: none */
@@ -77,6 +78,10 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
         5, 5, 0, 0, "....." "....." "....." "....." ".....", NULL, "aabbb" "aabbc" "adccc" "ddcee" "dddee",
         NULL, NULL, NULL, NULL, NULL, -1
     },
+    [VAR_JIGX] = {
+        .w = 5, .h = 5, .digits = "1...." ".2..." "..3.." "...4." "....5", .tint = "1000101010001000101010001",
+        .regions = "aabbb" "aabbc" "adccc" "ddcee" "dddee", .left_clue = -1
+    },
     [VAR_TORUS] = {
         .w = 5, .h = 5, .digits = ".1..." "....." "....." "2...." "34..5", .tint = "01000" "00000" "00000" "10000" "11001",
         .regions = "edeee" "bbaaa" "bbaca" "dbccc" "ddecd", .left_clue = -1, .torus = true
@@ -109,6 +114,8 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     },
     [VAR_KROPKI] = {4, 1, 0, 0, "3482", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_KROPKI, PIC_KROPKI},
     [VAR_DIFF] = {.w = 4, .h = 1, .digits = "3821", .left_clue = -1, .edge_kind = EDGE_DIFF, .edges = PIC_DIFF},
+    [VAR_RATIO] = {.w = 4, .h = 1, .digits = "3651", .left_clue = -1, .edge_kind = EDGE_RATIO, .edges = PIC_RATIO},
+    [VAR_ANTIXV] = {.w = 4, .h = 1, .digits = "4718", .left_clue = -1},
     [VAR_PRODDOT] = {.w = 4, .h = 1, .digits = "3472", .left_clue = -1, .edge_kind = EDGE_PROD, .edges = PIC_PDOT},
     [VAR_XV] = {4, 1, 0, 0, "2379", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_XV, PIC_XV},
     [VAR_GT] = {4, 1, 0, 0, "2549", NULL, NULL, NULL, NULL, NULL, NULL, NULL, -1, EDGE_GT, PIC_GT},
@@ -237,6 +244,8 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_HYPER] = "Classic rules, and the four tinted 3x3 windows also hold 1 to 9, each once.",
     [VAR_JIGSAW] = "Classic rules, but the boxes are irregular regions of nine cells, outlined with thick lines. "
     "Every region holds 1 to 9, each once.",
+    [VAR_JIGX] = "Jigsaw rules, and the two long diagonals (tinted) also hold 1 to 9, each once: every row, column, "
+    "irregular region and diagonal has each digit once. Every puzzle has its own regions.",
     [VAR_TORUS] = "Jigsaw rules, but the board wraps around: a region may run off one edge and carry on at the other "
     "side, as the tinted one does here. The frame stays pale where a region crosses it and is dark where one ends. "
     "Every row, column and region holds 1 to 9, each once.",
@@ -251,6 +260,10 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     "ring a high one (6 to 9). A 5 is never on a mark.",
     [VAR_KLINE] = "Classic rules, and along each magenta line, neighbours are 1 apart or one is double the other: "
     "3 6 7 8 4. Digits may repeat along a line where the rules allow.",
+    [VAR_RATIO] = "Classic rules, and a black dot with a number N between two cells means one digit is N times the "
+    "other: 6 = 2 x 3, 5 = 5 x 1. Not every such pair has its dot: no dot, as between 6 and 5, says nothing.",
+    [VAR_ANTIXV] = "Classic rules, and two side-by-side cells never add up to 5 or 10: 4 7 1 8 is fine, but no 4 or 9 "
+    "could stand next to the 1, and no 5 next to another 5. Nothing is drawn.",
     [VAR_PRODDOT] = "Classic rules, and a dot between two cells holds their digits multiplied: 3 x 4 = 12, "
     "7 x 2 = 14. Not every pair has its dot: no dot says nothing.",
     [VAR_DIFF] = "Classic rules, and a dot between two cells says how far apart their digits are: 3 and 8 are 5 apart; "

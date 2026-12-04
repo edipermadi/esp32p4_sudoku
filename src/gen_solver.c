@@ -58,7 +58,8 @@ uint16_t gen_edge_allow(const sudoku_geom_t *G, int i, const uint8_t *v, const u
                        nb[2] >= 0 ? EDGE_DOWN(G->edge[i - 9]) : 0, EDGE_DOWN(G->edge[i])
                       };
     for (int j = 0; j < 4; j++) {
-        if (nb[j] < 0 || ((k == EDGE_GT || k == EDGE_FORT || k == EDGE_MINMAX || k == EDGE_PROD) && !mk[j])) {
+        if (nb[j] < 0 || ((k == EDGE_GT || k == EDGE_FORT || k == EDGE_MINMAX || k == EDGE_PROD ||
+                           k == EDGE_RATIO) && !mk[j])) {
             continue;
         }
         bool before = j == 0 || j == 2;             /* the neighbour is left of / above i */

@@ -65,7 +65,7 @@ static bool is_mark_variant(int variant)
     return variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_GT || variant == VAR_CONSEC ||
            variant == VAR_EVENODD || variant == VAR_FORTRESS || variant == VAR_DIAGCONSEC || variant == VAR_PRIME ||
            variant == VAR_CIRCLES || variant == VAR_HILO || variant == VAR_DIFF || variant == VAR_MINMAX ||
-           variant == VAR_PRODDOT;
+           variant == VAR_PRODDOT || variant == VAR_RATIO;
 }
 
 /**
@@ -128,6 +128,7 @@ uint8_t canon_symmetries(int variant)
     case VAR_JIG6:
     case VAR_JIG8:
     case VAR_TORUS:
+    case VAR_JIGX:                      /* (diagonals onto diagonals) */
     case VAR_KILLER:                    /* (its cages turned too; and these two's) */
     case VAR_SUMLESS:
     case VAR_REGIONS:
@@ -152,6 +153,7 @@ uint8_t canon_symmetries(int variant)
     case VAR_ANTIDIAG:
     case VAR_PSYM:                      /* (mirrored through the centre stays mirrored through it) */
     case VAR_NONCONSEC:
+    case VAR_ANTIXV:
     case VAR_DIAGNC:
     case VAR_MAGIC:                     /* (the centre box turns onto itself) */
     case VAR_QUADRO:                    /* (2x2 blocks onto 2x2 blocks) */
@@ -181,6 +183,8 @@ int canon_digits(int variant)
         return CANON_PARITY;
     case VAR_AQ9:
         return CANON_FIX9;
+    case VAR_ANTIXV:
+        return CANON_ASIS;
     default:
         return CANON_ANY;
     }
@@ -379,7 +383,7 @@ uint64_t canon_hash_geom(const sudoku_geom_t *G, const uint8_t givens[81])
          * and its corner marks down-right and down-left (Diagonal Consecutive) */
         uint8_t best[81 * 6], cur[81 * 6];
         const size_t len = variant == VAR_KROPKI || variant == VAR_XV || variant == VAR_DIFF ||
-                           variant == VAR_PRODDOT ? 81 * 3 : 81 * 6;
+                           variant == VAR_PRODDOT || variant == VAR_RATIO ? 81 * 3 : 81 * 6;
         for (int t = 0; t < 8; t++) {
             if (!(sym >> t & 1)) {
                 continue;
@@ -672,6 +676,8 @@ uint64_t canon_hash(int variant, const uint8_t givens[81])
                 const int d = givens[canon_cell(t, n, k / n * 9 + k % n)];
                 if (!d) {
                     cur[k] = 0;
+                } else if (mode == CANON_ASIS) {
+                    cur[k] = (uint8_t)d;
                 } else if (mode == CANON_FLIP) {
                     cur[k] = (uint8_t)(flip ? 10 - d : d);
                 } else if (mode == CANON_159) {

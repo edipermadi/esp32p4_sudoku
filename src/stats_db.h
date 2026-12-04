@@ -197,6 +197,9 @@ typedef enum {
     KIND_MIRACLE,                        /**< Miracle */
     KIND_SAMEDIFF,                       /**< Same Difference Lines */
     KIND_PRODDOT,                        /**< Product Dots */
+    KIND_ANTIXV,                         /**< Anti-XV */
+    KIND_JIGX,                           /**< Jigsaw X */
+    KIND_RATIO,                          /**< Ratio Dots */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**

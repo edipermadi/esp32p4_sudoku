@@ -33,15 +33,18 @@ extern "C" {
  * - 159 Sudoku: no quarter turns, and every digit d to 10 - d exactly when the columns are mirrored (its
  *   columns 1, 5 and 9 hold column numbers);
  * - Quadro: odd digits renumbered among the odd, even ones among the even;
- * - Anti-Queen 9s: 9 kept, the rest any way.
+ * - Anti-Queen 9s: 9 kept, the rest any way;
+ * - Anti-XV: digits as they are (sums of 5 and 10 tie them).
  *
  * With their layout turned with the givens (canon_hash_geom(); digits as they are but where said):
- * - Jigsaw, Jigsaw 5x5, 6x6, 7x7, 8x8: its regions, relabelled in reading order (digits any way);
+ * - Jigsaw, Jigsaw 5x5, 6x6, 7x7, 8x8, Toroidal Sudoku, Jigsaw X: its regions, relabelled in reading order (digits
+ *   any way);
  * - Killer, Product Killer, Calcudoku Killer: their cages relabelled in reading order, with their sums or products
  *   (Calcudoku's: each cage's operation and number); Sumless
  *   Killer, Extra Regions: their cages or shaded regions (digits any way);
  * - the marks: Kropki, XV, Consecutive (between side-by-side cells), Greater-Than (its signs turned round with
- *   their cells), Even-Odd, Fortress, Prime Sudoku, Count Circles (on cells), Diagonal Consecutive (at corners), Product Dots;
+ *   their cells), Even-Odd, Fortress, Prime Sudoku, Count Circles (on cells), Diagonal Consecutive (at corners), Product Dots,
+ *   Ratio Dots;
  * - Quadruple, Mathrax: their circles moved with their four cells, sorted;
  * - the 22 line variants: their lines sorted, each from its start where its way matters (a bulb, a circle, a
  *   pill), else whichever way round is smaller; Pill Arrows only as it is or mirrored about the main diagonal
@@ -76,13 +79,14 @@ enum {
     CANON_159,                          /**< as they are, or every digit d to 10 - d where the columns are mirrored
                                          *   (159 Sudoku: its digits in columns 1, 5 and 9 are column numbers) */
     CANON_PARITY,                       /**< odd to odd, even to even, each in reading order (Quadro) */
-    CANON_FIX9                          /**< 9 as it is, the rest any way (Anti-Queen 9s) */
+    CANON_FIX9,                         /**< 9 as it is, the rest any way (Anti-Queen 9s) */
+    CANON_ASIS                          /**< as they are (Anti-XV) */
 };
 
 /**
  * @brief How a variant's puzzles are renumbered for the hash.
  * @param[in] variant  sudoku_variant_t
- * @return CANON_ANY, CANON_PAIRS, CANON_FLIP, CANON_FLATMATES, CANON_159, CANON_PARITY or CANON_FIX9
+ * @return CANON_ANY, CANON_PAIRS, CANON_FLIP, CANON_FLATMATES, CANON_159, CANON_PARITY, CANON_FIX9 or CANON_ASIS
  */
 int canon_digits(int variant);
 

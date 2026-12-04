@@ -644,6 +644,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_JIG7:
     case VAR_JIG8:
     case VAR_TORUS:
+    case VAR_JIGX:
         for (int i = 0; i < 81; i++) {
             regions[i] = (char)('0' + g->region[i]);
         }
@@ -661,6 +662,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
         break;
     case VAR_DIFF:
     case VAR_PRODDOT:
+    case VAR_RATIO:
         sudoku_diff_text(g, cages, len);
         break;
     case VAR_MATHRAX:
@@ -844,7 +846,7 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
     const int v = b->variant;
     if (v == VAR_KROPKI || v == VAR_XV || v == VAR_GT || v == VAR_CONSEC || v == VAR_EVENODD || v == VAR_FORTRESS ||
             v == VAR_DIAGCONSEC || v == VAR_PRIME || v == VAR_CIRCLES || v == VAR_HILO || v == VAR_DIFF || v == VAR_MINMAX ||
-            v == VAR_PRODDOT) {
+            v == VAR_PRODDOT || v == VAR_RATIO) {
         memset(tg.parity, 0, 81);
         memset(tg.consec, 0, 81);
         memset(tg.edge, 0, sizeof(tg.edge));
@@ -1012,8 +1014,8 @@ static void test_canon(void)
             for (int d = 1; d <= g->n; d++) {
                 perm[d] = (uint8_t)d;
             }
-            /* any: every digit shuffled; Pairs: the four pairs (Flip and Flatmates: below) */
-            for (int d = mode == CANON_ANY ? g->n : 4; mode != CANON_FLATMATES && d > 1; d--) {
+            /* any: every digit shuffled; Pairs: the four pairs (Flip and Flatmates: below; As is: none) */
+            for (int d = mode == CANON_ANY ? g->n : 4; mode != CANON_FLATMATES && mode != CANON_ASIS && d > 1; d--) {
                 rng = rng * 1103515245u + 12345u;
                 const int j = 1 + (int)(rng >> 16) % d;
                 const uint8_t x = perm[d];
@@ -2211,6 +2213,63 @@ static void test_samediff_pdot(void)
     v[40] = 5;
     CHECK(sudoku_fits_why(m, v, 41, 4) == FIT_CONSEC && sudoku_fits_why(m, v, 51, 5) == FIT_XPEER &&
           sudoku_fits_why(m, v, 23, 5) == FIT_XPEER && is_sudoku_fits(m, v, 41, 7));
+}
+
+/* Anti-XV: what a neighbour leaves a cell (no sum of 5 or 10), the conflicts, a fixed board with no marks to keep;
+ * Jigsaw X: a region map with both diagonals as units, read back from its text; Ratio Dots: the text read back (a
+ * ratio outside 2-9 refused), what a dot leaves its neighbour (no dot: nothing), the conflicts */
+static void test_antixv_jigx_ratio(void)
+{
+    const sudoku_geom_t *ax = sudoku_geom(VAR_ANTIXV);
+    uint8_t v[81] = {0};
+    bool out[81];
+    CHECK(ax->edge_kind == EDGE_XV && ax->variant == VAR_ANTIXV && strcmp(variant_name(VAR_ANTIXV), "Anti-XV") == 0);
+    v[40] = 1;                                      /* a 1: no 4 or 9 beside it */
+    CHECK(gen_edge_allow(ax, 41, v, NULL) == (0x3FE & ~(1u << 4) & ~(1u << 9)));
+    CHECK(sudoku_fits_why(ax, v, 31, 4) == FIT_EDGE && is_sudoku_fits(ax, v, 50, 7));
+    v[41] = 9;
+    CHECK(game_conflicts(ax, v, out) > 0 && out[40] && out[41]);
+    v[41] = 7;
+    CHECK(game_conflicts(ax, v, out) == 0);
+    char regions[82], cages[64], marks[82], thermos[64];
+    sudoku_layout_texts(ax, cages, sizeof(cages), marks, thermos, sizeof(thermos));
+    CHECK(!cages[0] && !marks[0] && !thermos[0]);   /* (nothing beyond the givens) */
+    CHECK(canon_digits(VAR_ANTIXV) == CANON_ASIS && canon_symmetries(VAR_ANTIXV) == 0xFF);
+
+    static sudoku_geom_t b;
+    uint8_t map[81];
+    for (int c = 0; c < 81; c++) {
+        map[c] = (uint8_t)(c / 27 * 3 + c % 9 / 3);  /* (the boxes: X-Sudoku as a Jigsaw X) */
+    }
+    CHECK(sudoku_geom_jigsaw_of(VAR_JIGX, map, &b) && b.variant == VAR_JIGX && b.diag && is_jigsaw_variant(VAR_JIGX));
+    CHECK(b.npeers[40] == sudoku_geom(VAR_X)->npeers[40] && is_sudoku_geom_on_diag(&b, 80) &&
+          !is_sudoku_geom_on_diag(&b, 1));
+    for (int c = 0; c < 81; c++) {
+        regions[c] = (char)('0' + map[c]);
+    }
+    regions[81] = 0;
+    sdx_puzzle_t p = {.variant = VAR_JIGX, .regions = regions, .cages = "", .marks = "", .thermos = ""};
+    static sudoku_geom_t back;
+    CHECK(sdx_geom(&p, &back) && back.variant == VAR_JIGX && back.diag);
+
+    char buf[64];
+    CHECK(sudoku_geom_ratio_text("0:r:2;9:d:7", &b) && b.edge_kind == EDGE_RATIO && EDGE_RIGHT(b.edge[0]) == 2 &&
+          EDGE_DOWN(b.edge[9]) == 7);
+    CHECK(sudoku_diff_text(&b, buf, sizeof(buf)) && !strcmp(buf, "0:r:2;9:d:7"));
+    CHECK(!sudoku_geom_ratio_text("0:r:1", &b) && !sudoku_geom_ratio_text("0:r:10", &b) &&
+          !sudoku_geom_ratio_text("8:r:2", &b));
+    CHECK(sudoku_geom_ratio_text("0:r:2;9:d:7", &b));
+    memset(v, 0, sizeof(v));
+    v[0] = 3;                                       /* 3 and 6 (2 x 3); 1.5 isn't a digit */
+    CHECK(gen_edge_allow(&b, 1, v, NULL) == 1u << 6 && sudoku_fits_why(&b, v, 1, 5) == FIT_EDGE);
+    CHECK(gen_edge_allow(&b, 2, v, NULL) == 0x3FE);   /* (no dot: nothing said) */
+    v[9] = 7;
+    CHECK(gen_edge_allow(&b, 18, v, NULL) == 1u << 1);
+    v[1] = 6;
+    v[18] = 1;
+    CHECK(game_conflicts(&b, v, out) == 0);
+    v[1] = 4;
+    CHECK(game_conflicts(&b, v, out) > 0 && out[0] && out[1]);
 }
 
 /* Battenburg: its text read back (and refused with a mark on the last row or column), what a marked and an unmarked
@@ -4375,7 +4434,8 @@ int main(int argc, char **argv)
         {"Point Symmetry and Before Nine", test_psym_b9}, {"Quadro and Anti-Queen 9s", test_quadro_aq9},
         {"Next to Nine and Clone Sudoku", test_n9_clone},
         {"Search Nine", test_s9},       {"Battlefield", test_bf},
-        {"Sequence Lines", test_seq}, {"Same Difference and Product Dots", test_samediff_pdot},  {"Battenburg", test_batten},
+        {"Sequence Lines", test_seq}, {"Same Difference and Product Dots", test_samediff_pdot},
+        {"Anti-XV, Jigsaw X and Ratio Dots", test_antixv_jigx_ratio},  {"Battenburg", test_batten},
         {"Jigsaw 6x6, 7x7, 8x8", test_jig7}, {"Calcudoku Killer", test_calc},     {"hint words", test_hint_words},
         {"share", test_share},               {"daily puzzle", test_daily},
         {"undo history", test_history},      {"import parsing", test_import_parse},

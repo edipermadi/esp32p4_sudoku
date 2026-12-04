@@ -36,6 +36,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_JIG7:
     case VAR_JIG8:
     case VAR_TORUS:
+    case VAR_JIGX:
         for (int i = 0; i < 81; i++) {
             extra[i] = (char)('0' + G->region[i]);
         }
@@ -54,6 +55,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
         break;
     case VAR_DIFF:
     case VAR_PRODDOT:
+    case VAR_RATIO:
         key = sudoku_diff_text(G, extra, sizeof(extra)) ? "dots" : NULL;
         break;
     case VAR_MATHRAX:
@@ -170,6 +172,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_JIG7:
     case VAR_JIG8:
     case VAR_TORUS:
+    case VAR_JIGX:
         for (int i = 0; i < 81; i++) {
             regions[i] = (char)('0' + G->region[i]);
         }
@@ -186,6 +189,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
         break;
     case VAR_DIFF:
     case VAR_PRODDOT:
+    case VAR_RATIO:
         if (sudoku_diff_text(G, extra, sizeof(extra))) {
             cages = extra;
         }

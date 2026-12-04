@@ -67,7 +67,8 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "prime-sudoku": "Prime", "count-circles": "Count", "kropki-lines": "Kropki L",
          "difference-dots": "Difference", "high-low": "High", "toroidal-sudoku": "Toroidal",
          "local-min-max": "Local", "miracle": "Miracle", "same-difference-lines": "Same",
-         "product-dots": "Product D"}
+         "product-dots": "Product D", "anti-xv": "Anti-XV", "jigsaw-x": "Jigsaw X",
+         "ratio-dots": "Ratio"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -199,6 +200,15 @@ def rule_words(d, vals, c, v, r):
             return "a dot with %d joins it to the %d in %s: it's %d (%d x %d = %d)" % (
                 r["mark"], w, at, r["mark"] // w, w, r["mark"] // w, r["mark"])
         return "a dot with %d joins it to the %d in %s, and no other digit times %d makes %d" % (r["mark"], w, at, w, r["mark"])
+    if rule == "antixv":                                    # Anti-XV: no neighbours making 5 or 10
+        return "it's beside the %d in %s, and %d + %d = %d" % (w, at, w, v, w + v)
+    if rule == "ratio":                                     # Ratio Dots: one N times the other (no dot: nothing)
+        m = r["mark"]
+        other = [x for x in (w * m, w // m if w % m == 0 else 0) if 1 <= x <= 9]
+        if other:
+            return "a dot with %d joins it to the %d in %s: it's %s" % (m, w, at, listing(map(str, other), "or"))
+        return "a dot with %d joins it to the %d in %s, and no digit is %d times %d or %d times smaller" % (
+            m, w, at, m, w, m)
     if rule == "xv":
         if r["mark"] == 1:
             return "a V joins it to the %d in %s: it's %d" % (w, at, 5 - w)
@@ -1332,7 +1342,11 @@ def make_drawer(d, fonts):
                 m = (d["edge"][c] & 255) if side == RIGHT else (d["edge"][c] >> 8 & 255)
                 if not m or not d["edge_kind"] or d["edge_kind"] == 4:   # (Fortress: the grey cells, no marks)
                     continue
-                if d["edge_kind"] == 7:                     # Product Dots: a white dot, its product in it
+                if d["edge_kind"] == 8:                     # Ratio Dots: a black dot, its ratio in it in white
+                    rr = 9
+                    g.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(43, 47, 54), outline=(255, 255, 255), width=1)
+                    g.text((cx, cy + 1), str(m), font=tiny, fill=(255, 255, 255), anchor="mm")
+                elif d["edge_kind"] == 7:                   # Product Dots: a white dot, its product in it
                     rr = 11 if m > 9 else 9
                     g.ellipse([cx - rr, cy - rr, cx + rr, cy + rr], fill=(255, 255, 255), outline=(43, 47, 54), width=2)
                     g.text((cx, cy + 1), str(m), font=tiny, fill=(43, 47, 54), anchor="mm")
