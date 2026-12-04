@@ -1741,6 +1741,11 @@ lv_timer_t *saver_timer_create(lv_timer_cb_t cb, uint32_t ms);
 /** @brief In a saver's tick: the working out is done, painting starts (for perf's calc / draw split). */
 void saver_perf_mark(void);
 /**
+ * @brief A picture the painter painted was swapped in (ui_saver_pic.c), counted in the measurement.
+ * @param[in] us  its painting took, us
+ */
+void saver_perf_painted(uint32_t us);
+/**
  * @brief Time spent flushing the picture (ui_saver_pic.c), added to the tick being timed.
  * @param[in] us  how long, us
  */
@@ -1786,6 +1791,24 @@ uint16_t *saver_pic_back(void);
  * @return the new second picture to paint, or NULL if there is none
  */
 uint16_t *saver_pic_swap(void);
+/**
+ * @brief Paints a whole picture, in the painter's task (saver_painter_start()).
+ * @param[out] px  the picture to paint (SCR_W x SCR_W, SCR_W a row): all of it
+ * @return true: painted (it's swapped in), false: nothing new yet (asked again a little later)
+ */
+typedef bool (*saver_paint_cb_t)(uint16_t *px);
+/**
+ * @brief The painter, for savers that paint the whole picture each frame: a task paints the second picture
+ *        (saver_pic_back()) while the first shows, a timer swaps them; after saver_pic_start(). One at a time.
+ * @param[in] paint  the painting (in the task: nothing of LVGL's)
+ * @param[in] core  the core its task runs on (LVGL's, 1, is free while LVGL waits for the PPA and between frames)
+ * @param[in] name  the task's name
+ * @param[in] stack  its stack, bytes
+ * @return false if there was no memory for the second picture or the task
+ */
+bool saver_painter_start(saver_paint_cb_t paint, int core, const char *name, uint32_t stack);
+/** @brief The painter stops (its task finished first); before saver_pic_stop(). Nothing if there's none. */
+void saver_painter_stop(void);
 /**
  * @brief A colour between two (for the savers' fades).
  * @param[in] a  from, 0xRRGGBB

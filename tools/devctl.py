@@ -787,7 +787,12 @@ def run(board, words):
         board.ser.write((" ".join(words) + "\n").encode())
         line = board.wait_for("PERF", ms / 1000 + 20, fail="ERR")
         print(line)
-        board.wait_for("OK perf", 10, fail="ERR")
+        while True:                                 # (a painter's saver: a second line, its pictures)
+            line = board.readline(10)
+            if line is None or line.startswith("OK perf"):
+                break
+            if line.startswith("PERF") or line.startswith("ERR"):
+                print(line)
     elif cmd == "genbench":
         board.ser.write((" ".join(words) + "\n").encode())
         while True:                                 # minutes for "all": no overall limit

@@ -86,6 +86,8 @@ typedef struct {
     uint32_t refreshes;                   /**< LVGL's screen refreshes */
     uint64_t refresh_us;                  /**< their time, us (rendering the changed areas onto the panel) */
     uint32_t refresh_max_us;              /**< the longest, us */
+    uint32_t painted;                     /**< pictures the painter swapped in (saver_painter_start(); 0: none) */
+    uint64_t paint_us;                    /**< their painting's time, us (in the painter's task) */
     uint32_t ms;                          /**< how long it measured, ms */
     int saver;                            /**< the screen saver showing (store_saver_t), or -1: none or dark */
 } sudoku_ui_perf_t;

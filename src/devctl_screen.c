@@ -159,6 +159,11 @@ void devctl_perf(int n, const int *a)
                   (unsigned)(p.frames * 10000u / t % 10), avg_us(p.tick_us, p.frames), avg_us(p.calc_us, p.frames),
                   avg_us(p.draw_us, p.frames), avg_us(p.flush_us, p.frames), (unsigned)p.tick_max_us,
                   (unsigned)p.refreshes, avg_us(p.refresh_us, p.refreshes), (unsigned)p.refresh_max_us, busy);
+    if (p.painted) {                                /* (a painter's saver: the pictures it swapped in) */
+        serial_printf("PERF painted %u pictures, %u.%u fps; painting avg %u us\n", (unsigned)p.painted,
+                      (unsigned)(p.painted * 1000u / t), (unsigned)(p.painted * 10000u / t % 10),
+                      avg_us(p.paint_us, p.painted));
+    }
 }
 
 /* (documented in devctl_internal.h) */

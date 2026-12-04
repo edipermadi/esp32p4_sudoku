@@ -92,6 +92,15 @@ void saver_perf_flush_add(uint32_t us)
 }
 
 /* (documented in ui_internal.h) */
+void saver_perf_painted(uint32_t us)
+{
+    if (pf_on) {
+        pf.painted++;
+        pf.paint_us += us;
+    }
+}
+
+/* (documented in ui_internal.h) */
 bool is_saver_perf_on(void) { return pf_on; }
 
 /** @brief Starts a measurement: the sums cleared, ticks and refreshes timed from now. */

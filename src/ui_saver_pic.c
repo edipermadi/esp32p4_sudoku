@@ -8,6 +8,10 @@
  * The pen cuts the screen into PEN_TILES_X x PEN_TILES_Y tiles (30, within LVGL's 32 areas); a frame
  * (saver_pen_begin() .. saver_pen_end()) redraws in each tile just the box its changed pixels fill, so
  * drawing bunched in one place redraws little.
+ *
+ * The painter (saver_painter_start()) is for savers that paint the whole picture each frame: a task paints the
+ * second picture (saver_pic_back()) while LVGL shows the first, then a timer swaps them (saver_pic_swap()), so
+ * painting and redrawing overlap instead of adding up.
  */
 #include "ui_internal.h"
 #include "esp_cache.h"
@@ -28,6 +32,19 @@ static uint16_t *pc_back;                 /**< a second picture, painted while t
 static lv_image_dsc_t pc_back_dsc;        /**< pc_back as an image (each its own: LVGL sees a new source) */
 static lv_obj_t *pc_img;                  /**< the image on the saver's cover */
 static void widen(int t, int x0, int y0, int x1, int y1);
+
+#define PT_TICK_MS      10                      /**< the painter's timer looks for a finished picture each, ms */
+#define PT_WAIT_MS      100                     /**< its task waits at most this for a swap, ms (then looks again) */
+#define PT_IDLE_MS      5                       /**< and this when it had nothing new to paint, ms */
+
+static saver_paint_cb_t pt_paint;         /**< the painter's painting (NULL: no painter) */
+static TaskHandle_t pt_task;              /**< its task */
+static lv_timer_t *pt_timer;              /**< its timer (swaps a finished picture in) */
+static uint16_t *pt_back;                 /**< the picture it paints: the task's while !pt_ready */
+static volatile bool pt_ready;            /**< pt_back is painted, waiting to be swapped in */
+static volatile bool pt_quit;             /**< the task should stop */
+static volatile bool pt_gone;             /**< the task has stopped */
+static volatile uint32_t pt_paint_us;     /**< the last picture's painting took, us (for devctl's perf) */
 
 static int pc_box[PEN_TILES][4];          /**< each tile's changed box this frame: x0, y0, x1, y1 (x1 < 0: none) */
 
@@ -262,4 +279,83 @@ uint16_t *saver_pic_swap(void)
                      : (const void *)&pc_dsc);
     lv_obj_invalidate(pc_img);
     return pc_back;
+}
+
+/**
+ * @brief The painter's task: a picture painted (if there's something new), flushed from the cache, handed over;
+ *        then it waits for the timer to swap it in and hand back the other.
+ * @param[in] arg  unused
+ */
+static void painter_task(void *arg)
+{
+    (void)arg;
+    while (!pt_quit) {
+        if (__atomic_load_n(&pt_ready, __ATOMIC_ACQUIRE)) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(PT_WAIT_MS));   /* (the timer swaps, then wakes it) */
+            continue;
+        }
+        const int64_t t0 = esp_timer_get_time();
+        if (!pt_paint(pt_back)) {
+            vTaskDelay(pdMS_TO_TICKS(PT_IDLE_MS));
+            continue;
+        }
+        esp_cache_msync(pt_back, PIC_BYTES, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+        pt_paint_us = (uint32_t)(esp_timer_get_time() - t0);
+        __atomic_store_n(&pt_ready, true, __ATOMIC_RELEASE);
+        vTaskDelay(1);                                  /* (a tick at least: the idle task, the watchdog) */
+    }
+    pt_gone = true;
+    vTaskDelete(NULL);
+}
+
+/**
+ * @brief The painter's timer: a finished picture swapped in, the one shown handed back to the task.
+ * @param[in] t  the timer
+ */
+static void painter_tick(lv_timer_t *t)
+{
+    (void)t;
+    if (!__atomic_load_n(&pt_ready, __ATOMIC_ACQUIRE)) {
+        return;
+    }
+    saver_perf_mark();
+    saver_perf_painted(pt_paint_us);
+    pt_back = saver_pic_swap();
+    __atomic_store_n(&pt_ready, false, __ATOMIC_RELEASE);
+    xTaskNotifyGive(pt_task);
+}
+
+/* (documented in ui_internal.h) */
+bool saver_painter_start(saver_paint_cb_t paint, int core, const char *name, uint32_t stack)
+{
+    if (pt_paint || !(pt_back = saver_pic_back())) {
+        return false;
+    }
+    pt_paint = paint;
+    pt_ready = pt_quit = pt_gone = false;
+    if (xTaskCreatePinnedToCore(painter_task, name, stack, NULL, 1, &pt_task, core) != pdPASS) {
+        pt_task = NULL;
+        pt_paint = NULL;
+        return false;
+    }
+    pt_timer = saver_timer_create(painter_tick, PT_TICK_MS);
+    return true;
+}
+
+/* (documented in ui_internal.h) */
+void saver_painter_stop(void)
+{
+    if (pt_timer) {
+        lv_timer_delete(pt_timer);
+        pt_timer = NULL;
+    }
+    if (pt_task) {
+        pt_quit = true;
+        xTaskNotifyGive(pt_task);
+        while (!pt_gone) {
+            vTaskDelay(1);
+        }
+        pt_task = NULL;
+    }
+    pt_paint = NULL;
 }
