@@ -3,7 +3,8 @@
  * @ingroup ui_sudoku
  * @brief The 3D maze screen saver: a walk through a random maze at eye level (saver_maze3d_core.c), its walls in
  *        3Blue1Brown's blues, panelled (bevelled panels, rivets, a glowing strip), fading into the dark, the
- *        exit's wall in yellow panels, pulsing; at the exit the picture fades out and a new maze fades in.
+ *        exit's airlock doors in yellow panels, pulsing; at the exit they open on space, the walker floats out
+ *        there for two minutes (stars, a banded planet in blue and teal), then a new maze fades in.
  * The painter's task on the worker core (saver_painter_start()) moves the walk on by the time gone by and casts
  * the whole picture into the second picture while LVGL shows the first; then they're swapped, so casting and
  * redrawing overlap.
@@ -18,6 +19,7 @@
 
 static int64_t mz_last_us;                /**< the last picture's time (0: none yet) */
 static uint32_t mz_pulse_ms;              /**< the glow's clock */
+static bool mz_shortcut;                  /**< the next start's first maze: straight to the exit (devctl) */
 static maze3d_colours_t *mz_col;          /**< the colours, faded (the worker's; ~3 KB, allocated: not internal RAM) */
 
 /** @brief Each material's colour: how much of the wall's colour (else black), and toward white. */
@@ -78,6 +80,10 @@ static void make_colours(int bright)
     mz_col->print = saver_pic_mix(0x000000, SV_BLUE_A, bright);
     mz_col->light = saver_pic_mix(0x000000, 0xEAF7FB, bright);
     mz_col->fixture = saver_pic_mix(0x000000, 0x1E2E35, bright);
+    mz_col->star = saver_pic_mix(0x000000, 0xF4F8FF, bright);
+    mz_col->planet = saver_pic_mix(0x000000, SV_BLUE_D, bright);
+    mz_col->planet_band = saver_pic_mix(0x000000, SV_TEAL, bright);
+    mz_col->air = saver_pic_mix(0x000000, SV_BLUE_A, bright);
 }
 
 /**
@@ -98,12 +104,26 @@ static bool maze3d_paint(uint16_t *px)
     return true;
 }
 
+/* (documented in ui_sudoku.h) */
+void saver_maze3d_shortcut(bool on)
+{
+    mz_shortcut = on;
+}
+
 /* (documented in ui_internal.h) */
 bool saver_maze3d_start(lv_obj_t *parent)
 {
     mz_last_us = 0;
     mz_pulse_ms = 0;
-    if (!(mz_col = malloc(sizeof(*mz_col))) || !maze3d_start(esp_random()) || !saver_pic_start(parent) || !saver_painter_start(maze3d_paint, WORKER_CORE, "maze3d", 6144)) {
+    if (!(mz_col = malloc(sizeof(*mz_col))) || !maze3d_start(esp_random())) {
+        saver_maze3d_stop();
+        return false;
+    }
+    if (mz_shortcut) {                              /* (devctl: straight to the exit, once) */
+        maze3d_shortcut();
+        mz_shortcut = false;
+    }
+    if (!saver_pic_start(parent) || !saver_painter_start(maze3d_paint, WORKER_CORE, "maze3d", 6144)) {
         saver_maze3d_stop();
         return false;
     }

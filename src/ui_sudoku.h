@@ -108,6 +108,12 @@ void sudoku_ui_perf(uint32_t ms, sudoku_ui_perf_t *out);
  * @return false if there's no such saver
  */
 bool sudoku_ui_screen_saver(int mode);
+/**
+ * @brief The next 3D maze screen saver shown walks its first maze straight to the exit, the shortest way (a quick
+ *        look at the ending: the doors, space). For serial control (devctl's "saver 30 exit"); taken once.
+ * @param[in] on  do (false: walk it as usual)
+ */
+void saver_maze3d_shortcut(bool on);
 
 /**
  * @brief Enters digits in the game on screen, as if typed on the pad (moves, undo, the replay,

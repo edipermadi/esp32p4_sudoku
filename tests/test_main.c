@@ -4918,6 +4918,8 @@ static void test_maze3d(void)
         }
     }
     c.sky_top = c.sky_mid = 5;
+    c.star = 0xFFFF;
+    c.planet = c.planet_band = c.air = 0x07E0;
     int mats[MAZE3D_MATS] = {0};                        /* the panel texture: only known materials, all used */
     for (int u = 0; u < MAZE3D_TEX; u++) {
         for (int v = 0; v < MAZE3D_TEX; v++) {
@@ -4991,8 +4993,8 @@ static void test_maze3d(void)
         CHECK(by_exit);
         /* the walk: from cell to neighbouring open cell, to the exit, within 10 minutes; the fades */
         CHECK(maze3d_bright() == 0);
-        int wx = sx, wy = sy, ms = 0, peak = 0;
-        bool steps_ok = true, at_exit = false;
+        int wx = sx, wy = sy, ms = 0, peak = 0, space_ms = 0;
+        bool steps_ok = true, at_exit = false, opened = false, space_before_exit = false, space_drawn = false;
         while (!maze3d_done() && ms < 3 * 3600000) {
             maze3d_step(40);
             ms += 40;
@@ -5032,8 +5034,31 @@ static void test_maze3d(void)
             }
             at_exit = at_exit || (x == ex && y == ey);
             peak = maze3d_bright() > peak ? maze3d_bright() : peak;
+            /* the exit's doors open, then space for two minutes (its picture: all painted, stars on black) */
+            opened = opened || maze3d_doors() >= 1.0f;
+            if (is_maze3d_in_space()) {
+                space_before_exit = space_before_exit || !opened || !at_exit;
+                space_ms += 40;
+                if (!space_drawn && seed <= 4 && space_ms >= 60000) {
+                    for (int i = 0; i < 720 * 720; i++) {
+                        px[i] = 0xBEEF;
+                    }
+                    maze3d_draw(px, 720, 720, 720, &c);
+                    int unpainted = 0, stars = 0, planet = 0;
+                    for (int i = 0; i < 720 * 720; i++) {
+                        unpainted += px[i] == 0xBEEF;
+                        stars += px[i] != 0xBEEF && (px[i] & 0x001F) != 0;   /* (white: blue in it) */
+                        planet += px[i] != 0xBEEF && (px[i] & 0x07E0) != 0 && !(px[i] & 0xF81F);   /* (all green) */
+                    }
+                    CHECKF(unpainted == 0 && stars > 20 && planet > 1000, "maze3d space: seed %u: %d unpainted, %d "
+                           "star, %d planet pixels", seed, unpainted, stars, planet);
+                    space_drawn = true;
+                }
+            }
         }
         CHECKF(maze3d_done() == 1 && steps_ok && at_exit && peak == 255, "maze3d: seed %u, %d ms", seed, ms);
+        CHECKF(opened && !space_before_exit && space_ms >= (int)MAZE3D_SPACE_MS && !is_maze3d_in_space() &&
+               maze3d_doors() == 0, "maze3d: seed %u: doors %d, %d ms in space", seed, opened, space_ms);
         CHECK(maze3d_bright() < 64);                    /* (the next maze fading in) */
         if (seed <= 4) {                                /* every pixel painted, at full and a smaller size */
             for (int i = 0; i < 720 * 720; i++) {
@@ -5057,6 +5082,79 @@ static void test_maze3d(void)
     for (int i = 0; i < MAZE3D_MAP_MAX * MAZE3D_MAP_MAX; i++) {
         a[i] = (uint8_t)maze3d_block(i % MAZE3D_MAP_MAX, i / MAZE3D_MAP_MAX);
     }
+    /* the shortcut (devctl "saver 30 exit"): straight to the exit, one open step at a time, the fewest steps */
+    static const int SX[4] = {1, 0, -1, 0}, SY[4] = {0, 1, 0, -1};   /* (east, south, west, north) */
+    for (unsigned seed = 1; seed <= 6; seed++) {
+        CHECK(maze3d_start(seed * 7919u));
+        maze3d_shortcut();
+        int sx, sy, ex, ey, x0, y0, steps = 0, ms = 0;
+        maze3d_ends(&sx, &sy, &ex, &ey);
+        maze3d_walker(&x0, &y0);
+        bool open_ok = true;
+        while (maze3d_doors() == 0 && ms < 3600000) {
+            maze3d_step(40);
+            ms += 40;
+            int x, y;
+            maze3d_walker(&x, &y);
+            if (x != x0 || y != y0) {
+                const int dx = x - x0, dy = y - y0;
+                open_ok &= dx * dx + dy * dy == 1 && maze3d_block(2 * x0 + 1 + dx, 2 * y0 + 1 + dy) == MAZE3D_OPEN;
+                steps++;
+                x0 = x;
+                y0 = y;
+            }
+        }
+        /* (the fewest: a breadth-first search here) */
+        const int n = maze3d_cells();
+        static int dd[MAZE3D_MAX * MAZE3D_MAX];
+        static int q[MAZE3D_MAX * MAZE3D_MAX];
+        for (int i = 0; i < n * n; i++) {
+            dd[i] = -1;
+        }
+        int head = 0, tail = 0;
+        dd[sy * n + sx] = 0;
+        q[tail++] = sy * n + sx;
+        while (head < tail) {
+            const int cc = q[head++];
+            for (int d = 0; d < 4; d++) {
+                const int x = cc % n + SX[d], y = cc / n + SY[d];
+                if (maze3d_block(2 * (cc % n) + 1 + SX[d], 2 * (cc / n) + 1 + SY[d]) == MAZE3D_OPEN && dd[y * n + x] < 0) {
+                    dd[y * n + x] = dd[cc] + 1;
+                    q[tail++] = y * n + x;
+                }
+            }
+        }
+        CHECKF(open_ok && x0 == ex && y0 == ey && steps == dd[ey * n + ex], "maze3d shortcut: seed %u: %d steps, "
+               "the fewest %d", seed, steps, dd[ey * n + ex]);
+    }
+    /* the lamps over 40 s of one maze (a look each 100 ms): most steady, a few dead (always dark), some faulty
+     * (sometimes off, dim or on) */
+    CHECK(maze3d_start(4242));
+    static int lo[MAZE3D_MAX * MAZE3D_MAX], hi[MAZE3D_MAX * MAZE3D_MAX];
+    const int nc = maze3d_cells(), lamps = nc * nc;
+    bool levels_ok = true;
+    for (int i = 0; i < lamps; i++) {
+        lo[i] = 256;
+        hi[i] = 0;
+    }
+    for (int k = 0; k < 400; k++) {
+        for (int i = 0; i < lamps; i++) {
+            const int l = maze3d_lamp(2 * (i % nc) + 1, 2 * (i / nc) + 1);
+            levels_ok &= l == 0 || l == 70 || l == 256;
+            lo[i] = l < lo[i] ? l : lo[i];
+            hi[i] = l > hi[i] ? l : hi[i];
+        }
+        maze3d_step(100);
+    }
+    int steady = 0, dead = 0, faulty = 0;
+    for (int i = 0; i < lamps; i++) {
+        steady += lo[i] == 256;
+        dead += hi[i] == 0;
+        faulty += lo[i] < 256 && hi[i] == 256;
+    }
+    CHECKF(maze3d_done() == 0 && levels_ok && steady + dead + faulty == lamps && dead > lamps / 100 &&
+           dead < lamps / 12 && faulty > lamps / 20 && faulty < lamps / 5,
+           "maze lamps: %d steady, %d dead, %d faulty of %d", steady, dead, faulty, lamps);
     maze3d_free();                                  /* (the tables freed: none to read, then made again) */
     CHECK(maze3d_block(1, 1) == MAZE3D_WALL && maze3d_trail(1, 1) == 0);
     CHECK(maze3d_start(99));

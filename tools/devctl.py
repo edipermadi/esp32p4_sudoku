@@ -38,9 +38,10 @@ Commands (on the command line, or one per line in a script; # starts a comment):
                             time attack, a Learn practice with entries, digits typed into Enter
                             puzzle)
     screenoff               turn the screen off as its timeout does (the next tap wakes it)
-    saver N                 show screen saver N now (sudoku.db's saver_clock numbers: 0 Dark,
+    saver N [exit]          show screen saver N now (sudoku.db's saver_clock numbers: 0 Dark,
                             2 Life ...) without changing the one Settings chose; one showing
-                            is swapped for it; the next tap wakes the screen
+                            is swapped for it; the next tap wakes the screen. "saver 30 exit":
+                            the 3D maze walks straight to its exit (a look at the doors, space)
     state                   the game on screen as text: a STATE line (name, variant,
                             solved, time, mistakes ...) and a BOARD line, 81 characters
                             row by row: 1-9 given, a-i entered (a = 1), . empty, # off the board

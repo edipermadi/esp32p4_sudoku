@@ -19,8 +19,12 @@ extern "C" {
  *        short branches), both "perfect" (exactly one way between any two cells). The walk starts at a random
  *        cell; the exit is the dead end farthest from it (a breadth-first search), its end wall glowing. The
  *        walker keeps its right hand on the wall, which in a perfect maze always reaches the exit (often by way
- *        of dead ends), stepping from cell to cell and turning with eased motion. At the exit it walks up to
- *        the glowing wall, the picture fades out and the next maze fades in.
+ *        of dead ends), stepping from cell to cell and turning with eased motion. The maze is a space ship:
+ *        at the exit the glowing wall is a pair of airlock doors, which slide apart on space, and the walker
+ *        walks out and floats there for MAZE3D_SPACE_MS (the stars round it, a planet off to the right of the
+ *        way out drifting into view as it slowly looks round and bobs); then the picture fades out and the next
+ *        maze fades in. The stars are directions only (maze3d_draw()'s space: at no distance), so the doors' gap
+ *        shows the same sky the walker floats in, and walking out is seamless.
  * The maze is kept as a map of blocks (MAZE3D_MAP(n) a side: cells on odd squares, walls whole blocks between),
  * and drawn by casting a ray per two screen columns (maze3d_draw()): each wall slice textured with panels
  * (maze3d_texel(): the texture's column where the ray hits, stepped down the slice), shaded by its distance
@@ -29,7 +33,8 @@ extern "C" {
  * own side of the corridor (a corridor walked there and back shows both), so the walk's choices can be read:
  * the right hand turns it back from dead ends, and the prints show where it has been. A light hangs over each
  * cell: a glowing square in a frame on the ceiling, a halo round it and a pool of light on the floor below
- * (the ceiling and floor are mirror images, cast together).
+ * (the ceiling and floor are mirror images, cast together). Not every lamp works (maze3d_lamp()): a few are dead,
+ * and some more are faulty and now and then flicker in fits, off, dim and on again, their pools with them.
  * @{
  */
 
@@ -40,7 +45,10 @@ extern "C" {
 #define MAZE3D_SHADES   64                    /**< wall shades by distance (0 nearest) */
 #define MAZE3D_STEP_MS  900                   /**< a step from one cell to the next, ms */
 #define MAZE3D_TURN_MS  1000                  /**< a quarter turn, ms */
-#define MAZE3D_FADE_MS  1500                  /**< the fade out at the exit, and in at a new maze, ms */
+#define MAZE3D_FADE_MS  1500                  /**< the fade out after space, and in at a new maze, ms */
+#define MAZE3D_DOOR_MS  2500                  /**< the exit's doors sliding apart, ms */
+#define MAZE3D_OUT_MS   2500                  /**< the walk out through them, ms */
+#define MAZE3D_SPACE_MS 120000u               /**< floating in space, ms (then the next maze) */
 #define MAZE3D_TEX      64                    /**< the wall texture's side, texels (a block's face) */
 #define MAZE3D_FLAT_PX  72                    /**< a wall less tall than this, px, is drawn flat (far: no texture seen) */
 
@@ -76,6 +84,10 @@ typedef struct {
     uint16_t print;                           /**< the footprints' colour (mixed into the floor, less far away) */
     uint16_t light;                           /**< the ceiling lights' glow (their cores, halos and pools) */
     uint16_t fixture;                         /**< the frame round each light */
+    uint16_t star;                            /**< the brightest stars (the rest dimmer, toward black) */
+    uint16_t planet;                          /**< the planet's main colour, lit */
+    uint16_t planet_band;                     /**< its bands' */
+    uint16_t air;                             /**< its air: the glow at its rim and beyond */
 } maze3d_colours_t;
 
 /**
@@ -86,6 +98,12 @@ typedef struct {
 bool maze3d_start(uint32_t seed);
 /** @brief Frees the tables (the saver gone); maze3d_start() allocates them again. */
 void maze3d_free(void);
+/**
+ * @brief A quicker look at the ending (devctl "saver 30 exit"): the maze solved (the shortest way from the start,
+ *        which making the exit already found), the walker walks it straight to the exit instead of keeping its
+ *        right hand on the wall; then the doors, space and the next maze, walked as usual.
+ */
+void maze3d_shortcut(void);
 /**
  * @brief Time passes: the walker moves on (and at the exit, the fades and the next maze).
  * @param[in] ms  how long, ms
@@ -150,6 +168,25 @@ void maze3d_walker(int *x, int *y);
  * @return bit d set: walked in direction d (0 east, 1 south, 2 west, 3 north); 0 off the map
  */
 int maze3d_trail(int x, int y);
+/**
+ * @brief A ceiling lamp's brightness now: most are steady; 4 in 100 are dead; 10 more are faulty, with fits of
+ *        flicker (a fit or not each 2 s, about a third of the time; in one, off, dim or on every 60 ms). Which
+ *        lamps: a hash of the cell and the maze, so they keep their faults while it lasts.
+ * @param[in] x  the cell's block column (odd)
+ * @param[in] y  its row
+ * @return 0 (dark) .. 256 (full)
+ */
+int maze3d_lamp(int x, int y);
+/**
+ * @brief Out in space: through the exit's doors (till the next maze fades in).
+ * @return true if so
+ */
+bool is_maze3d_in_space(void);
+/**
+ * @brief The exit's doors.
+ * @return 0 (shut) .. 1 (open)
+ */
+float maze3d_doors(void);
 /**
  * @brief Mazes walked since maze3d_start() (each arrival and fade counts one).
  * @return how many

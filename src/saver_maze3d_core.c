@@ -13,7 +13,18 @@
 #define FULL_TURN  6.28318531f              /**< a full turn */
 #define PLANE      0.70f                    /**< the camera plane's half width (a field of view of some 70 degrees) */
 #define FOG_DIST   9.0f                     /**< blocks away at which walls are their darkest shade */
-#define APPROACH   0.55f                    /**< how far toward the exit's wall the walker goes, blocks */
+#define APPROACH   0.05f                    /**< how far toward the exit's doors the walker goes, blocks (then they
+                                                 open, both seen sliding apart) */
+#define OUT_STEP   0.42f                    /**< then on through the gap, to just short of the doors' plane */
+#define HOLE_W     0.42f                    /**< the doors' gap, open: half its width, of the block's face */
+#define DOOR_SEAM  0.012f                   /**< the dark seam down the doors' meeting edges, half its width */
+#define STARS      2400                     /**< stars round the sky */
+#define PLANET_R   0.30f                    /**< the planet's size: its angle's half, radians */
+#define PLANET_AZ  0.95f                    /**< how far to the right of the way out it is, radians */
+#define SWAY       1.25f                    /**< the float's slow look round: right this far and back, radians */
+#define BOB        0.10f                    /**< and its bob, up and down, radians */
+#define BOB_MS     23000                    /**< a bob each */
+#define BANDS      256                      /**< the planet's band colours, across its face (a table a frame) */
 #define PAUSE_MS   700                      /**< the pause before the fade out, and before the first step */
 #define DRAW_W_MAX 720                      /**< the widest picture maze3d_draw() takes */
 #define DRAW_H_MAX 720                      /**< the tallest */
@@ -26,6 +37,11 @@
 #define LIGHT_HALO  0.48f                   /**< its halo's reach on the ceiling, blocks */
 #define LIGHT_POOL  0.50f                   /**< its pool's on the floor */
 #define LIGHT_DIST  10.0f                   /**< blocks away at which lights have faded out */
+#define LAMP_DEAD   4                       /**< of each 100 lamps, this many dead (dark, only the frame) */
+#define LAMP_FAULTY 10                      /**< and this many more faulty: they flicker now and then */
+#define FLICK_MS    60                      /**< a faulty lamp's flicker: on, dim or off this long at a time */
+#define FLICK_SPAN  2000                    /**< its fits: each span this long it has one or not */
+#define FLICK_ODDS  35                      /**< the chance of a fit in a span, % */
 #define HALO_ALPHA  90                      /**< the halo's share of the light's colour at its brightest, of 256 */
 #define POOL_ALPHA  55                      /**< the pool's */
 #define LEVELS      16                      /**< halo and pool shades (each row's mixed once) */
@@ -36,7 +52,10 @@ typedef enum {
     PH_WAIT = 0,                            /**< standing (the fade in, or the pause at the exit) */
     PH_TURN,                                /**< turning on the spot */
     PH_MOVE,                                /**< stepping to the next cell */
-    PH_APPROACH,                            /**< walking up to the exit's wall */
+    PH_APPROACH,                            /**< walking up to the exit's doors */
+    PH_DOOR,                                /**< the doors sliding apart: space beyond */
+    PH_OUT,                                 /**< walking out through them */
+    PH_SPACE,                               /**< floating in space */
     PH_FADE_OUT,                            /**< the picture going dark */
 } phase_t;
 
@@ -47,13 +66,16 @@ static const int DY[4] = {0, 1, 0, -1};
  *         generator's 16 KB stacks, which otherwise land in the slow LP RAM; maze3d_free()) */
 typedef struct {
     uint8_t map[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];       /**< the blocks, row by row */
-    uint8_t trail[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];     /**< each block's ways walked: bit d (maze3d_trail()) */
+    uint8_t trail[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];     /**< each block's ways walked: bit d through a passage, or
+                                                         *   into a cell going d; bit 4 + d out of a cell going d */
     uint16_t list[MAZE3D_MAX * MAZE3D_MAX];             /**< dig(): the stack, or Prim's frontier */
     uint8_t in[MAZE3D_MAX * MAZE3D_MAX];                /**< dig(): a cell is in the maze */
     int16_t dist[MAZE3D_MAX * MAZE3D_MAX];              /**< place_exit(): each cell's distance */
     uint16_t queue[MAZE3D_MAX * MAZE3D_MAX];            /**< place_exit(): the search's queue */
+    uint16_t route[MAZE3D_MAX * MAZE3D_MAX];            /**< maze3d_shortcut(): the cells to the exit (y * n + x) */
     uint8_t tex[MAZE3D_TEX][MAZE3D_TEX];                /**< the wall texture, column by column (tex[u][v]) */
     uint8_t flat_col[MAZE3D_TEX];                       /**< a column all panel face: far walls, drawn flat */
+    uint8_t seam_col[MAZE3D_TEX];                       /**< a column all seam: the doors' meeting edges */
     int32_t top[DRAW_W_MAX / 2];                        /**< maze3d_draw(): each ray's wall: first row drawn */
     uint32_t span[DRAW_W_MAX / 2];                      /**< its rows less one (a row y is wall: y - top <= span) */
     int32_t v0[DRAW_W_MAX / 2];                         /**< the texture's row at y = 0, 16.16 (may be far below 0) */
@@ -63,6 +85,9 @@ typedef struct {
     uint16_t row_bg[DRAW_H_MAX];                        /**< each row's ceiling or floor */
     float ray_x[DRAW_W_MAX / 2];                        /**< each ray's direction (the floor cast) */
     float ray_y[DRAW_W_MAX / 2];
+    uint8_t hole[DRAW_W_MAX / 2];                       /**< maze3d_draw(): its wall rows are the doors' gap */
+    float star[STARS][3];                               /**< each star's direction (x east, y south, z up) */
+    uint8_t star_lv[STARS];                             /**< and its brightness, of 255 */
 } mem_t;
 
 static mem_t *M;                            /**< the tables (NULL: none yet, or freed) */
@@ -83,6 +108,13 @@ static int s_bright;                        /**< 0..255 */
 static int s_fade_in;                       /**< ms into the fade in (MAZE3D_FADE_MS: done) */
 static int s_done;                          /**< mazes walked */
 static bool s_tex_made;                     /**< M->tex is made */
+static uint32_t s_clock;                    /**< ms walked since maze3d_start() (the lamps' flicker) */
+static uint32_t s_lamp_seed;                /**< which lamps are dead or faulty: new each maze */
+static float s_open;                        /**< the exit's doors: 0 shut .. 1 open */
+static bool s_space;                        /**< out in space (till the next maze) */
+static float s_pitch;                       /**< the view's tilt up, radians (in space) */
+static float s_way_out;                     /**< the heading it went out on, radians (the float looks round it) */
+static int s_route_n, s_route_i;            /**< maze3d_shortcut(): M->route's cells, and how many walked */
 
 /**
  * @brief A small random number generator (xorshift32).
@@ -229,6 +261,7 @@ static void new_maze(void)
 {
     s_n = MAZE3D_MIN + (int)(rnd() % (MAZE3D_MAX - MAZE3D_MIN + 1));
     s_m = MAZE3D_MAP(s_n);
+    s_lamp_seed = rnd();
     memset(M->map, MAZE3D_WALL, sizeof(M->map));
     memset(M->trail, 0, sizeof(M->trail));
     dig(rnd() & 1);
@@ -246,7 +279,29 @@ static void new_maze(void)
     s_ang = s_dir * QUARTER;
     s_fade_in = 0;
     s_bright = 0;
+    s_open = 0;
+    s_space = false;
+    s_pitch = 0;
+    s_route_n = s_route_i = 0;
     begin(PH_WAIT, PAUSE_MS, s_px, s_py, s_ang);
+}
+
+/** @brief The stars: directions spread evenly round the sky (a fixed sky), most faint, a few bright. */
+static void make_stars(void)
+{
+    uint32_t r = 0x5EEDu;
+    for (int k = 0; k < STARS; k++) {
+        r ^= r << 13;
+        r ^= r >> 17;
+        r ^= r << 5;
+        const float z = (float)(r & 0xFFFF) / 32768.0f - 1.0f;     /* (even on the sphere: z, then a turn) */
+        const float a = (float)(r >> 16) * (FULL_TURN / 65536.0f), s = sqrtf(1.0f - z * z);
+        M->star[k][0] = s * cosf(a);
+        M->star[k][1] = s * sinf(a);
+        M->star[k][2] = z;
+        const uint32_t q = (r * 2654435761u) >> 24;                /* (faint mostly: a cube) */
+        M->star_lv[k] = (uint8_t)(70 + 185 * q * q / 255 * q / 255 / 255);
+    }
 }
 
 /**
@@ -257,6 +312,7 @@ static bool mem_ok(void)
 {
     if (!M && (M = calloc(1, sizeof(*M))) != NULL) {
         s_tex_made = false;
+        make_stars();
     }
     return M != NULL;
 }
@@ -276,6 +332,7 @@ bool maze3d_start(uint32_t seed)
     }
     s_rng = seed ? seed : 0x1234567u;
     s_done = 0;
+    s_clock = 0;
     new_maze();
     return true;
 }
@@ -287,15 +344,23 @@ bool maze3d_start(uint32_t seed)
 static void decide(void)
 {
     if (s_cx == s_ex && s_cy == s_ey) {
+        s_way_out = s_ang;                          /* (space is placed round the way out: the planet off to its
+                                                     * right, not in the doorway) */
         begin(PH_APPROACH, MAZE3D_STEP_MS, s_px + DX[s_dir] * APPROACH, s_py + DY[s_dir] * APPROACH, s_ang);
         return;
     }
     static const int ORDER[4] = {1, 0, 3, 2};   /* right, ahead, left, back */
     int d = s_dir;
-    for (int k = 0; k < 4; k++) {
-        d = (s_dir + ORDER[k]) % 4;
-        if (is_open(s_cx, s_cy, d)) {
-            break;
+    if (s_route_i < s_route_n) {                /* (led: to the next cell of the route) */
+        const int to = M->route[s_route_i++];
+        for (d = 0; d < 3 && (s_cx + DX[d] != to % s_n || s_cy + DY[d] != to / s_n); d++) {
+        }
+    } else {
+        for (int k = 0; k < 4; k++) {
+            d = (s_dir + ORDER[k]) % 4;
+            if (is_open(s_cx, s_cy, d)) {
+                break;
+            }
         }
     }
     if (d != s_dir) {
@@ -310,11 +375,36 @@ static void decide(void)
 }
 
 /* (documented in saver_maze3d_core.h) */
+void maze3d_shortcut(void)
+{
+    if (!M) {
+        return;
+    }
+    /* the way, back from the exit: each cell one nearer the start (place_exit()'s distances from it), then turned
+     * round into the route; the walker, at the start, follows it from its next step */
+    const int n = s_n;
+    int c = s_ey * n + s_ex, len = M->dist[c];
+    s_route_n = len > 0 ? len : 0;
+    s_route_i = 0;
+    while (len > 0) {
+        M->route[--len] = (uint16_t)c;
+        for (int d = 0; d < 4; d++) {
+            const int nb = (c / n + DY[d]) * n + c % n + DX[d];
+            if (is_open(c % n, c / n, d) && M->dist[nb] == M->dist[c] - 1) {
+                c = nb;
+                break;
+            }
+        }
+    }
+}
+
+/* (documented in saver_maze3d_core.h) */
 void maze3d_step(int ms)
 {
     if (!M) {
         return;
     }
+    s_clock += (uint32_t)(ms > 0 ? ms : 0);
     while (ms > 0) {
         if (s_fade_in < MAZE3D_FADE_MS) {
             s_fade_in = s_fade_in + ms < MAZE3D_FADE_MS ? s_fade_in + ms : MAZE3D_FADE_MS;
@@ -323,12 +413,17 @@ void maze3d_step(int ms)
         s_t += dt;
         ms -= dt;
         float u = s_len ? (float)s_t / s_len : 1.0f;
-        if (s_phase == PH_TURN || s_phase == PH_APPROACH) {
+        if (s_phase == PH_TURN || s_phase == PH_APPROACH || s_phase == PH_DOOR || s_phase == PH_OUT) {
             u = u * u * (3 - 2 * u);            /* (eased in and out) */
         }
         s_px = s_from_x + (s_to_x - s_from_x) * u;
         s_py = s_from_y + (s_to_y - s_from_y) * u;
         s_ang = s_from_a + (s_to_a - s_from_a) * u;
+        s_open = s_phase == PH_DOOR ? u : s_phase == PH_OUT ? 1.0f : s_open;
+        if (s_phase == PH_SPACE) {              /* (floating: a slow look round to the right and back, a bob) */
+            s_ang = s_way_out + SWAY * 0.5f * (1.0f - cosf(FULL_TURN * s_t / MAZE3D_SPACE_MS));
+            s_pitch = BOB * sinf(FULL_TURN * (float)(s_t % BOB_MS) / BOB_MS);
+        }
         s_bright = s_phase == PH_FADE_OUT ? 255 - 255 * s_t / (s_len ? s_len : 1) : 255 * s_fade_in / MAZE3D_FADE_MS;
         if (s_t < s_len) {
             continue;
@@ -337,6 +432,13 @@ void maze3d_step(int ms)
             s_done++;
             new_maze();
         } else if (s_phase == PH_APPROACH) {
+            begin(PH_DOOR, MAZE3D_DOOR_MS, s_px, s_py, s_ang);
+        } else if (s_phase == PH_DOOR) {
+            begin(PH_OUT, MAZE3D_OUT_MS, s_px + DX[s_dir] * OUT_STEP, s_py + DY[s_dir] * OUT_STEP, s_ang);
+        } else if (s_phase == PH_OUT) {            /* (the gap fills the view: out in space) */
+            s_space = true;
+            begin(PH_SPACE, MAZE3D_SPACE_MS, s_px, s_py, s_ang);
+        } else if (s_phase == PH_SPACE) {
             begin(PH_FADE_OUT, MAZE3D_FADE_MS, s_px, s_py, s_ang);
         } else if (s_phase == PH_TURN) {            /* (turned to the open way: on through it) */
             s_ang = fmodf(s_ang, FULL_TURN);
@@ -344,9 +446,12 @@ void maze3d_step(int ms)
             s_cy += DY[s_dir];
             begin(PH_MOVE, MAZE3D_STEP_MS, 2 * s_cx + 1.5f, 2 * s_cy + 1.5f, s_ang);
         } else {
-            if (s_phase == PH_MOVE) {               /* (a step done: its three blocks on the trail) */
+            if (s_phase == PH_MOVE) {
+                /* (a step done: its three blocks on the trail: into the cell
+                                                         * reached, through the passage, out of the cell left) */
                 for (int k = 0; k <= 2; k++) {
-                    M->trail[(2 * s_cy + 1 - DY[s_dir] * k) * s_m + 2 * s_cx + 1 - DX[s_dir] * k] |= (uint8_t)(1 << s_dir);
+                    M->trail[(2 * s_cy + 1 - DY[s_dir] * k) * s_m + 2 * s_cx + 1 - DX[s_dir] * k] |=
+                        (uint8_t)(1 << (s_dir + (k == 2 ? 4 : 0)));
                 }
             }
             s_ang = fmodf(s_ang, FULL_TURN);     /* (kept small: turning only ever adds) */
@@ -427,6 +532,7 @@ static void make_texture(void)
         }
     }
     memset(M->flat_col, MAZE3D_FACE, sizeof M->flat_col);
+    memset(M->seam_col, MAZE3D_SEAM, sizeof M->seam_col);
     s_tex_made = true;
 }
 
@@ -453,6 +559,41 @@ static bool is_in_print(float a, float b)
     const float ta = (a - 0.14f) * (1.0f / 0.027f), tb = (b - 0.02f) * (1.0f / 0.024f);
     const float ha = (a + 0.12f) * (1.0f / 0.045f), hb = b * (1.0f / 0.04f);
     return ba * ba + bb * bb <= 1.0f || ta * ta + tb * tb <= 1.0f || ha * ha + hb * hb <= 1.0f;
+}
+
+/**
+ * @brief A hash of two numbers (lowbias32 on their mix): the lamps' faults and flicker.
+ * @param[in] a  one
+ * @param[in] b  the other
+ * @return 32 well-mixed bits
+ */
+static uint32_t hash2(uint32_t a, uint32_t b)
+{
+    uint32_t x = a * 0x9E3779B1u ^ (b + 0x7F4A7C15u + (a << 6) + (a >> 2));
+    x ^= x >> 16;
+    x *= 0x7FEB352Du;
+    x ^= x >> 15;
+    x *= 0x846CA68Bu;
+    x ^= x >> 16;
+    return x;
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_lamp(int x, int y)
+{
+    const uint32_t h = hash2(s_lamp_seed, (uint32_t)(y * MAZE3D_MAP_MAX + x));
+    const uint32_t kind = h % 100;
+    if (kind < LAMP_DEAD) {
+        return 0;
+    }
+    if (kind >= LAMP_DEAD + LAMP_FAULTY) {
+        return 256;
+    }
+    if (hash2(h, s_clock / FLICK_SPAN) % 100 >= FLICK_ODDS) {
+        return 256;                                 /* (a faulty lamp between fits: steady) */
+    }
+    const uint32_t f = hash2(h ^ 0x51u, s_clock / FLICK_MS) % 8;   /* (in a fit: mostly off, some dim, a few on) */
+    return f < 4 ? 0 : f < 6 ? 70 : 256;
 }
 
 /**
@@ -540,10 +681,12 @@ static void draw_print(uint16_t *px, int stride, int rays, int h, float wx, floa
  * @param[in] ray_y
  * @param[in] row_bg  each row's ceiling or floor colour
  * @param[in] c  the colours (light, fixture)
+ * @param[in] level  how bright it is now, 0 (dark: only its frame and dark glass) .. 256 (maze3d_lamp())
  */
 static void draw_light(uint16_t *px, int stride, int rays, int h, float wx, float wy, float inv_det, float dir_x,
                        float dir_y, float pl_x, float pl_y, const int32_t *top, const uint32_t *span,
-                       const float *ray_x, const float *ray_y, const uint16_t *row_bg, const maze3d_colours_t *c)
+                       const float *ray_x, const float *ray_y, const uint16_t *row_bg, const maze3d_colours_t *c,
+                       int level)
 {
     const float rx = wx - s_px, ry = wy - s_py;
     const float tx = inv_det * (dir_y * rx - dir_x * ry);
@@ -577,12 +720,13 @@ static void draw_light(uint16_t *px, int stride, int rays, int h, float wx, floa
         }
         const float fog = 1.0f - rd / LIGHT_DIST;
         const int yf = h - 1 - y;
-        const uint16_t core = mix565(row_bg[y], c->light, (int)(256 * (0.45f + 0.55f * fog)));
         const uint16_t rim = mix565(row_bg[y], c->fixture, (int)(256 * fog));
+        const uint16_t core = mix565(rim, c->light, (int)(256 * (0.45f + 0.55f * fog)) * level >> 8);   /* (off: the
+                                                               frame's colour, dark glass) */
         uint16_t halo[LEVELS + 1], pool[LEVELS + 1];
         for (int k = 0; k <= LEVELS; k++) {
-            halo[k] = mix565(row_bg[y], c->light, (int)(HALO_ALPHA * fog * k / LEVELS));
-            pool[k] = mix565(row_bg[yf], c->light, (int)(POOL_ALPHA * fog * k / LEVELS));
+            halo[k] = mix565(row_bg[y], c->light, (int)(HALO_ALPHA * fog * k / LEVELS) * level >> 8);
+            pool[k] = mix565(row_bg[yf], c->light, (int)(POOL_ALPHA * fog * k / LEVELS) * level >> 8);
         }
         /* (the row is a straight line on the ceiling, A + cam B: only where it's in reach, |A + cam B| < reach) */
         const float ax0 = lx0 + rd * dir_x, ay0 = ly0 + rd * dir_y, bx0 = rd * pl_x, by0 = rd * pl_y;
@@ -606,7 +750,7 @@ static void draw_light(uint16_t *px, int stride, int rays, int h, float wx, floa
                     col = core;
                 } else if (sq < LIGHT_RIM) {
                     col = rim;
-                } else if (r2 < LIGHT_HALO * LIGHT_HALO) {
+                } else if (level && r2 < LIGHT_HALO * LIGHT_HALO) {
                     col = halo[(int)(LEVELS * (1.0f - r2 * (1.0f / (LIGHT_HALO * LIGHT_HALO))))];
                 } else {
                     hit = false;
@@ -615,11 +759,114 @@ static void draw_light(uint16_t *px, int stride, int rays, int h, float wx, floa
                     crow[2 * i] = crow[2 * i + 1] = col;
                 }
             }
-            if (yf > top[i] + (int32_t)span[i] && r2 < LIGHT_POOL * LIGHT_POOL) {   /* the floor */
+            if (level && yf > top[i] + (int32_t)span[i] && r2 < LIGHT_POOL * LIGHT_POOL) {   /* the floor */
                 frow[2 * i] = frow[2 * i + 1] = pool[(int)(LEVELS * (1.0f - r2 * (1.0f / (LIGHT_POOL * LIGHT_POOL))))];
             }
         }
     }
+}
+
+/**
+ * @brief Space: the stars and the planet, where the picture shows space: all of it (out there), or the doors'
+ *        gap (each ray with hole[] set, its wall rows; already black). The stars are directions only (at no
+ *        distance), so the gap shows the same sky as out there; projected like the walls (so they line up).
+ * @param[in,out] px  the picture
+ * @param[in] stride  pixels a row
+ * @param[in] w  its width, px (even)
+ * @param[in] h  its height
+ * @param[in] all  all of it is space
+ * @param[in] c  the colours (star, planet, planet_band, air)
+ */
+static void space_draw(uint16_t *px, int stride, int w, int h, bool all, const maze3d_colours_t *c)
+{
+    const float ca = cosf(s_ang), sa = sinf(s_ang), cp = cosf(s_pitch), sp = sinf(s_pitch);
+    const float f[3] = {cp * ca, cp * sa, sp}, r[3] = {-sa, ca, 0.0f}, u[3] = {-sp * ca, -sp * sa, cp};
+    const float fx = w * 0.5f / PLANE, fy = (float)h;      /* px per unit across, and up (as the walls) */
+    const int32_t *const top = M->top;
+    const uint32_t *const span = M->span;
+    const uint8_t *const hole = M->hole;
+#define SEEN(x, y) (all || (hole[(x) >> 1] && (y) >= top[(x) >> 1] && (uint32_t)((y) - top[(x) >> 1]) <= span[(x) >> 1]))
+    /* the planet: a sphere off to the right of the way out, a little below, lit from the left and above */
+    const float pa = s_way_out + PLANET_AZ, pe = -0.12f;
+    const float P[3] = {cosf(pe) * cosf(pa), cosf(pe) * sinf(pa), sinf(pe)};
+    const float la = s_way_out + PLANET_AZ - 1.6f, le = 0.35f;
+    const float L[3] = {cosf(le) * cosf(la), cosf(le) * sinf(la), sinf(le)};
+    const float pz = P[0] * f[0] + P[1] * f[1] + P[2] * f[2];
+    float pcx = 0, pcy = 0, rad = 0;
+    if (pz > 0.2f) {
+        pcx = w * 0.5f + fx * (P[0] * r[0] + P[1] * r[1] + P[2] * r[2]) / pz;
+        pcy = h * 0.5f - fy * (P[0] * u[0] + P[1] * u[1] + P[2] * u[2]) / pz;
+        rad = fx * tanf(PLANET_R) / pz;
+        /* the light in the view's terms (right, up, ahead), and the bands across its face, a table */
+        const float lr = L[0] * r[0] + L[1] * r[1] + L[2] * r[2], lu = L[0] * u[0] + L[1] * u[1] + L[2] * u[2];
+        const float lf = L[0] * f[0] + L[1] * f[1] + L[2] * f[2];
+        uint16_t band[BANDS];
+        for (int k = 0; k < BANDS; k++) {
+            const float t = (float)k / (BANDS - 1) * 2.0f - 1.0f;
+            const float v = 0.5f + 0.5f * sinf(t * 9.0f + 0.6f * sinf(t * 23.0f));
+            band[k] = mix565(c->planet, c->planet_band, (int)(v * 200));
+        }
+        const float halo = 1.12f;                           /* (the air's glow, past its edge) */
+        int y0 = (int)(pcy - rad * halo), y1 = (int)(pcy + rad * halo) + 1, x0 = ((int)(pcx - rad * halo)) & ~1;
+        int x1 = (int)(pcx + rad * halo) + 1;
+        y0 = y0 < 0 ? 0 : y0;
+        y1 = y1 > h - 1 ? h - 1 : y1;
+        x0 = x0 < 0 ? 0 : x0;
+        x1 = x1 > w - 2 ? w - 2 : x1;
+        const float inv = 1.0f / rad;
+        for (int y = y0; y <= y1; y++) {
+            const float ny = (pcy - y) * inv;
+            uint16_t *row = px + y * stride;
+            for (int x = x0; x <= x1; x += 2) {
+                if (!SEEN(x, y)) {
+                    continue;
+                }
+                const float nx = (x + 1 - pcx) * inv, rr = nx * nx + ny * ny;
+                if (rr >= halo * halo) {
+                    continue;
+                }
+                uint16_t col;
+                if (rr < 1.0f) {                            /* its face: bands, lit, the air at its rim */
+                    const float nz = sqrtf(1.0f - rr);
+                    float lit = nx * lr + ny * lu - nz * lf;
+                    lit = lit < 0 ? 0 : lit;
+                    int k = (int)((ny * 0.92f + nx * 0.38f + 1.0f) * 0.5f * (BANDS - 1));
+                    k = k < 0 ? 0 : k > BANDS - 1 ? BANDS - 1 : k;
+                    col = mix565(0, band[k], (int)(256 * (0.05f + 0.95f * lit)));
+                    if (rr > 0.75f) {
+                        col = mix565(col, c->air, (int)((rr - 0.75f) * 4.0f * 140 * (0.25f + 0.75f * lit)));
+                    }
+                } else {                                    /* the glow beyond it, fading out */
+                    const float g = 1.0f - (sqrtf(rr) - 1.0f) / (halo - 1.0f);
+                    col = mix565(row[x], c->air, (int)(g * g * 110));
+                }
+                row[x] = row[x + 1] = col;
+            }
+        }
+    }
+    /* the stars: each projected (in front only); not over the planet */
+    for (int k = 0; k < STARS; k++) {
+        const float *d = M->star[k];
+        const float z = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
+        if (z < 0.3f) {
+            continue;
+        }
+        const int x = (int)(w * 0.5f + fx * (d[0] * r[0] + d[1] * r[1] + d[2] * r[2]) / z);
+        const int y = (int)(h * 0.5f - fy * (d[0] * u[0] + d[1] * u[1] + d[2] * u[2]) / z);
+        if (x < 0 || x > w - 2 || y < 0 || y > h - 2 || !SEEN(x, y) || !SEEN(x + 1, y + 1)) {
+            continue;
+        }
+        if (rad > 0 && (x - pcx) * (x - pcx) + (y - pcy) * (y - pcy) < rad * rad * 1.1f) {
+            continue;
+        }
+        const int lv = M->star_lv[k];
+        const uint16_t col = mix565(0, c->star, lv);
+        px[y * stride + x] = col;
+        if (lv > 170) {                                     /* (a bright one: bigger) */
+            px[y * stride + x + 1] = px[(y + 1) * stride + x] = px[(y + 1) * stride + x + 1] = col;
+        }
+    }
+#undef SEEN
 }
 
 /* (documented in saver_maze3d_core.h) */
@@ -639,6 +886,15 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
     make_texture();
     w = (w > DRAW_W_MAX ? DRAW_W_MAX : w) & ~1;
     h = h > DRAW_H_MAX ? DRAW_H_MAX : h;
+    if (s_space) {                                          /* out there: only space */
+        for (int y = 0; y < h; y++) {
+            memset(px + y * stride, 0, (size_t)w * sizeof(uint16_t));
+        }
+        space_draw(px, stride, w, h, true, c);
+        return;
+    }
+    static const uint16_t BLACK[MAZE3D_MATS] = {0};        /* (the doors' gap: black, the stars on it after) */
+    bool gap = false;
     const int rays = w / 2;
     const float dir_x = cosf(s_ang), dir_y = sinf(s_ang);
     const float pl_x = -dir_y * PLANE, pl_y = dir_x * PLANE;
@@ -675,6 +931,18 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         if ((side == 0 && rx < 0) || (side == 1 && ry > 0)) {
             wall_u = 1.0f - wall_u;                         /* (each face seen the same way round) */
         }
+        M->hole[i] = 0;
+        bool seam = false;
+        if (block == MAZE3D_EXIT) {                         /* the doors sliding apart, each into its side */
+            const float hw = HOLE_W * s_open;
+            if (s_open > 0 && fabsf(wall_u - 0.5f) < hw) {
+                M->hole[i] = 1;
+                gap = true;
+            } else {
+                wall_u += wall_u < 0.5f ? hw : -hw;
+                seam = fabsf(wall_u - 0.5f) < DOOR_SEAM;    /* (each door's meeting edge) */
+            }
+        }
         const float line_h = h / dist;                     /* px a block tall */
         const float wall_top = h / 2 - line_h / 2;
         int t = (int)wall_top, b = (int)(h / 2 + line_h / 2);
@@ -684,9 +952,9 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         span[i] = (uint32_t)(b - t);
         int shade = (int)(dist * (MAZE3D_SHADES / FOG_DIST));
         shade = shade >= MAZE3D_SHADES ? MAZE3D_SHADES - 1 : shade;
-        pal[i] = block == MAZE3D_EXIT ? c->exit[shade] : c->wall[side][shade];
-        if (line_h < MAZE3D_FLAT_PX) {
-            col[i] = M->flat_col;
+        pal[i] = M->hole[i] ? BLACK : block == MAZE3D_EXIT ? c->exit[shade] : c->wall[side][shade];
+        if (line_h < MAZE3D_FLAT_PX || M->hole[i] || seam) {
+            col[i] = seam ? M->seam_col : M->flat_col;
             dv[i] = v0[i] = 0;
             continue;
         }
@@ -720,24 +988,28 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         for (int bx = ((int)s_px - lr) | 1; bx <= (int)s_px + lr; bx += 2) {
             if (bx > 0 && by > 0 && bx < s_m && by < s_m && *at(bx, by) == MAZE3D_OPEN) {
                 draw_light(px, stride, rays, h, bx + 0.5f, by + 0.5f, inv_det, dir_x, dir_y, pl_x, pl_y, top, span,
-                           ray_x, ray_y, row_bg, c);
+                           ray_x, ray_y, row_bg, c, maze3d_lamp(bx, by));
             }
         }
     }
-    /* the trail: each footprint near enough projected, its screen box cast onto the floor (on top) */
+    /* the trail: each footprint near enough projected, its screen box cast onto the floor (on top). A passage
+     * has both feet of each way walked through it; a cell the back foot of each way in and the front foot of
+     * each way out, so a turn there bends round the corner (and a straight pass is both feet, as in a passage) */
     const int reach = (int)PRINT_DIST + 1;
     for (int by = (int)s_py - reach; by <= (int)s_py + reach; by++) {
         for (int bx = (int)s_px - reach; bx <= (int)s_px + reach; bx++) {
-            int ways = maze3d_trail(bx, by);
-            if ((bx & by & 1) && (ways & (ways - 1))) {
-                ways = 0;                                   /* (a cell walked more than one way: left clear) */
-            }
+            const int ways = !M || bx < 0 || by < 0 || bx >= s_m || by >= s_m ? 0 : M->trail[by * s_m + bx];
+            const bool cell = bx & by & 1;
             for (int d = 0; ways && d < 4; d++) {
-                if (!(ways >> d & 1)) {
+                const bool in = ways >> d & 1, out = ways >> (d + 4) & 1;
+                if (!in && !out) {
                     continue;
                 }
                 const float fx = (float)DX[d], fy = (float)DY[d], sx = -fy, sy = fx;   /* ahead, and to the right */
                 for (int foot = 0; foot < 2; foot++) {
+                    if (cell && !(foot ? out : in)) {
+                        continue;                           /* (the back foot: in; the front one: out) */
+                    }
                     const float along = foot ? 0.25f : -0.25f, aside = TRAIL_SIDE + (foot ? PRINT_GAP : -PRINT_GAP);
                     const float wx = bx + 0.5f + fx * along + sx * aside, wy = by + 0.5f + fy * along + sy * aside;
                     draw_print(px, stride, rays, h, wx, wy, fx, fy, foot ? -1.0f : 1.0f, inv_det, dir_x, dir_y, pl_x, pl_y, top, span,
@@ -745,6 +1017,9 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
                 }
             }
         }
+    }
+    if (gap) {
+        space_draw(px, stride, w, h, false, c);             /* (through the doors' gap) */
     }
 }
 
@@ -784,7 +1059,20 @@ void maze3d_walker(int *x, int *y)
 /* (documented in saver_maze3d_core.h) */
 int maze3d_trail(int x, int y)
 {
-    return !M || x < 0 || y < 0 || x >= s_m || y >= s_m ? 0 : M->trail[y * s_m + x];
+    const int b = !M || x < 0 || y < 0 || x >= s_m || y >= s_m ? 0 : M->trail[y * s_m + x];
+    return (b | b >> 4) & 15;                       /* (into a cell or out of it: walked that way) */
+}
+
+/* (documented in saver_maze3d_core.h) */
+bool is_maze3d_in_space(void)
+{
+    return s_space;
+}
+
+/* (documented in saver_maze3d_core.h) */
+float maze3d_doors(void)
+{
+    return s_open;
 }
 
 /* (documented in saver_maze3d_core.h) */
