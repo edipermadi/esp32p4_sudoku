@@ -4776,7 +4776,8 @@ static void test_slide(void)
  * @brief The 3D maze (the screen saver): each maze is perfect (every cell reached, one way between any two:
  *        as many passages as cells less one), walled all round; the exit is the dead end farthest from the
  *        start, its wall the only glowing one; the right-hand walk steps between neighbouring open cells and
- *        always reaches it (within three hours), then fades out and in on a new maze; every pixel is painted; a seed makes the
+ *        always reaches it (within three hours), then fades out and in on a new maze; the panel texture is
+ *        sound (known materials, all used, seams round its edges); every pixel is painted; a seed makes the
  *        same maze.
  */
 static void test_maze3d(void)
@@ -4785,12 +4786,27 @@ static void test_maze3d(void)
     maze3d_colours_t c;
     memset(&c, 0, sizeof(c));
     for (int s = 0; s < MAZE3D_SHADES; s++) {
-        c.wall[0][s] = 1;
-        c.wall[1][s] = 2;
-        c.edge[s] = 3;
-        c.exit[s] = 4;
+        for (int m = 0; m < MAZE3D_MATS; m++) {
+            c.wall[0][s][m] = 1;
+            c.wall[1][s][m] = 2;
+            c.exit[s][m] = 4;
+        }
     }
     c.sky_top = c.sky_mid = 5;
+    int mats[MAZE3D_MATS] = {0};                        /* the panel texture: only known materials, all used */
+    for (int u = 0; u < MAZE3D_TEX; u++) {
+        for (int v = 0; v < MAZE3D_TEX; v++) {
+            const int m = maze3d_texel(u, v);
+            CHECK(m >= 0 && m < MAZE3D_MATS);
+            mats[m < 0 || m >= MAZE3D_MATS ? 0 : m]++;
+        }
+        /* its edges all seam (the drawing wraps the texture's rows, so the first and last must match) */
+        CHECK(maze3d_texel(u, 0) == MAZE3D_SEAM && maze3d_texel(u, MAZE3D_TEX - 1) == MAZE3D_SEAM);
+        CHECK(maze3d_texel(0, u) == MAZE3D_SEAM && maze3d_texel(MAZE3D_TEX - 1, u) == MAZE3D_SEAM);
+    }
+    for (int m = 0; m < MAZE3D_MATS; m++) {
+        CHECK(mats[m] > 0);
+    }
     c.floor_mid = c.floor_bottom = 6;
     for (uint32_t seed = 1; seed <= 40; seed++) {
         maze3d_start(seed * 2654435761u);

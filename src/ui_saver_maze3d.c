@@ -2,8 +2,8 @@
  * @file ui_saver_maze3d.c
  * @ingroup ui_sudoku
  * @brief The 3D maze screen saver: a walk through a random maze at eye level (saver_maze3d_core.c), its walls in
- *        3Blue1Brown's blues fading into the dark, pale lines where the blocks meet, the exit's wall glowing
- *        yellow; at the exit the picture fades out and a new maze fades in.
+ *        3Blue1Brown's blues, panelled (bevelled panels, rivets, a glowing strip), fading into the dark, the
+ *        exit's wall in yellow panels, pulsing; at the exit the picture fades out and a new maze fades in.
  * Each frame the walker moves on by the time gone by and the whole picture is cast again (a ray a column) and
  * redrawn.
  */
@@ -22,24 +22,56 @@ static int64_t mz_last_us;                /**< the last frame's time */
 static uint32_t mz_pulse_ms;              /**< the glow's clock */
 static maze3d_colours_t mz_col;           /**< the colours, faded */
 
+/** @brief Each material's colour: how much of the wall's colour (else black), and toward white. */
+static const struct {
+    float base;                           /**< the wall's colour times this */
+    float white;                          /**< then mixed this far toward white (the glow: toward its colour) */
+    bool glow;                            /**< it glows: its own colour, fogged less */
+} MAT[MAZE3D_MATS] = {
+    [MAZE3D_SEAM] = {0.22f, 0.0f, false},       [MAZE3D_BEVEL_DARK] = {0.50f, 0.0f, false},
+    [MAZE3D_FACE] = {0.82f, 0.0f, false},       [MAZE3D_FACE_LOW] = {0.74f, 0.0f, false},
+    [MAZE3D_BEVEL_LIGHT] = {1.0f, 0.30f, false}, [MAZE3D_GLOW] = {1.0f, 1.0f, true},
+    [MAZE3D_GLOW_EDGE] = {0.9f, 0.45f, true},   [MAZE3D_RIVET] = {0.95f, 0.20f, false},
+};
+
 /**
- * @brief The colours at a brightness: each wall colour from near to far into the dark, the exit's glow
- *        pulsing.
+ * @brief A material's colour on a wall of one colour, at a brightness.
+ * @param[in] wall  the wall's colour, 0xRRGGBB
+ * @param[in] glow  the glowing strip's colour
+ * @param[in] m  the material
+ * @param[in] near  0..255: the fog and the fades (the glow uses lit instead)
+ * @param[in] lit  0..255: the same for what glows
+ * @return RGB565
+ */
+static uint16_t mat_colour(uint32_t wall, uint32_t glow, int m, int near, int lit)
+{
+    const uint32_t toward = MAT[m].glow ? glow : 0xFFFFFF;
+    const int w = (int)(MAT[m].white * 255);
+    const uint32_t r = ((wall >> 16 & 255) * (255 - w) + (toward >> 16 & 255) * w) / 255;
+    const uint32_t g = ((wall >> 8 & 255) * (255 - w) + (toward >> 8 & 255) * w) / 255;
+    const uint32_t b = ((wall & 255) * (255 - w) + (toward & 255) * w) / 255;
+    return saver_pic_mix(0x000000, r << 16 | g << 8 | b, (int)((MAT[m].glow ? lit : near) * MAT[m].base));
+}
+
+/**
+ * @brief The colours at a brightness: each wall's materials from near to far into the dark (what glows fogged
+ *        less, pulsing), the exit's panels in yellow.
  * @param[in] bright  0..255 (the fades)
  */
 static void make_colours(int bright)
 {
     static const uint32_t WALL[2] = {SV_BLUE, SV_BLUE_D};
-    const int glow = 160 + (int)(95 * (1.0f + sinf(mz_pulse_ms * 6.2831853f / MZ_PULSE_MS)) / 2);
+    const int pulse = 170 + (int)(85 * (1.0f + sinf(mz_pulse_ms * 6.2831853f / MZ_PULSE_MS)) / 2);
     for (int s = 0; s < MAZE3D_SHADES; s++) {
         const float u = 1.0f - (float)s / (MAZE3D_SHADES - 1);                    /* 1 near .. 0 far */
         const int near = (int)(bright * (0.06f + 0.84f * u * u));    /* (falling faster near: a fog) */
-        for (int f = 0; f < 2; f++) {
-            mz_col.wall[f][s] = saver_pic_mix(0x000000, WALL[f], near);
+        const int lit = (int)(bright * (0.30f + 0.70f * u));         /* (the glow cuts through the fog) */
+        for (int m = 0; m < MAZE3D_MATS; m++) {
+            for (int f = 0; f < 2; f++) {
+                mz_col.wall[f][s][m] = mat_colour(WALL[f], SV_BLUE_A, m, near, lit);
+            }
+            mz_col.exit[s][m] = mat_colour(SV_YELLOW_E, SV_YELLOW_A, m, lit * pulse / 255, lit * pulse / 255);
         }
-        mz_col.edge[s] = saver_pic_mix(0x000000, SV_BLUE_A, near);
-        const int lit = (int)(bright * (0.55f + 0.45f * u));               /* (the glow cuts through the fog) */
-        mz_col.exit[s] = saver_pic_mix(0x000000, SV_YELLOW, lit * glow / 255);
     }
     mz_col.sky_top = saver_pic_mix(0x000000, 0x000000, bright);
     mz_col.sky_mid = saver_pic_mix(0x000000, 0x0A1C24, bright);

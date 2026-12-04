@@ -308,16 +308,84 @@ static uint16_t mix565(uint16_t a, uint16_t b, int u)
 }
 
 /* (documented in saver_maze3d_core.h) */
+/** the wall texture, column by column (s_tex[u][v]: a column's texels follow each other), made once */
+static uint8_t s_tex[MAZE3D_TEX][MAZE3D_TEX];
+static bool s_tex_made;                     /**< s_tex is made */
+static uint8_t s_flat_col[MAZE3D_TEX];      /**< a column all panel face: far walls, drawn flat */
+
+/**
+ * @brief A panel's texel: the seam round it, its bevels, rivets, the face; and the glow strip if it has one.
+ * @param[in] x  across the panel, 0..w-1
+ * @param[in] y  down it, 0..h-1
+ * @param[in] w  its width
+ * @param[in] h  its height
+ * @param[in] strip  it has the glowing strip
+ * @return the material
+ */
+static int panel_texel(int x, int y, int w, int h, bool strip)
+{
+    if (x == 0 || y == 0 || x == w - 1 || y == h - 1) {
+        return MAZE3D_SEAM;
+    }
+    if (x <= 2 || y <= 2) {                         /* (lit from above and the left) */
+        return x > w - 4 || y > h - 4 ? MAZE3D_BEVEL_DARK : MAZE3D_BEVEL_LIGHT;
+    }
+    if (x >= w - 3 || y >= h - 3) {
+        return MAZE3D_BEVEL_DARK;
+    }
+    const int rx = x < w / 2 ? x - 6 : w - 7 - x, ry = y < h / 2 ? y - 6 : h - 7 - y;
+    if (rx >= 0 && rx <= 1 && ry >= 0 && ry <= 1) {
+        return MAZE3D_RIVET;
+    }
+    if (strip && x >= 10 && x < w - 10) {
+        const int mid = h / 2 + 2;                  /* (a little below the middle) */
+        if (y == mid || y == mid + 1) {
+            return MAZE3D_GLOW;
+        }
+        if (y == mid - 1 || y == mid + 2) {
+            return MAZE3D_GLOW_EDGE;
+        }
+    }
+    return y > h * 2 / 3 ? MAZE3D_FACE_LOW : MAZE3D_FACE;
+}
+
+/** @brief Makes the wall texture (once): an upper panel, and a lower one with the glowing strip. */
+static void make_texture(void)
+{
+    if (s_tex_made) {
+        return;
+    }
+    const int half = MAZE3D_TEX / 2;
+    for (int u = 0; u < MAZE3D_TEX; u++) {
+        for (int v = 0; v < MAZE3D_TEX; v++) {
+            s_tex[u][v] = (uint8_t)(v < half ? panel_texel(u, v, MAZE3D_TEX, half, false)
+                                    : panel_texel(u, v - half, MAZE3D_TEX, MAZE3D_TEX - half, true));
+        }
+    }
+    memset(s_flat_col, MAZE3D_FACE, sizeof s_flat_col);
+    s_tex_made = true;
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_texel(int u, int v)
+{
+    make_texture();
+    return s_tex[u & (MAZE3D_TEX - 1)][v & (MAZE3D_TEX - 1)];
+}
+
+/* (documented in saver_maze3d_core.h) */
 void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c)
 {
     /* a ray each two columns (each a pixel pair, written as one 32-bit word); a row at a time */
-    static int32_t top[DRAW_W_MAX / 2];                    /* each ray's wall: first row */
+    static int32_t top[DRAW_W_MAX / 2];                    /* each ray's wall: first row drawn */
     static uint32_t span[DRAW_W_MAX / 2];                  /* its rows less one (a row y is wall: y - top <= span) */
-    static uint32_t body[DRAW_W_MAX / 2];                  /* its colour, twice */
-    static uint16_t rim[DRAW_W_MAX / 2];                   /* its top and bottom lines' colour */
-    static uint8_t rim_w[DRAW_W_MAX / 2];                  /* and thickness (0: off the screen) */
+    static int32_t v0[DRAW_W_MAX / 2];                     /* the texture's row at y = 0, 16.16 (may be far below 0) */
+    static int32_t dv[DRAW_W_MAX / 2];                     /* its step a row, 16.16 */
+    static const uint8_t *col[DRAW_W_MAX / 2];             /* the texture's column it hits (flat: s_flat_col) */
+    static const uint16_t *pal[DRAW_W_MAX / 2];            /* the materials' colours at its shade */
     static uint16_t row_bg[DRAW_H_MAX];                    /* each row's ceiling or floor */
     static uint32_t line[DRAW_W_MAX / 2];                  /* a row built here (internal RAM), then copied */
+    make_texture();
     w = (w > DRAW_W_MAX ? DRAW_W_MAX : w) & ~1;
     h = h > DRAW_H_MAX ? DRAW_H_MAX : h;
     const int rays = w / 2;
@@ -351,21 +419,29 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         dist = dist < 0.05f ? 0.05f : dist;
         float wall_u = side == 0 ? s_py + dist * ry : s_px + dist * rx;   /* where along the block it's hit */
         wall_u -= floorf(wall_u);
+        if ((side == 0 && rx < 0) || (side == 1 && ry > 0)) {
+            wall_u = 1.0f - wall_u;                         /* (each face seen the same way round) */
+        }
         const float line_h = h / dist;                     /* px a block tall */
-        int t = (int)(h / 2 - line_h / 2), b = (int)(h / 2 + line_h / 2);
-        rim_w[i] = (uint8_t)(t < 0 ? 0 : line_h > 240 ? 3 : line_h > 60 ? 2 : 1);
+        const float wall_top = h / 2 - line_h / 2;
+        int t = (int)wall_top, b = (int)(h / 2 + line_h / 2);
         t = t < 0 ? 0 : t;
         b = b > h - 1 ? h - 1 : b;
         top[i] = t;
         span[i] = (uint32_t)(b - t);
         int shade = (int)(dist * (MAZE3D_SHADES / FOG_DIST));
         shade = shade >= MAZE3D_SHADES ? MAZE3D_SHADES - 1 : shade;
-        float edge = 2.0f / line_h;                         /* a line some 2 px wide, in blocks */
-        edge = edge > 0.06f ? 0.06f : edge;
-        const bool on_edge = wall_u < edge || wall_u > 1.0f - edge;
-        const uint16_t col = block == MAZE3D_EXIT ? c->exit[shade] : on_edge ? c->edge[shade] : c->wall[side][shade];
-        body[i] = (uint32_t)col | (uint32_t)col << 16;
-        rim[i] = block == MAZE3D_EXIT ? c->exit[0] : c->edge[shade];
+        pal[i] = block == MAZE3D_EXIT ? c->exit[shade] : c->wall[side][shade];
+        if (line_h < MAZE3D_FLAT_PX) {
+            col[i] = s_flat_col;
+            dv[i] = v0[i] = 0;
+            continue;
+        }
+        int u = (int)(wall_u * MAZE3D_TEX);
+        u = u >= MAZE3D_TEX ? MAZE3D_TEX - 1 : u;
+        col[i] = s_tex[u];
+        dv[i] = (int32_t)(MAZE3D_TEX * 65536.0f / line_h);
+        v0[i] = (int32_t)(-wall_top * dv[i]);
     }
     for (int y = 0; y < h; y++) {                           /* the ceiling and floor gradients */
         if (y < h / 2) {
@@ -374,21 +450,15 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
             row_bg[y] = mix565(c->floor_mid, c->floor_bottom, (y - h / 2) * 256 / (h - h / 2));
         }
     }
-    for (int y = 0; y < h; y++) {                           /* the rows: one compare a pixel pair, one copy a row */
-        const uint32_t bg = (uint32_t)row_bg[y] | (uint32_t)row_bg[y] << 16;
+    for (int y = 0; y < h; y++) {                           /* the rows: built in line, copied once */
+        const uint32_t bg = (uint32_t)row_bg[y] * 0x10001u;
         for (int i = 0; i < rays; i++) {
-            line[i] = (uint32_t)(y - top[i]) <= span[i] ? body[i] : bg;
+            /* (the row wrapped, not clamped: the texture's first and last rows are both seam) */
+            line[i] = (uint32_t)(y - top[i]) > span[i]
+                      ? bg
+                      : (uint32_t)pal[i][col[i][((v0[i] + y * dv[i]) >> 16) & (MAZE3D_TEX - 1)]] * 0x10001u;
         }
         memcpy(px + y * stride, line, (size_t)w * sizeof(uint16_t));
-    }
-    for (int i = 0; i < rays; i++) {                        /* the walls' top and bottom lines, on top */
-        for (int k = 0; k < rim_w[i]; k++) {
-            const int ys[2] = {top[i] + k, top[i] + (int)span[i] - k};
-            for (int j = 0; j < 2; j++) {
-                uint16_t *p = px + ys[j] * stride + 2 * i;
-                p[0] = p[1] = rim[i];
-            }
-        }
     }
 }
 

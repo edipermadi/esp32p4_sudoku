@@ -22,9 +22,9 @@ extern "C" {
  *        of dead ends), stepping from cell to cell and turning with eased motion. At the exit it walks up to
  *        the glowing wall, the picture fades out and the next maze fades in.
  * The maze is kept as a map of blocks (MAZE3D_MAP(n) a side: cells on odd squares, walls whole blocks between),
- * and drawn by casting a ray per screen column (maze3d_draw()): each wall slice shaded by its distance (fading
- * into the dark) and by which way it faces, pale lines where two blocks meet and along the wall's top and
- * bottom, the ceiling and floor in gradients.
+ * and drawn by casting a ray per two screen columns (maze3d_draw()): each wall slice textured with panels
+ * (maze3d_texel(): the texture's column where the ray hits, stepped down the slice), shaded by its distance
+ * (fading into the dark) and by which way it faces; far walls flat; the ceiling and floor in gradients.
  * @{
  */
 
@@ -36,6 +36,8 @@ extern "C" {
 #define MAZE3D_STEP_MS  900                   /**< a step from one cell to the next, ms */
 #define MAZE3D_TURN_MS  1000                  /**< a quarter turn, ms */
 #define MAZE3D_FADE_MS  1500                  /**< the fade out at the exit, and in at a new maze, ms */
+#define MAZE3D_TEX      64                    /**< the wall texture's side, texels (a block's face) */
+#define MAZE3D_FLAT_PX  72                    /**< a wall less tall than this, px, is drawn flat (far: no texture seen) */
 
 /** @brief A block of the map. */
 typedef enum {
@@ -44,11 +46,24 @@ typedef enum {
     MAZE3D_EXIT,                              /**< the exit's glowing wall */
 } maze3d_block_t;
 
-/** @brief The colours maze3d_draw() paints with, RGB565 (the caller fades them). */
+/** @brief The wall panels' materials: what each texel of the texture is (maze3d_texel()). */
+typedef enum {
+    MAZE3D_SEAM = 0,                          /**< the dark seam between panels */
+    MAZE3D_BEVEL_DARK,                        /**< a panel's bevel facing down or right, in shadow */
+    MAZE3D_FACE,                              /**< a panel's face (far walls are drawn all in it) */
+    MAZE3D_FACE_LOW,                          /**< its lower part, a little darker */
+    MAZE3D_BEVEL_LIGHT,                       /**< a bevel facing up or left, catching the light */
+    MAZE3D_GLOW,                              /**< the glowing strip */
+    MAZE3D_GLOW_EDGE,                         /**< the strip's soft edge */
+    MAZE3D_RIVET,                             /**< a rivet in a panel's corner */
+    MAZE3D_MATS                               /**< how many */
+} maze3d_mat_t;
+
+/** @brief The colours maze3d_draw() paints with, RGB565 (the caller fades them and fogs them by distance). */
 typedef struct {
-    uint16_t wall[2][MAZE3D_SHADES];          /**< walls facing east-west [0] and north-south [1], near to far */
-    uint16_t edge[MAZE3D_SHADES];             /**< the lines where blocks meet, near to far */
-    uint16_t exit[MAZE3D_SHADES];             /**< the exit's wall, near to far */
+    uint16_t wall[2][MAZE3D_SHADES][MAZE3D_MATS];   /**< walls facing east-west [0] and north-south [1]: each
+                                                         shade (near to far), each material */
+    uint16_t exit[MAZE3D_SHADES][MAZE3D_MATS];      /**< the exit's wall, the same way */
     uint16_t sky_top;                         /**< the ceiling at the top of the screen */
     uint16_t sky_mid;                         /**< and at the horizon */
     uint16_t floor_mid;                       /**< the floor at the horizon */
@@ -79,6 +94,15 @@ int maze3d_bright(void);
  * @param[in] c  the colours
  */
 void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c);
+
+/**
+ * @brief The wall texture: two panels a block, one above the other, each in a dark seam, bevelled (lit above
+ *        and to the left), with rivets in its corners and, in the lower panel, a glowing strip.
+ * @param[in] u  across, 0..MAZE3D_TEX-1
+ * @param[in] v  down, 0..MAZE3D_TEX-1
+ * @return its material, a maze3d_mat_t
+ */
+int maze3d_texel(int u, int v);
 
 /* the state, for the tests */
 
