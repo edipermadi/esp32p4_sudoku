@@ -174,6 +174,21 @@ bool sudoku_ui_state(sudoku_ui_state_t *st, char board[82]);
  */
 void sudoku_ui_screen_name(char *buf, size_t n);
 
+/** @brief Where sudoku_ui_inspect() writes its lines (one at a time, no new line at the end). */
+typedef void (*sudoku_ui_line_fn)(const char *line);
+
+/**
+ * @brief What a finger can tap now (devctl "ui"; ui_inspect.c): first "UI screen NAME WHERE" (WHERE: screen,
+ *        dialog, lock, dark), then one line a target, "UI PATH ID X1 Y1 X2 Y2 KIND STATE "TEXT"":
+ *        its path ("s.3.0.2"; a matrix key "...#7"), LVGL's widget id ("button12", "-" without LV_USE_OBJ_ID), the
+ *        rectangle shown on the screen (inclusive), its kind (button, key, kbkey, switch, checkbox, slider,
+ *        dropdown, roller, textbox, arc, tappable, backdrop), its state (disabled, checked, focused, partial; "-"
+ *        for none) and its text (symbols as "[close]"). Call from the LVGL task.
+ * @param[in] out  where the lines go
+ * @return the targets listed
+ */
+int sudoku_ui_inspect(sudoku_ui_line_fn out);
+
 /**
  * @brief Deletes a saved or imported collection, as the Puzzles screen's Delete collection does (devctl
  *        "colldel"): its puzzles stay on the board, with their solves, History and Gameplays; an

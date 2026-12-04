@@ -1,7 +1,8 @@
 /**
  * @file devctl_screen.c
  * @ingroup devctl
- * @brief shot, bench, screenoff, home: what the screen shows, how fast it redraws, turning it off, back to Home.
+ * @brief shot, bench, screenoff, home, ui: what the screen shows, how fast it redraws, turning it off, back to
+ *        Home, what can be tapped.
  */
 #include "devctl_internal.h"
 #include <stdio.h>
@@ -112,6 +113,21 @@ void devctl_home(void)
         }
         devctl_pump(HOME_STEP_MS);
     }
+}
+
+/**
+ * @brief One line of sudoku_ui_inspect()'s, to the port.
+ * @param[in] line  the line
+ */
+static void ui_line(const char *line)
+{
+    serial_printf("%s\n", line);
+}
+
+/* (documented in devctl_internal.h) */
+void devctl_ui(void)
+{
+    devctl_reply("OK ui %d\n", sudoku_ui_inspect(ui_line));
 }
 
 /**

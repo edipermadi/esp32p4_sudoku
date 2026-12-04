@@ -266,6 +266,7 @@ src/ui_lock.c           the lock screen (Swipe or PIN) and the keypad it shares
 src/ui_pin_setup.c      Settings' PIN setup: a new PIN typed twice
 src/lock_core.c         the lock's PIN without LVGL: right or wrong, tries, the wait, setting a new one
 src/ui_remote.c         what serial control asks of the UI: fill, state, the screen's name, what uses the card, Benchmarking
+src/ui_inspect.c        devctl ui: what a finger can tap now, each target's rectangle, kind, state, text and id
 src/ui_internal.h       what the UI files share: includes, macros, types, and the functions and variables used by more than one
 src/ui_common.c         widgets and helpers, dialogs (make_msgbox())
 src/ui_palette.c        the colours: dark and light schemes, accents, colour-blind colours; the brightness in effect
@@ -369,7 +370,7 @@ src/ui_avatar_picker.c  the avatar picker
 src/players_core.c      Players' data without LVGL calls: the list, switching, colours, avatars, add, rename, delete
 src/devctl.c            serial control: screenshots, simulated touches, files, SQL (tools/devctl.py)
 src/devctl_touch.c      devctl: tap, long, swipe, press, move, release
-src/devctl_screen.c     devctl: shot, bench, screenoff, home
+src/devctl_screen.c     devctl: shot, bench, screenoff, home, ui
 src/devctl_files.c      devctl: ls, get, put, mv, rm, mkdir
 src/devctl_game.c       devctl: state, fill
 src/devctl_genbench.c   devctl: genbench

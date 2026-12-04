@@ -744,8 +744,9 @@
 /** Widget names (lv_obj_set_name) */
 #define LV_USE_OBJ_NAME 0
 
-/** Widget id (lv_obj_set_id) */
-#define LV_USE_OBJ_ID 0
+/** Widget id (lv_obj_set_id): on for devctl "ui", which lists each button's id ("button12": a counter per
+ *  widget class, counting up as widgets are made); costs a pointer per widget */
+#define LV_USE_OBJ_ID 1
 
 #if LV_USE_OBJ_ID
 /** Automatic ID assignment on widget creation */

@@ -156,6 +156,10 @@ static void run(char *line)
         devctl_genbench(line);
         return;
     }
+    if (!strcmp(cmd, "ui")) {                      /* ui: the screen and what can be tapped on it (serial only) */
+        devctl_ui();
+        return;
+    }
     if (!strcmp(cmd, "home")) {                    /* home: back to Home, unless something can't be interrupted */
         devctl_home();
         return;

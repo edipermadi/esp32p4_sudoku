@@ -12,6 +12,14 @@ Commands (on the command line, or one per line in a script; # starts a comment):
     swipe X1 Y1 X2 Y2 [MS]  a drag (default 300 ms)
     press X Y | move X Y | release [X Y]
     wait MS                 let the UI run
+    ui [--raw]              what can be tapped now: the screen (and whether a dialog, the lock
+                            screen or the dark screen is up), then each button, key, switch ...
+                            a finger can reach: its path (s.3.0.2: the screen's child 3, its
+                            child 0 ...; a key of a button matrix: ...#7), LVGL's widget id
+                            (button12), the rectangle shown X1,Y1-X2,Y2 (inclusive), its centre
+                            (to tap), its kind, its state (disabled, checked, focused, partial:
+                            partly scrolled away) and its text ([close] for a symbol); --raw:
+                            the board's UI lines as they come
     home                    back to Home (its first page): closes the dialogs and leaves the
                             screens as the BOOT button's Back does, a step at a time; a dark
                             screen stays dark and a lock screen stays up (Home goes under it);
@@ -836,6 +844,41 @@ def run(board, words):
         print("typed %s, the box now %s" % (line.split()[2], line.split(" ", 3)[3] if len(line.split()) > 3 else '""'))
     elif cmd == "key":                              # a key of that keyboard: enter, backspace, clear, cancel
         board.command(" ".join(words), timeout=20, fail="ERR")
+    elif cmd == "ui":                               # what can be tapped: see the help above
+        board.ser.write(b"ui\n")
+        rows, end = [], time.time() + 20
+        while True:
+            line = board.readline(max(0.1, end - time.time()))
+            if line is None:
+                sys.exit("timed out waiting for ui (is the board on %s?)" % board.ser.port)
+            if line.startswith("ERR"):
+                sys.exit(line)
+            if line.startswith("OK ui"):
+                break
+            if not line.startswith("UI "):
+                continue
+            if "--raw" in words[1:]:
+                print(line)
+                continue
+            if line.startswith("UI screen "):
+                parts = line.split()
+                print("screen %s (%s)" % (parts[2], parts[3] if len(parts) > 3 else "screen"))
+                continue
+            head, _, text = line.partition(' "')
+            p = head.split()
+            if len(p) < 9:
+                continue
+            x1, y1, x2, y2 = (int(v) for v in p[3:7])
+            rows.append((p[1], p[2], "%d,%d-%d,%d" % (x1, y1, x2, y2), "%d %d" % ((x1 + x2) // 2, (y1 + y2) // 2),
+                         p[7], p[8], text[:-1] if text.endswith('"') else text))
+        if rows:
+            heads = ("path", "id", "area", "tap", "kind", "state", "text")
+            w = [max(len(h), *(len(r[i]) for r in rows)) for i, h in enumerate(heads[:-1])]
+            print("  ".join(h.ljust(w[i]) for i, h in enumerate(heads[:-1])) + "  text")
+            for r in rows:
+                print("  ".join(v.ljust(w[i]) for i, v in enumerate(r[:-1])) + "  " + r[-1])
+        if "--raw" not in words[1:]:
+            print("%d target%s" % (len(rows), "" if len(rows) == 1 else "s"))
     elif cmd == "home":                             # back to Home: "OK home <steps> home[, ...]" or ERR
         board.ser.write(b"home\n")
         line = board.wait_for("OK home", 60, fail="ERR")
