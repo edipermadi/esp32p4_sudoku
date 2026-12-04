@@ -16,6 +16,7 @@ digraph saver {
     galaxy[label="Galaxy collision: two disks of stars meet,\ntidal tails, a merger, the next pair,\n25 fps, CPU at full speed"];
     ising [label="Ising magnet: 180 x 180 spins,\n25 Metropolis sweeps a second,\nabout 14 fps, cold, critical, hot\nand back (255 s),\nCPU at full speed"];
     cloth [label="Cloth: a puzzle's board hung\nin a gusting wind, 25 fps,\nblown away every 90 s,\nCPU at full speed"];
+    maze3d[label="3D maze: a random maze walked\nthrough (right hand on the wall),\na new one at each exit, about 14 fps,\nCPU at full speed"];
     liss  [label="Lissajous (blue, yellow dot),\nturning figure and beam, 25 fps,\nnew ratio every 16 s"];
     boids [label="Boids (blue, green, yellow\nflocks; red hawks), fading trails, 25 fps,\nCPU at full speed"];
     attr  [label="Strange attractor,\ndrawn point by point for 2 minutes,\nthen cleared, the next,\nCPU at full speed"];
@@ -48,6 +49,7 @@ digraph saver {
     clk -> galaxy [label="Galaxy collision"];
     clk -> ising [label="Ising magnet"];
     clk -> cloth [label="Cloth"];
+    clk -> maze3d [label="3D maze"];
     clk -> life [label="an automaton"];
     clk -> a3d [label="a 3D automaton"];
     clk -> dark [label="Dark"];
@@ -65,6 +67,7 @@ digraph saver {
     galaxy -> tap1;
     ising -> tap1;
     cloth -> tap1;
+    maze3d -> tap1;
     life -> tap1;
     a3d -> tap1;
     tap1 -> wake [label="yes"];

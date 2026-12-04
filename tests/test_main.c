@@ -47,6 +47,7 @@
 #include "saver_ripple_core.h"
 #include "saver_ising_core.h"
 #include "saver_cloth_core.h"
+#include "saver_maze3d_core.h"
 #include "saver_galaxy_core.h"
 #include "four_core.h"
 #include "reversi_core.h"
@@ -4771,6 +4772,141 @@ static void test_slide(void)
     CHECK(slide_tap(&g, 15) == 3 && is_slide_solved(&g) && g.moves == 9 && slide_tap(&g, 14) == 0);
 }
 
+/**
+ * @brief The 3D maze (the screen saver): each maze is perfect (every cell reached, one way between any two:
+ *        as many passages as cells less one), walled all round; the exit is the dead end farthest from the
+ *        start, its wall the only glowing one; the right-hand walk steps between neighbouring open cells and
+ *        always reaches it (within three hours), then fades out and in on a new maze; every pixel is painted; a seed makes the
+ *        same maze.
+ */
+static void test_maze3d(void)
+{
+    static uint16_t px[720 * 720];
+    maze3d_colours_t c;
+    memset(&c, 0, sizeof(c));
+    for (int s = 0; s < MAZE3D_SHADES; s++) {
+        c.wall[0][s] = 1;
+        c.wall[1][s] = 2;
+        c.edge[s] = 3;
+        c.exit[s] = 4;
+    }
+    c.sky_top = c.sky_mid = 5;
+    c.floor_mid = c.floor_bottom = 6;
+    for (uint32_t seed = 1; seed <= 40; seed++) {
+        maze3d_start(seed * 2654435761u);
+        const int n = maze3d_cells(), m = MAZE3D_MAP(n);
+        CHECK(n >= MAZE3D_MIN && n <= MAZE3D_MAX);
+        int passages = 0, exits = 0;
+        for (int y = 0; y < m; y++) {
+            for (int x = 0; x < m; x++) {
+                const int b = maze3d_block(x, y);
+                if (x == 0 || y == 0 || x == m - 1 || y == m - 1) {
+                    CHECK(b != MAZE3D_OPEN);            /* (walled all round) */
+                }
+                if (x % 2 == 0 && y % 2 == 0) {
+                    CHECK(b == MAZE3D_WALL);            /* (the posts between) */
+                }
+                if (x % 2 == 1 && y % 2 == 1) {
+                    CHECK(b == MAZE3D_OPEN);            /* (every cell) */
+                }
+                passages += (x + y) % 2 == 1 && b == MAZE3D_OPEN;
+                exits += b == MAZE3D_EXIT;
+            }
+        }
+        CHECK(passages == n * n - 1 && exits == 1);
+        /* every cell reached from the start; the exit the farthest dead end */
+        int sx, sy, ex, ey;
+        maze3d_ends(&sx, &sy, &ex, &ey);
+        int dist[MAZE3D_MAX * MAZE3D_MAX], queue[MAZE3D_MAX * MAZE3D_MAX], head = 0, tail = 0;
+        static const int DX[4] = {1, 0, -1, 0}, DY[4] = {0, 1, 0, -1};
+        for (int i = 0; i < n * n; i++) {
+            dist[i] = -1;
+        }
+        dist[sy * n + sx] = 0;
+        queue[tail++] = sy * n + sx;
+        int far_dead = -1;
+        while (head < tail) {
+            const int cc = queue[head++], cx = cc % n, cy = cc / n;
+            int open = 0;
+            for (int d = 0; d < 4; d++) {
+                if (maze3d_block(2 * cx + 1 + DX[d], 2 * cy + 1 + DY[d]) == MAZE3D_OPEN) {
+                    open++;
+                    const int nc = (cy + DY[d]) * n + cx + DX[d];
+                    if (dist[nc] < 0) {
+                        dist[nc] = dist[cc] + 1;
+                        queue[tail++] = nc;
+                    }
+                }
+            }
+            if (open == 1 && cc != sy * n + sx && (far_dead < 0 || dist[cc] > far_dead)) {
+                far_dead = dist[cc];
+            }
+        }
+        CHECK(tail == n * n && dist[ey * n + ex] == far_dead);
+        bool by_exit = false;                           /* (the glowing wall is the exit cell's) */
+        for (int d = 0; d < 4; d++) {
+            by_exit = by_exit || maze3d_block(2 * ex + 1 + DX[d], 2 * ey + 1 + DY[d]) == MAZE3D_EXIT;
+        }
+        CHECK(by_exit);
+        /* the walk: from cell to neighbouring open cell, to the exit, within 10 minutes; the fades */
+        CHECK(maze3d_bright() == 0);
+        int wx = sx, wy = sy, ms = 0, peak = 0;
+        bool steps_ok = true, at_exit = false;
+        while (!maze3d_done() && ms < 3 * 3600000) {
+            maze3d_step(40);
+            ms += 40;
+            int x, y;
+            maze3d_walker(&x, &y);
+            if (maze3d_done()) {
+                break;
+            }
+            if (x != wx || y != wy) {
+                const int dx = x - wx, dy = y - wy;
+                bool ok = (dx * dx + dy * dy) == 1;
+                for (int d = 0; d < 4 && ok; d++) {
+                    if (DX[d] == dx && DY[d] == dy) {
+                        ok = maze3d_block(2 * wx + 1 + dx, 2 * wy + 1 + dy) == MAZE3D_OPEN;
+                    }
+                }
+                steps_ok = steps_ok && ok;
+                wx = x;
+                wy = y;
+            }
+            at_exit = at_exit || (x == ex && y == ey);
+            peak = maze3d_bright() > peak ? maze3d_bright() : peak;
+        }
+        CHECKF(maze3d_done() == 1 && steps_ok && at_exit && peak == 255, "maze3d: seed %u, %d ms", seed, ms);
+        CHECK(maze3d_bright() < 64);                    /* (the next maze fading in) */
+        if (seed <= 4) {                                /* every pixel painted, at full and a smaller size */
+            for (int i = 0; i < 720 * 720; i++) {
+                px[i] = 0xBEEF;
+            }
+            maze3d_step(5000);
+            maze3d_draw(px, 720, 720, 720, &c);
+            int unpainted = 0, walls = 0;
+            for (int i = 0; i < 720 * 720; i++) {
+                unpainted += px[i] == 0xBEEF;
+                walls += px[i] >= 1 && px[i] <= 4;
+            }
+            CHECK(unpainted == 0 && walls > 720 * 20);
+            maze3d_draw(px, 720, 300, 200, &c);
+            CHECK(px[199 * 720 + 299] != 0xBEEF && px[200 * 720 + 300] != 0xBEEF);
+        }
+    }
+    /* the same seed: the same maze */
+    uint8_t a[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];
+    maze3d_start(99);
+    for (int i = 0; i < MAZE3D_MAP_MAX * MAZE3D_MAP_MAX; i++) {
+        a[i] = (uint8_t)maze3d_block(i % MAZE3D_MAP_MAX, i / MAZE3D_MAP_MAX);
+    }
+    maze3d_start(99);
+    bool same = true;
+    for (int i = 0; i < MAZE3D_MAP_MAX * MAZE3D_MAP_MAX; i++) {
+        same = same && a[i] == maze3d_block(i % MAZE3D_MAP_MAX, i / MAZE3D_MAP_MAX);
+    }
+    CHECK(same);
+}
+
 int main(int argc, char **argv)
 {
     static const test_t TESTS[] = {
@@ -4798,6 +4934,7 @@ int main(int argc, char **argv)
         {"galaxy collision (screen saver)", test_galaxy},
         {"Ising magnet (screen saver)", test_ising},
         {"Cloth (screen saver)", test_cloth},
+        {"3D maze (screen saver)", test_maze3d},
         {"four in a row", test_four},
         {"reversi", test_reversi},
         {"mines", test_mines},

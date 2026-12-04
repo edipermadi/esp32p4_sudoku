@@ -1,0 +1,121 @@
+/**
+ * @file saver_maze3d_core.h
+ * @ingroup saver_maze3d_core
+ * @brief A walk through a random 3D maze, for the screen saver, without LVGL (drawn by ui_saver_maze3d.c).
+ */
+#pragma once
+#include <stdbool.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/**
+ * @defgroup saver_maze3d_core 3D maze core
+ * @ingroup ui_sudoku
+ * @brief A random maze of MAZE3D_MIN..MAZE3D_MAX cells a side, walked through at eye level. Each maze is made
+ *        anew: half the time by a recursive backtracker (long winding corridors), half by Prim's method (many
+ *        short branches), both "perfect" (exactly one way between any two cells). The walk starts at a random
+ *        cell; the exit is the dead end farthest from it (a breadth-first search), its end wall glowing. The
+ *        walker keeps its right hand on the wall, which in a perfect maze always reaches the exit (often by way
+ *        of dead ends), stepping from cell to cell and turning with eased motion. At the exit it walks up to
+ *        the glowing wall, the picture fades out and the next maze fades in.
+ * The maze is kept as a map of blocks (MAZE3D_MAP(n) a side: cells on odd squares, walls whole blocks between),
+ * and drawn by casting a ray per screen column (maze3d_draw()): each wall slice shaded by its distance (fading
+ * into the dark) and by which way it faces, pale lines where two blocks meet and along the wall's top and
+ * bottom, the ceiling and floor in gradients.
+ * @{
+ */
+
+#define MAZE3D_MIN      20                    /**< the smallest maze, cells a side */
+#define MAZE3D_MAX      30                   /**< the largest */
+#define MAZE3D_MAP(n)   (2 * (n) + 1)         /**< its block map's side */
+#define MAZE3D_MAP_MAX  MAZE3D_MAP(MAZE3D_MAX) /**< the largest map */
+#define MAZE3D_SHADES   64                    /**< wall shades by distance (0 nearest) */
+#define MAZE3D_STEP_MS  900                   /**< a step from one cell to the next, ms */
+#define MAZE3D_TURN_MS  1000                  /**< a quarter turn, ms */
+#define MAZE3D_FADE_MS  1500                  /**< the fade out at the exit, and in at a new maze, ms */
+
+/** @brief A block of the map. */
+typedef enum {
+    MAZE3D_OPEN = 0,                          /**< a cell or a passage */
+    MAZE3D_WALL,                              /**< a wall */
+    MAZE3D_EXIT,                              /**< the exit's glowing wall */
+} maze3d_block_t;
+
+/** @brief The colours maze3d_draw() paints with, RGB565 (the caller fades them). */
+typedef struct {
+    uint16_t wall[2][MAZE3D_SHADES];          /**< walls facing east-west [0] and north-south [1], near to far */
+    uint16_t edge[MAZE3D_SHADES];             /**< the lines where blocks meet, near to far */
+    uint16_t exit[MAZE3D_SHADES];             /**< the exit's wall, near to far */
+    uint16_t sky_top;                         /**< the ceiling at the top of the screen */
+    uint16_t sky_mid;                         /**< and at the horizon */
+    uint16_t floor_mid;                       /**< the floor at the horizon */
+    uint16_t floor_bottom;                    /**< and at the bottom */
+} maze3d_colours_t;
+
+/**
+ * @brief A new maze and a walk through it from a random cell.
+ * @param[in] seed  the random seed (any value; the same seed makes the same maze and walk)
+ */
+void maze3d_start(uint32_t seed);
+/**
+ * @brief Time passes: the walker moves on (and at the exit, the fades and the next maze).
+ * @param[in] ms  how long, ms
+ */
+void maze3d_step(int ms);
+/**
+ * @brief How bright the picture is now (the fades at the exit and at a new maze).
+ * @return 0 (black) .. 255 (full)
+ */
+int maze3d_bright(void);
+/**
+ * @brief Draws what the walker sees.
+ * @param[out] px  the picture, RGB565
+ * @param[in] stride  pixels a row of px
+ * @param[in] w  the picture's width, px
+ * @param[in] h  its height, px
+ * @param[in] c  the colours
+ */
+void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c);
+
+/* the state, for the tests */
+
+/**
+ * @brief The maze's size.
+ * @return cells a side
+ */
+int maze3d_cells(void);
+/**
+ * @brief A block of the map.
+ * @param[in] x  its column, 0..MAZE3D_MAP(n)-1
+ * @param[in] y  its row
+ * @return a maze3d_block_t (off the map: MAZE3D_WALL)
+ */
+int maze3d_block(int x, int y);
+/**
+ * @brief Where the walk started, and where it ends.
+ * @param[out] sx  the start cell's column, cells
+ * @param[out] sy  its row
+ * @param[out] ex  the exit cell's column
+ * @param[out] ey  its row
+ */
+void maze3d_ends(int *sx, int *sy, int *ex, int *ey);
+/**
+ * @brief The walker's cell now (the one it's leaving, while it steps).
+ * @param[out] x  its column, cells
+ * @param[out] y  its row
+ */
+void maze3d_walker(int *x, int *y);
+/**
+ * @brief Mazes walked since maze3d_start() (each arrival and fade counts one).
+ * @return how many
+ */
+int maze3d_done(void);
+
+/** @} */
+
+#ifdef __cplusplus
+}
+#endif

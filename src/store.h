@@ -391,6 +391,7 @@ typedef enum {
     SAVER_MODE_GALAXY = 27,                 /**< two galaxies colliding, in 3Blue1Brown's colours */
     SAVER_MODE_ISING = 28,                  /**< the Ising model of a magnet, in 3Blue1Brown's blue and gold */
     SAVER_MODE_CLOTH = 29,                  /**< a sudoku board as cloth blowing in the wind, in 3Blue1Brown's colours */
+    SAVER_MODE_MAZE3D = 30,                 /**< a walk through a random 3D maze, in 3Blue1Brown's blues */
     SAVER_MODE_COUNT                        /**< how many */
 } store_saver_t;
 /**

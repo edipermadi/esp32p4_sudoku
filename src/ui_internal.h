@@ -1680,6 +1680,15 @@ bool saver_cloth_start(lv_obj_t *parent);
 /** @brief The cloth screen saver stops: its picture and memory go (nothing if it isn't on). */
 void saver_cloth_stop(void);
 /**
+ * @brief The 3D maze screen saver starts (ui_saver_maze3d.c): a walk through a random maze at eye level, a new
+ *        maze at each exit.
+ * @param[in] parent  the screen saver's cover
+ * @return false if there was no memory for it
+ */
+bool saver_maze3d_start(lv_obj_t *parent);
+/** @brief The 3D maze screen saver stops: its picture goes (nothing if it isn't on). */
+void saver_maze3d_stop(void);
+/**
  * @brief A cellular automaton screen saver starts (ui_saver_automata.c: Game of Life, Brian's Brain,
  *        Langton's ant and the rest): its rule on a grid of dots on the savers' picture.
  * @param[in] parent  the screen saver's cover

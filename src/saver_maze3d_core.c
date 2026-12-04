@@ -1,0 +1,432 @@
+/**
+ * @file saver_maze3d_core.c
+ * @ingroup saver_maze3d_core
+ * @brief A walk through a random 3D maze: the maze made (a backtracker or Prim's), the exit found (a
+ *        breadth-first search), the right-hand walk, and a ray cast per column, painted a row at a time.
+ */
+#include "saver_maze3d_core.h"
+#include <math.h>
+#include <string.h>
+
+#define QUARTER    1.57079633f              /**< a quarter turn, radians */
+#define FULL_TURN  6.28318531f              /**< a full turn */
+#define PLANE      0.70f                    /**< the camera plane's half width (a field of view of some 70 degrees) */
+#define FOG_DIST   9.0f                     /**< blocks away at which walls are their darkest shade */
+#define APPROACH   0.55f                    /**< how far toward the exit's wall the walker goes, blocks */
+#define PAUSE_MS   700                      /**< the pause before the fade out, and before the first step */
+#define DRAW_W_MAX 720                      /**< the widest picture maze3d_draw() takes */
+#define DRAW_H_MAX 720                      /**< the tallest */
+
+/** @brief What the walker is doing. */
+typedef enum {
+    PH_WAIT = 0,                            /**< standing (the fade in, or the pause at the exit) */
+    PH_TURN,                                /**< turning on the spot */
+    PH_MOVE,                                /**< stepping to the next cell */
+    PH_APPROACH,                            /**< walking up to the exit's wall */
+    PH_FADE_OUT,                            /**< the picture going dark */
+} phase_t;
+
+static const int DX[4] = {1, 0, -1, 0};     /**< east, south, west, north (y down the map) */
+static const int DY[4] = {0, 1, 0, -1};
+
+static uint8_t s_map[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];   /**< the blocks, row by row */
+static int s_n;                             /**< cells a side */
+static int s_m;                             /**< the map's side */
+static uint32_t s_rng;                      /**< the random state */
+static int s_sx, s_sy, s_ex, s_ey;          /**< the start and exit cells */
+static int s_cx, s_cy;                      /**< the walker's cell */
+static int s_dir;                           /**< its heading, 0..3 */
+static float s_px, s_py;                    /**< its position, blocks */
+static float s_ang;                         /**< its heading, radians (east 0, south pi/2) */
+static float s_from_x, s_from_y, s_from_a;  /**< where the current motion began */
+static float s_to_x, s_to_y, s_to_a;        /**< and where it ends */
+static phase_t s_phase;                     /**< what it's doing */
+static int s_t;                             /**< ms into it */
+static int s_len;                           /**< its length, ms */
+static int s_bright;                        /**< 0..255 */
+static int s_fade_in;                       /**< ms into the fade in (MAZE3D_FADE_MS: done) */
+static int s_done;                          /**< mazes walked */
+
+/**
+ * @brief A small random number generator (xorshift32).
+ * @return the next number
+ */
+static uint32_t rnd(void)
+{
+    uint32_t x = s_rng;
+    x ^= x << 13;
+    x ^= x >> 17;
+    x ^= x << 5;
+    s_rng = x;
+    return x;
+}
+
+/**
+ * @brief A block of the map, by its square.
+ * @param[in] x  column
+ * @param[in] y  row
+ * @return a pointer to it
+ */
+static uint8_t *at(int x, int y)
+{
+    return &s_map[y * s_m + x];
+}
+
+/**
+ * @brief A cell's passage in a direction is open.
+ * @param[in] cx  the cell's column
+ * @param[in] cy  its row
+ * @param[in] d  the direction
+ * @return true if so
+ */
+static bool is_open(int cx, int cy, int d)
+{
+    return *at(2 * cx + 1 + DX[d], 2 * cy + 1 + DY[d]) == MAZE3D_OPEN;
+}
+
+/**
+ * @brief Digs the passages: a recursive backtracker (with a stack of its own) or Prim's method.
+ * @param[in] prim  Prim's method (else the backtracker)
+ */
+static void dig(bool prim)
+{
+    static uint16_t list[MAZE3D_MAX * MAZE3D_MAX];  /* the stack, or Prim's frontier */
+    static uint8_t in[MAZE3D_MAX * MAZE3D_MAX];     /* a cell is in the maze */
+    const int n = s_n;
+    memset(in, 0, sizeof(in));
+    int k = 0;
+    const int first = (int)(rnd() % (uint32_t)(n * n));
+    in[first] = 1;
+    *at(2 * (first % n) + 1, 2 * (first / n) + 1) = MAZE3D_OPEN;
+    list[k++] = (uint16_t)first;
+    while (k) {
+        const int i = prim ? (int)(rnd() % (uint32_t)k) : k - 1;
+        const int c = list[i], cx = c % n, cy = c / n;
+        int dirs[4], nd = 0;
+        for (int d = 0; d < 4; d++) {                       /* the neighbours not in the maze yet */
+            const int x = cx + DX[d], y = cy + DY[d];
+            if (x >= 0 && x < n && y >= 0 && y < n && !in[y * n + x]) {
+                dirs[nd++] = d;
+            }
+        }
+        if (!nd) {
+            list[i] = list[--k];                            /* (backtracker: i is the top, so this pops it) */
+            continue;
+        }
+        const int d = dirs[rnd() % (uint32_t)nd];
+        const int x = cx + DX[d], y = cy + DY[d];
+        *at(2 * cx + 1 + DX[d], 2 * cy + 1 + DY[d]) = MAZE3D_OPEN;
+        *at(2 * x + 1, 2 * y + 1) = MAZE3D_OPEN;
+        in[y * n + x] = 1;
+        list[k++] = (uint16_t)(y * n + x);
+    }
+}
+
+/**
+ * @brief The exit: the dead end farthest from the start (a breadth-first search), its end wall made the
+ *        glowing one.
+ */
+static void place_exit(void)
+{
+    static int16_t dist[MAZE3D_MAX * MAZE3D_MAX];
+    static uint16_t queue[MAZE3D_MAX * MAZE3D_MAX];
+    const int n = s_n;
+    for (int i = 0; i < n * n; i++) {
+        dist[i] = -1;
+    }
+    int head = 0, tail = 0, best = -1;
+    dist[s_sy * n + s_sx] = 0;
+    queue[tail++] = (uint16_t)(s_sy * n + s_sx);
+    while (head < tail) {
+        const int c = queue[head++], cx = c % n, cy = c / n;
+        int open = 0;
+        for (int d = 0; d < 4; d++) {
+            if (is_open(cx, cy, d)) {
+                open++;
+                const int nc = (cy + DY[d]) * n + cx + DX[d];
+                if (dist[nc] < 0) {
+                    dist[nc] = (int16_t)(dist[c] + 1);
+                    queue[tail++] = (uint16_t)nc;
+                }
+            }
+        }
+        if (open == 1 && c != s_sy * n + s_sx && (best < 0 || dist[c] > dist[best])) {
+            best = c;
+        }
+    }
+    s_ex = best % n;
+    s_ey = best / n;
+    for (int d = 0; d < 4; d++) {               /* the wall facing its way in */
+        if (is_open(s_ex, s_ey, d)) {
+            const int b = (d + 2) % 4;
+            *at(2 * s_ex + 1 + DX[b], 2 * s_ey + 1 + DY[b]) = MAZE3D_EXIT;
+        }
+    }
+}
+
+/**
+ * @brief Begins a motion.
+ * @param[in] ph  what
+ * @param[in] ms  how long
+ * @param[in] tx  where it ends, blocks
+ * @param[in] ty
+ * @param[in] ta  the heading it ends with, radians
+ */
+static void begin(phase_t ph, int ms, float tx, float ty, float ta)
+{
+    s_phase = ph;
+    s_t = 0;
+    s_len = ms;
+    s_from_x = s_px;
+    s_from_y = s_py;
+    s_from_a = s_ang;
+    s_to_x = tx;
+    s_to_y = ty;
+    s_to_a = ta;
+}
+
+/**
+ * @brief A new maze, the walker at a random cell facing its first passage (fading in).
+ */
+static void new_maze(void)
+{
+    s_n = MAZE3D_MIN + (int)(rnd() % (MAZE3D_MAX - MAZE3D_MIN + 1));
+    s_m = MAZE3D_MAP(s_n);
+    memset(s_map, MAZE3D_WALL, sizeof(s_map));
+    dig(rnd() & 1);
+    s_sx = (int)(rnd() % (uint32_t)s_n);
+    s_sy = (int)(rnd() % (uint32_t)s_n);
+    place_exit();
+    s_cx = s_sx;
+    s_cy = s_sy;
+    s_dir = 0;
+    while (!is_open(s_cx, s_cy, s_dir)) {
+        s_dir++;
+    }
+    s_px = 2 * s_cx + 1.5f;
+    s_py = 2 * s_cy + 1.5f;
+    s_ang = s_dir * QUARTER;
+    s_fade_in = 0;
+    s_bright = 0;
+    begin(PH_WAIT, PAUSE_MS, s_px, s_py, s_ang);
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_start(uint32_t seed)
+{
+    s_rng = seed ? seed : 0x1234567u;
+    s_done = 0;
+    new_maze();
+}
+
+/**
+ * @brief The next motion, at a cell: at the exit the walk up to its wall; else the right hand on the wall
+ *        (right, ahead, left, back: the first open), turning first if that isn't ahead.
+ */
+static void decide(void)
+{
+    if (s_cx == s_ex && s_cy == s_ey) {
+        begin(PH_APPROACH, MAZE3D_STEP_MS, s_px + DX[s_dir] * APPROACH, s_py + DY[s_dir] * APPROACH, s_ang);
+        return;
+    }
+    static const int ORDER[4] = {1, 0, 3, 2};   /* right, ahead, left, back */
+    int d = s_dir;
+    for (int k = 0; k < 4; k++) {
+        d = (s_dir + ORDER[k]) % 4;
+        if (is_open(s_cx, s_cy, d)) {
+            break;
+        }
+    }
+    if (d != s_dir) {
+        const int q = d == (s_dir + 1) % 4 ? 1 : d == (s_dir + 3) % 4 ? -1 : 2;
+        s_dir = d;
+        begin(PH_TURN, MAZE3D_TURN_MS * (q == 2 ? 2 : 1), s_px, s_py, s_ang + q * QUARTER);
+        return;
+    }
+    s_cx += DX[d];
+    s_cy += DY[d];
+    begin(PH_MOVE, MAZE3D_STEP_MS, 2 * s_cx + 1.5f, 2 * s_cy + 1.5f, s_ang);
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_step(int ms)
+{
+    while (ms > 0) {
+        if (s_fade_in < MAZE3D_FADE_MS) {
+            s_fade_in = s_fade_in + ms < MAZE3D_FADE_MS ? s_fade_in + ms : MAZE3D_FADE_MS;
+        }
+        const int dt = s_len - s_t < ms ? s_len - s_t : ms;
+        s_t += dt;
+        ms -= dt;
+        float u = s_len ? (float)s_t / s_len : 1.0f;
+        if (s_phase == PH_TURN || s_phase == PH_APPROACH) {
+            u = u * u * (3 - 2 * u);            /* (eased in and out) */
+        }
+        s_px = s_from_x + (s_to_x - s_from_x) * u;
+        s_py = s_from_y + (s_to_y - s_from_y) * u;
+        s_ang = s_from_a + (s_to_a - s_from_a) * u;
+        s_bright = s_phase == PH_FADE_OUT ? 255 - 255 * s_t / (s_len ? s_len : 1) : 255 * s_fade_in / MAZE3D_FADE_MS;
+        if (s_t < s_len) {
+            continue;
+        }
+        if (s_phase == PH_FADE_OUT) {
+            s_done++;
+            new_maze();
+        } else if (s_phase == PH_APPROACH) {
+            begin(PH_FADE_OUT, MAZE3D_FADE_MS, s_px, s_py, s_ang);
+        } else if (s_phase == PH_TURN) {            /* (turned to the open way: on through it) */
+            s_ang = fmodf(s_ang, FULL_TURN);
+            s_cx += DX[s_dir];
+            s_cy += DY[s_dir];
+            begin(PH_MOVE, MAZE3D_STEP_MS, 2 * s_cx + 1.5f, 2 * s_cy + 1.5f, s_ang);
+        } else {
+            s_ang = fmodf(s_ang, FULL_TURN);     /* (kept small: turning only ever adds) */
+            decide();
+        }
+    }
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_bright(void)
+{
+    return s_bright < 0 ? 0 : s_bright > 255 ? 255 : s_bright;
+}
+
+/**
+ * @brief A colour between two, RGB565.
+ * @param[in] a  from
+ * @param[in] b  to
+ * @param[in] u  0 (a) .. 256 (b)
+ * @return it
+ */
+static uint16_t mix565(uint16_t a, uint16_t b, int u)
+{
+    const int r = (a >> 11) + (((b >> 11) - (a >> 11)) * u >> 8);
+    const int g = (a >> 5 & 63) + (((b >> 5 & 63) - (a >> 5 & 63)) * u >> 8);
+    const int bl = (a & 31) + (((b & 31) - (a & 31)) * u >> 8);
+    return (uint16_t)(r << 11 | g << 5 | bl);
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c)
+{
+    /* a ray each two columns (each a pixel pair, written as one 32-bit word); a row at a time */
+    static int32_t top[DRAW_W_MAX / 2];                    /* each ray's wall: first row */
+    static uint32_t span[DRAW_W_MAX / 2];                  /* its rows less one (a row y is wall: y - top <= span) */
+    static uint32_t body[DRAW_W_MAX / 2];                  /* its colour, twice */
+    static uint16_t rim[DRAW_W_MAX / 2];                   /* its top and bottom lines' colour */
+    static uint8_t rim_w[DRAW_W_MAX / 2];                  /* and thickness (0: off the screen) */
+    static uint16_t row_bg[DRAW_H_MAX];                    /* each row's ceiling or floor */
+    static uint32_t line[DRAW_W_MAX / 2];                  /* a row built here (internal RAM), then copied */
+    w = (w > DRAW_W_MAX ? DRAW_W_MAX : w) & ~1;
+    h = h > DRAW_H_MAX ? DRAW_H_MAX : h;
+    const int rays = w / 2;
+    const float dir_x = cosf(s_ang), dir_y = sinf(s_ang);
+    const float pl_x = -dir_y * PLANE, pl_y = dir_x * PLANE;
+    for (int i = 0; i < rays; i++) {
+        const float cam = 2.0f * (i + 0.5f) / rays - 1.0f;
+        const float rx = dir_x + pl_x * cam, ry = dir_y + pl_y * cam;
+        int mx = (int)s_px, my = (int)s_py;
+        const float ddx = rx == 0 ? 1e30f : fabsf(1.0f / rx), ddy = ry == 0 ? 1e30f : fabsf(1.0f / ry);
+        const int stx = rx < 0 ? -1 : 1, sty = ry < 0 ? -1 : 1;
+        float sdx = rx < 0 ? (s_px - mx) * ddx : (mx + 1.0f - s_px) * ddx;
+        float sdy = ry < 0 ? (s_py - my) * ddy : (my + 1.0f - s_py) * ddy;
+        int side = 0, block = MAZE3D_WALL;
+        for (int k = 0; k < 4 * MAZE3D_MAP_MAX; k++) {
+            if (sdx < sdy) {
+                sdx += ddx;
+                mx += stx;
+                side = 0;
+            } else {
+                sdy += ddy;
+                my += sty;
+                side = 1;
+            }
+            block = mx < 0 || my < 0 || mx >= s_m || my >= s_m ? MAZE3D_WALL : *at(mx, my);
+            if (block != MAZE3D_OPEN) {
+                break;
+            }
+        }
+        float dist = side == 0 ? sdx - ddx : sdy - ddy;
+        dist = dist < 0.05f ? 0.05f : dist;
+        float wall_u = side == 0 ? s_py + dist * ry : s_px + dist * rx;   /* where along the block it's hit */
+        wall_u -= floorf(wall_u);
+        const float line_h = h / dist;                     /* px a block tall */
+        int t = (int)(h / 2 - line_h / 2), b = (int)(h / 2 + line_h / 2);
+        rim_w[i] = (uint8_t)(t < 0 ? 0 : line_h > 240 ? 3 : line_h > 60 ? 2 : 1);
+        t = t < 0 ? 0 : t;
+        b = b > h - 1 ? h - 1 : b;
+        top[i] = t;
+        span[i] = (uint32_t)(b - t);
+        int shade = (int)(dist * (MAZE3D_SHADES / FOG_DIST));
+        shade = shade >= MAZE3D_SHADES ? MAZE3D_SHADES - 1 : shade;
+        float edge = 2.0f / line_h;                         /* a line some 2 px wide, in blocks */
+        edge = edge > 0.06f ? 0.06f : edge;
+        const bool on_edge = wall_u < edge || wall_u > 1.0f - edge;
+        const uint16_t col = block == MAZE3D_EXIT ? c->exit[shade] : on_edge ? c->edge[shade] : c->wall[side][shade];
+        body[i] = (uint32_t)col | (uint32_t)col << 16;
+        rim[i] = block == MAZE3D_EXIT ? c->exit[0] : c->edge[shade];
+    }
+    for (int y = 0; y < h; y++) {                           /* the ceiling and floor gradients */
+        if (y < h / 2) {
+            row_bg[y] = mix565(c->sky_top, c->sky_mid, y * 256 / (h / 2));
+        } else {
+            row_bg[y] = mix565(c->floor_mid, c->floor_bottom, (y - h / 2) * 256 / (h - h / 2));
+        }
+    }
+    for (int y = 0; y < h; y++) {                           /* the rows: one compare a pixel pair, one copy a row */
+        const uint32_t bg = (uint32_t)row_bg[y] | (uint32_t)row_bg[y] << 16;
+        for (int i = 0; i < rays; i++) {
+            line[i] = (uint32_t)(y - top[i]) <= span[i] ? body[i] : bg;
+        }
+        memcpy(px + y * stride, line, (size_t)w * sizeof(uint16_t));
+    }
+    for (int i = 0; i < rays; i++) {                        /* the walls' top and bottom lines, on top */
+        for (int k = 0; k < rim_w[i]; k++) {
+            const int ys[2] = {top[i] + k, top[i] + (int)span[i] - k};
+            for (int j = 0; j < 2; j++) {
+                uint16_t *p = px + ys[j] * stride + 2 * i;
+                p[0] = p[1] = rim[i];
+            }
+        }
+    }
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_cells(void)
+{
+    return s_n;
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_block(int x, int y)
+{
+    return x < 0 || y < 0 || x >= s_m || y >= s_m ? MAZE3D_WALL : *at(x, y);
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_ends(int *sx, int *sy, int *ex, int *ey)
+{
+    *sx = s_sx;
+    *sy = s_sy;
+    *ex = s_ex;
+    *ey = s_ey;
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_walker(int *x, int *y)
+{
+    if (s_phase == PH_MOVE) {                   /* (the cell it's leaving) */
+        *x = s_cx - DX[s_dir];
+        *y = s_cy - DY[s_dir];
+    } else {
+        *x = s_cx;
+        *y = s_cy;
+    }
+}
+
+/* (documented in saver_maze3d_core.h) */
+int maze3d_done(void)
+{
+    return s_done;
+}

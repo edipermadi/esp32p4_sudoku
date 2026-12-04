@@ -233,6 +233,8 @@ src/ui_saver_ising.c    the Ising magnet screen saver: the sweeps due by the clo
                         with the pen
 src/ui_saver_cloth.c    the cloth screen saver: a puzzle's grid lines and stroked digits mapped through the
                         cloth, shaded by the light, back then front, erased and drawn with the pen
+src/ui_saver_maze3d.c   the 3D maze screen saver: the colours fogged and faded, the exit's pulse; the walk
+                        moved on by the time gone by and cast again each frame
 src/ui_saver_mandel.c   the Mandelbrot screen saver: a worker task makes the next level while the shown one is
                         scaled up frame by frame; the zoom keeps the worker's pace; fades between dives
 src/ui_saver_automata.c the cellular automata screen savers (Game of Life, Brian's Brain, Langton's ant and the
@@ -256,6 +258,8 @@ src/saver_ising_core.c  the Ising model without LVGL: 180x180 spins, Metropolis 
                         for the two energy rises), the temperature's cycle, the flipped spins listed
 src/saver_cloth_core.c  cloth without LVGL: 28x28 particles, Verlet steps, Jakobsen relaxation (threads, shear,
                         bend; no square roots), tethers to the pins, the wind on the normals; the perspective view
+src/saver_maze3d_core.c a 3D maze without LVGL: a backtracker or Prim's maze on a block map, the exit at the
+                        farthest dead end (BFS), the right-hand walk eased, a ray cast per two columns (DDA)
 src/saver_mandel_core.c a Mandelbrot zoom without LVGL: levels (keys) each twice as deep, a quarter of each from
                         the one before, inside spots skipped; the autopilot; a frame scaled from a key; past
                         level 10, perturbation: the middle in 128-bit fixed point (Q5.123), its orbit worked
