@@ -1772,8 +1772,20 @@ void saver_pic_flush(int32_t y0, int32_t y1);
  * @param[in] y1  bottom, px (included)
  */
 void saver_pic_redraw(int32_t x0, int32_t y0, int32_t x1, int32_t y1);
-/** @brief The savers' picture goes: the image first, then its memory. */
+/** @brief The savers' picture goes: the image first, then its memory (and the second picture's). */
 void saver_pic_stop(void);
+/**
+ * @brief A second picture (once, after saver_pic_start()), black: painted, by a worker, while the first shows,
+ *        then swapped in (saver_pic_swap()).
+ * @return its pixels (SCR_W per row), or NULL if there was no memory for it
+ */
+uint16_t *saver_pic_back(void);
+/**
+ * @brief The second picture shown (all of it redrawn; flush it from the cache first), the one that showed
+ *        becoming the second: LVGL has finished reading it (it draws in its own task, between timers).
+ * @return the new second picture to paint, or NULL if there is none
+ */
+uint16_t *saver_pic_swap(void);
 /**
  * @brief A colour between two (for the savers' fades).
  * @param[in] a  from, 0xRRGGBB

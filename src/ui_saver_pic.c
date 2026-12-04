@@ -24,6 +24,8 @@
 
 static uint16_t *pc_buf;                  /**< the picture (RGB565, 64-byte aligned, PSRAM) */
 static lv_image_dsc_t pc_dsc;             /**< pc_buf as an image */
+static uint16_t *pc_back;                 /**< a second picture, painted while the first shows (NULL: none) */
+static lv_image_dsc_t pc_back_dsc;        /**< pc_back as an image (each its own: LVGL sees a new source) */
 static lv_obj_t *pc_img;                  /**< the image on the saver's cover */
 static void widen(int t, int x0, int y0, int x1, int y1);
 
@@ -224,4 +226,40 @@ void saver_pic_stop(void)
     }
     heap_caps_free(pc_buf);
     pc_buf = NULL;
+    heap_caps_free(pc_back);
+    pc_back = NULL;
+}
+
+/* (documented in ui_internal.h) */
+uint16_t *saver_pic_back(void)
+{
+    if (!pc_img) {
+        return NULL;
+    }
+    if (!pc_back) {
+        pc_back = heap_caps_aligned_alloc(64, PIC_BYTES, MALLOC_CAP_SPIRAM);
+        if (!pc_back) {
+            return NULL;
+        }
+        memset(pc_back, 0, PIC_BYTES);
+        esp_cache_msync(pc_back, PIC_BYTES, ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+    }
+    pc_back_dsc = pc_dsc;
+    pc_back_dsc.data = (const uint8_t *)pc_back;
+    return pc_back;
+}
+
+/* (documented in ui_internal.h) */
+uint16_t *saver_pic_swap(void)
+{
+    if (!pc_img || !pc_back) {
+        return NULL;
+    }
+    uint16_t *shown = pc_buf;                       /* (each descriptor keeps its own buffer: only which one */
+    pc_buf = pc_back;                               /*  the image shows changes; the pen draws on what shows) */
+    pc_back = shown;
+    lv_image_set_src(pc_img, lv_image_get_src(pc_img) == (const void *)&pc_dsc ? (const void *)&pc_back_dsc
+                     : (const void *)&pc_dsc);
+    lv_obj_invalidate(pc_img);
+    return pc_back;
 }

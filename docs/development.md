@@ -217,7 +217,8 @@ src/ui_notice.c         notices: a banner for a while, or one that stays while s
 src/ui_saver.c          the screen saver: the dim clock, dark, power saving, the waking tap
 src/ui_saver_analog.c   the analog clock screen saver: an LVGL scale as the face, the hands each second
 src/ui_saver_rain.c     the digital rain screen saver: digit tiles drawn once, the changed cells copied
-src/ui_saver_pic.c      the savers' full-screen picture in PSRAM: flushed from the cache, redrawn in parts; the pen (lines, redraw by tiles)
+src/ui_saver_pic.c      the savers' full-screen picture in PSRAM: flushed from the cache, redrawn in parts; a second
+                        picture to paint on a worker and swap in; the pen (lines, redraw by tiles)
 src/ui_saver_attractor.c the strange attractor screen saver: points plotted, their pixels repainted
 src/ui_saver_boids.c    the boids screen saver: trails erased and drawn, only the changed tiles redrawn
 src/ui_saver_lissajous.c the Lissajous screen saver: the figure and its beam erased and drawn with the pen
@@ -234,8 +235,8 @@ src/ui_saver_ising.c    the Ising magnet screen saver: the sweeps due by the clo
 src/ui_saver_cloth.c    the cloth screen saver: a puzzle's grid lines and stroked digits mapped through the
                         cloth, shaded by the light, back then front, erased and drawn with the pen
 src/ui_saver_maze3d.c   the 3D maze screen saver: each panel material's colour fogged and faded, the strips
-                        fogged less, the exit's yellow pulse; the walk
-                        moved on by the time gone by and cast again each frame
+                        fogged less, the exit's yellow pulse; a worker task moves the walk on and casts each
+                        picture into the second picture while the first shows, the timer swaps them
 src/ui_saver_mandel.c   the Mandelbrot screen saver: a worker task makes the next level while the shown one is
                         scaled up frame by frame; the zoom keeps the worker's pace; fades between dives
 src/ui_saver_automata.c the cellular automata screen savers (Game of Life, Brian's Brain, Langton's ant and the

@@ -16,7 +16,7 @@ digraph saver {
     galaxy[label="Galaxy collision: two disks of stars meet,\ntidal tails, a merger, the next pair,\n25 fps, CPU at full speed"];
     ising [label="Ising magnet: 180 x 180 spins,\n25 Metropolis sweeps a second,\nabout 14 fps, cold, critical, hot\nand back (255 s),\nCPU at full speed"];
     cloth [label="Cloth: a puzzle's board hung\nin a gusting wind, 25 fps,\nblown away every 90 s,\nCPU at full speed"];
-    maze3d[label="3D maze: a random maze walked\nthrough (right hand on the wall),\npanelled walls, ceiling lights,\nfootprints where it has been, a new one at each exit,\nabout 11 fps,\nCPU at full speed"];
+    maze3d[label="3D maze: a random maze walked\nthrough (right hand on the wall),\npanelled walls, ceiling lights,\nfootprints where it has been, a new one at each exit,\ncast on the worker core, about 27 fps,\nCPU at full speed"];
     liss  [label="Lissajous (blue, yellow dot),\nturning figure and beam, 25 fps,\nnew ratio every 16 s"];
     boids [label="Boids (blue, green, yellow\nflocks; red hawks), fading trails, 25 fps,\nCPU at full speed"];
     attr  [label="Strange attractor,\ndrawn point by point for 2 minutes,\nthen cleared, the next,\nCPU at full speed"];

@@ -4,23 +4,29 @@
  * @brief The 3D maze screen saver: a walk through a random maze at eye level (saver_maze3d_core.c), its walls in
  *        3Blue1Brown's blues, panelled (bevelled panels, rivets, a glowing strip), fading into the dark, the
  *        exit's wall in yellow panels, pulsing; at the exit the picture fades out and a new maze fades in.
- * Each frame the walker moves on by the time gone by and the whole picture is cast again (a ray a column) and
- * redrawn.
+ * A worker task on the worker core moves the walk on by the time gone by and casts the whole picture into a
+ * second picture (saver_pic_back()) while LVGL shows the first; the timer swaps them (saver_pic_swap()) and hands
+ * the one shown back to the worker, so casting and redrawing overlap.
  */
 #include "ui_internal.h"
 #include "saver_maze3d_core.h"
 #include "esp_timer.h"
+#include "esp_cache.h"
 #include <math.h>
 
-#define MZ_FRAME_MS     40                      /**< a frame each, ms (asked: a full-screen frame takes some 80) */
+#define MZ_FRAME_MS     10                      /**< the timer looks for a finished picture each, ms */
+#define MZ_WAIT_MS      100                     /**< the worker waits at most this for a swap, ms (then looks again) */
 #define MZ_MAX_STEP_MS  200                     /**< the most a frame moves the walk on (after a stall) */
 #define MZ_PULSE_MS     1600                    /**< the exit's glow: a pulse each */
 
-static uint16_t *mz_buf;                  /**< the picture (saver_pic_start()) */
-static lv_timer_t *mz_timer;              /**< a frame each MZ_FRAME_MS */
-static int64_t mz_last_us;                /**< the last frame's time */
-static uint32_t mz_pulse_ms;              /**< the glow's clock */
-static maze3d_colours_t mz_col;           /**< the colours, faded */
+static uint16_t *mz_back;                 /**< the second picture: the worker's to paint while !mz_ready */
+static lv_timer_t *mz_timer;              /**< looks for a finished picture each MZ_FRAME_MS */
+static TaskHandle_t mz_task;              /**< the worker (NULL: none) */
+static volatile bool mz_ready;            /**< mz_back is painted, waiting to be swapped in */
+static volatile bool mz_quit;             /**< the worker should stop */
+static volatile bool mz_gone;             /**< the worker has stopped */
+static uint32_t mz_pulse_ms;              /**< the glow's clock (the worker's) */
+static maze3d_colours_t mz_col;           /**< the colours, faded (the worker's) */
 
 /** @brief Each material's colour: how much of the wall's colour (else black), and toward white. */
 static const struct {
@@ -83,36 +89,66 @@ static void make_colours(int bright)
 }
 
 /**
- * @brief A frame: the walk moved on by the time gone by, the picture cast and redrawn.
- * @param[in] t  the timer (NULL: the first frame)
+ * @brief The worker: a picture each round (the walk moved on by the time gone by, the colours, the cast, the
+ *        cache flushed for the DMA), then it waits for the timer to swap it in and hand back the other.
+ * @param[in] arg  unused
+ */
+static void maze3d_task(void *arg)
+{
+    (void)arg;
+    int64_t last_us = esp_timer_get_time();
+    while (!mz_quit) {
+        if (__atomic_load_n(&mz_ready, __ATOMIC_ACQUIRE)) {
+            ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(MZ_WAIT_MS));   /* (the timer swaps, then wakes it) */
+            continue;
+        }
+        const int64_t t0 = esp_timer_get_time();
+        int ms = (int)((t0 - last_us) / 1000);
+        last_us = t0;
+        ms = ms > MZ_MAX_STEP_MS ? MZ_MAX_STEP_MS : ms < 0 ? 0 : ms;
+        maze3d_step(ms);
+        mz_pulse_ms = (mz_pulse_ms + (uint32_t)ms) % MZ_PULSE_MS;
+        make_colours(maze3d_bright());
+        maze3d_draw(mz_back, SCR_W, SCR_W, SCR_W, &mz_col);
+        esp_cache_msync(mz_back, SCR_W * SCR_W * sizeof(uint16_t), ESP_CACHE_MSYNC_FLAG_DIR_C2M);
+        __atomic_store_n(&mz_ready, true, __ATOMIC_RELEASE);
+        vTaskDelay(1);                                  /* (a tick at least: the idle task, the watchdog) */
+    }
+    mz_gone = true;
+    vTaskDelete(NULL);
+}
+
+/**
+ * @brief The timer: a picture the worker has finished swapped in, the other handed back to it.
+ * @param[in] t  the timer
  */
 static void maze3d_tick(lv_timer_t *t)
 {
     (void)t;
-    const int64_t now = esp_timer_get_time();
-    int ms = (int)((now - mz_last_us) / 1000);
-    mz_last_us = now;
-    ms = ms > MZ_MAX_STEP_MS ? MZ_MAX_STEP_MS : ms < 0 ? 0 : ms;
-    maze3d_step(ms);
-    mz_pulse_ms = (mz_pulse_ms + (uint32_t)ms) % MZ_PULSE_MS;
-    make_colours(maze3d_bright());
+    if (!__atomic_load_n(&mz_ready, __ATOMIC_ACQUIRE)) {
+        return;
+    }
     saver_perf_mark();
-    maze3d_draw(mz_buf, SCR_W, SCR_W, SCR_W, &mz_col);
-    saver_pic_flush(0, SCR_W - 1);
-    saver_pic_redraw(0, 0, SCR_W - 1, SCR_W - 1);
+    mz_back = saver_pic_swap();
+    __atomic_store_n(&mz_ready, false, __ATOMIC_RELEASE);
+    xTaskNotifyGive(mz_task);
 }
 
 /* (documented in ui_internal.h) */
 bool saver_maze3d_start(lv_obj_t *parent)
 {
-    if (!(mz_buf = saver_pic_start(parent))) {
+    if (!saver_pic_start(parent) || !(mz_back = saver_pic_back())) {
         saver_maze3d_stop();
         return false;
     }
     maze3d_start(esp_random());
-    mz_last_us = esp_timer_get_time();
     mz_pulse_ms = 0;
-    maze3d_tick(NULL);
+    mz_ready = mz_quit = mz_gone = false;
+    if (xTaskCreatePinnedToCore(maze3d_task, "maze3d", 6144, NULL, 1, &mz_task, WORKER_CORE) != pdPASS) {
+        mz_task = NULL;
+        saver_maze3d_stop();
+        return false;
+    }
     mz_timer = saver_timer_create(maze3d_tick, MZ_FRAME_MS);
     return true;
 }
@@ -124,8 +160,14 @@ void saver_maze3d_stop(void)
         lv_timer_delete(mz_timer);
         mz_timer = NULL;
     }
-    if (mz_buf) {
-        saver_pic_stop();                           /* (its image goes before its memory) */
-        mz_buf = NULL;
+    if (mz_task) {                                  /* the worker stops first: it paints the second picture */
+        mz_quit = true;
+        xTaskNotifyGive(mz_task);
+        while (!mz_gone) {
+            vTaskDelay(1);
+        }
+        mz_task = NULL;
     }
+    saver_pic_stop();                               /* (its image goes before its memory; both pictures) */
+    mz_back = NULL;
 }
