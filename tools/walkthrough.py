@@ -68,7 +68,7 @@ PAGES = {"classic": "Classic", "x-sudoku": "X-Sudoku", "mini-6x6": "Mini", "hype
          "difference-dots": "Difference", "high-low": "High", "toroidal-sudoku": "Toroidal",
          "local-min-max": "Local", "miracle": "Miracle", "same-difference-lines": "Same",
          "product-dots": "Product D", "anti-xv": "Anti-XV", "jigsaw-x": "Jigsaw X",
-         "ratio-dots": "Ratio"}
+         "ratio-dots": "Ratio", "percent-sudoku": "Percent", "clockface": "Clockface"}
 
 CELL, THICK, THIN, PAD, BAND = 44, 3, 1, 6, 30
 BG, LINE, LINE_THIN = (247, 245, 249), (52, 56, 64), (200, 204, 212)
@@ -882,6 +882,27 @@ def rule_words(d, vals, c, v, r):
         others = [x for x in (tl, tl + 1, tl + 9, tl + 10) if x != c]
         return ("its 2x2 block with %s has no mark, and %s would make it a checkerboard of odd and even" % (
             listing("%d in %s" % (vals[x], rc(x)) for x in others), a_n(v)))
+    if rule == "clock":                                     # Clockface: a circle's way round its four cells
+        tl = r.get("block", -1)
+        if tl < 0:
+            return "a circle it touches can't go round its way with %s there" % a_n(v)
+        four = [tl, tl + 1, tl + 10, tl + 9]                # (clockwise from the top left)
+        q = [v if x == c else vals[x] for x in four]
+        read = " ".join(str(n) if n else "_" for n in q)
+        white = r.get("white")
+        colour = "white" if white else "black"
+        other = [vals[x] for x in four if x != c and vals[x]]
+        if v in other:
+            o = next(x for x in four if x != c and vals[x] == v)
+            return "the %s circle at its corner has %s in %s already, and its four digits all differ" % (
+                colour, a_n(v), rc(o))
+        f = [n for n in q if n]                             # the filled ones, clockwise, round to the first
+        back = [(a, b) for a, b in zip(f, f[1:] + f[:1]) if (b < a if white else b > a)]
+        return ("clockwise round the %s circle at its corner it would read %s, stepping %s %s (%s), but round a "
+                "%s circle the digits step %s only once, %s" % (
+                    colour, read, "down" if white else "up", "twice" if len(back) == 2 else "three times",
+                    ", ".join("%d to %d" % s for s in back), colour, "down" if white else "up",
+                    "from the largest back to the smallest" if white else "from the smallest back to the largest"))
     if rule == "quadro":                                    # Quadro: a 2x2 block with three of one parity
         r_, c_ = c // 9, c % 9
         for dr in (0, -1):
@@ -1415,6 +1436,12 @@ def make_drawer(d, fonts):
             for q in range(4):
                 qx, qy = (cx if q & 1 else cx - h), (cy if q & 2 else cy - h)
                 g.rectangle([qx, qy, qx + h - 1, qy + h - 1], fill=BAT_PINK if q in (0, 3) else BAT_YELLOW)
+        for c, m in enumerate(d.get("clk", [])):           # Clockface: a white or black circle at a corner
+            if not m:
+                continue
+            x, y = xy(c)
+            cx, cy, h = x + CELL, y + CELL, 6
+            g.ellipse([cx - h, cy - h, cx + h, cy + h], fill=CELL_BG if m == 1 else LINE, outline=LINE, width=2)
         for c, way in enumerate(d.get("s9", [])):          # Search Nine: an arrow by the middle of the side it points to
             if not way or c not in cells:
                 continue

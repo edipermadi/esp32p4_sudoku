@@ -37,7 +37,7 @@ static const char *const VARIANT_NAMES[VAR_COUNT] = {"Classic", "X-Sudoku", "Min
                                                      "Kropki Lines", "Difference Dots", "High-Low",
                                                      "Toroidal Sudoku", "Local Min/Max", "Miracle",
                                                      "Same Difference Lines", "Product Dots", "Anti-XV",
-                                                     "Jigsaw X", "Ratio Dots"
+                                                     "Jigsaw X", "Ratio Dots", "Percent Sudoku", "Clockface"
                                                     };
 
 const char *gen_level_name(int level) { return GEN_LEVEL_NAMES[level]; }
@@ -251,6 +251,7 @@ static void geom_build(sudoku_geom_t *g, int variant, int n, int box_h, int box_
     g->box_w = (uint8_t)box_w;
     g->diag = diag;
     g->windows = windows;
+    g->percent = variant == VAR_PERCENT;            /* (the anti-diagonal, and two of the windows) */
     memset(g->cage_of, CAGE_NONE, sizeof(g->cage_of));
     memset(g->thermo_of, THERMO_NONE, sizeof(g->thermo_of));
     memset(g->mx_of, MX_NONE, sizeof(g->mx_of));
@@ -276,7 +277,7 @@ static void geom_build(sudoku_geom_t *g, int variant, int n, int box_h, int box_
         if (diag && r == c) {
             ids[nid++] = UNIT_DIAG_MAIN;
         }
-        if (diag && r + c == n - 1) {
+        if ((diag || g->percent) && r + c == n - 1) {
             ids[nid++] = UNIT_DIAG_ANTI;    /* centre cell: both (5 units) */
         }
         int w = sudoku_geom_window(g, cell);
@@ -354,6 +355,7 @@ void sudoku_geom_init(void)
     geom_build(&g[VAR_KIDS], VAR_KIDS, 4, 2, 2, false, false, NULL);   /* 4x4 for kids: 2x2 boxes, digits 1-4 */
     geom_build(&g[VAR_MINI8], VAR_MINI8, 8, 2, 4, false, false, NULL);   /* 8x8: 2x4 boxes, digits 1-8 */
     geom_build(&g[VAR_HYPER], VAR_HYPER, 9, 3, 3, false, true, NULL);
+    geom_build(&g[VAR_PERCENT], VAR_PERCENT, 9, 3, 3, false, false, NULL);   /* the % sign: a diagonal, two windows */
     geom_build(&g[VAR_KNIGHT], VAR_KNIGHT, 9, 3, 3, false, false, NULL);
     geom_build(&g[VAR_KING], VAR_KING, 9, 3, 3, false, false, NULL);
     geom_build(&g[VAR_DISJOINT], VAR_DISJOINT, 9, 3, 3, false, false, NULL);
@@ -466,7 +468,7 @@ void sudoku_geom_init(void)
                                   VAR_DIAGCONSEC, VAR_TEN, VAR_PRODUCT, VAR_REGIONS, VAR_PILL, VAR_PSKY,
                                   VAR_AVG, VAR_MATHRAX, VAR_B9, VAR_N9, VAR_CLONE, VAR_S9, VAR_BF, VAR_SEQ, VAR_BATTEN,
                                   VAR_CALC, VAR_PRIME, VAR_CIRCLES, VAR_KLINE, VAR_DIFF, VAR_HILO, VAR_MINMAX,
-                                  VAR_SAMEDIFF, VAR_PRODDOT, VAR_RATIO
+                                  VAR_SAMEDIFF, VAR_PRODDOT, VAR_RATIO, VAR_CLOCK
                                  };
     for (size_t i = 0; i < sizeof(OWN); i++) {
         g[OWN[i]] = g[VAR_CLASSIC];
@@ -495,7 +497,7 @@ const sudoku_geom_t *sudoku_geom(int variant)
             variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BF || variant == VAR_SEQ ||
             variant == VAR_BATTEN || variant == VAR_CALC || variant == VAR_PRIME || variant == VAR_CIRCLES ||
             variant == VAR_KLINE || variant == VAR_DIFF || variant == VAR_HILO || variant == VAR_MINMAX ||
-            variant == VAR_SAMEDIFF || variant == VAR_PRODDOT || variant == VAR_RATIO) {
+            variant == VAR_SAMEDIFF || variant == VAR_PRODDOT || variant == VAR_RATIO || variant == VAR_CLOCK) {
         variant = VAR_CLASSIC;
     }
     return &s_geom[variant];
@@ -921,6 +923,22 @@ bool gen_geom_batten(const uint8_t bat[81], sudoku_geom_t *out)
             return false;                           /* (no corner there with four cells round it) */
         }
         out->bat[c] = bat[c];
+    }
+    return true;
+}
+
+/* (documented in gen_internal.h) */
+bool gen_geom_clock(const uint8_t clk[81], sudoku_geom_t *out)
+{
+    sudoku_geom_init();
+    *out = s_geom[VAR_CLASSIC];
+    out->variant = VAR_CLOCK;
+    out->clockface = true;
+    for (int c = 0; c < 81; c++) {
+        if (clk[c] && (c % 9 == 8 || c >= 72 || clk[c] > CLOCK_CCW)) {
+            return false;                           /* (no corner there with four cells round it) */
+        }
+        out->clk[c] = clk[c];
     }
     return true;
 }

@@ -119,6 +119,7 @@ bool sudoku_next_step(const sudoku_geom_t *G, const uint8_t vals[81], const uint
                 !(G->n9 && gen_n9_logic(&L)) && !(G->nclone && gen_clone_logic(&L)) &&
                 !(G->s9 && gen_s9_logic(&L)) && !(G->bf && gen_bf_logic(&L)) &&
                 !(G->batten && gen_batten_logic(&L)) && !(G->circles && gen_circles_logic(&L)) &&
+                !(G->clockface && gen_clock_logic(&L)) &&
                 !(G->magic && gen_magic_logic(&L)) && !(G->psky && gen_psky_logic(&L)) &&
                 !gen_locked_candidates(&L) &&
                 !gen_pairs(&L) && !gen_naked_triple(&L) && !gen_fish(&L, 2) && !gen_fish(&L, 3) && !gen_xy_wing(&L)) {

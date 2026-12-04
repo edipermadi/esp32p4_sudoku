@@ -40,12 +40,12 @@ static const char *const GEN_CAT_NAMES[GEN_CATS] = {"Grids", "Marks", "Lines", "
  * a missing mark says something, and the less familiar kinds, later. */
 static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_MAX + 1] = {
     {
-        VAR_KIDS, VAR_MINI, VAR_MINI8, VAR_CLASSIC, VAR_CENTERDOT, VAR_GIRANDOLA, VAR_ASTERISK, VAR_X, VAR_HYPER, VAR_REGIONS,
+        VAR_KIDS, VAR_MINI, VAR_MINI8, VAR_CLASSIC, VAR_CENTERDOT, VAR_GIRANDOLA, VAR_ASTERISK, VAR_X, VAR_HYPER, VAR_PERCENT, VAR_REGIONS,
         VAR_DISJOINT, VAR_CLONE, VAR_JIG5, VAR_JIG6, VAR_JIG7, VAR_JIG8, VAR_JIGSAW, VAR_JIGX, VAR_TORUS, VAR_PSYM, VAR_MAGIC, VAR_ANTIDIAG, VAR_159, VAR_ARGYLE, GEN_CAT_END
     },
     {
         VAR_EVENODD, VAR_PRIME, VAR_HILO, VAR_CONSEC, VAR_GT, VAR_FORTRESS, VAR_MINMAX, VAR_QUAD, VAR_MATHRAX, VAR_XV, VAR_KROPKI, VAR_DIFF, VAR_PRODDOT, VAR_RATIO,
-        VAR_KING, VAR_KNIGHT, VAR_CHESS, VAR_MIRACLE, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_ANTIXV, VAR_DIAGNC,
+        VAR_KING, VAR_KNIGHT, VAR_CHESS, VAR_MIRACLE, VAR_AQ9, VAR_S9, VAR_FLATMATES, VAR_QUADRO, VAR_BATTEN, VAR_CLOCK, VAR_CIRCLES, VAR_DIAGCONSEC, VAR_NONCONSEC, VAR_ANTIXV, VAR_DIAGNC,
         GEN_CAT_END
     },
     {
@@ -79,7 +79,7 @@ static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
     [VAR_CHESS] = "Chess", [VAR_MAGIC] = "Magic Square", [VAR_AVG] = "Average", [VAR_FLATMATES] = "Flatmates",
     [VAR_MATHRAX] = "Mathrax", [VAR_PSYM] = "Point Sym.", [VAR_B9] = "Before Nine",
     [VAR_QUADRO] = "Quadro", [VAR_AQ9] = "Anti-Queen 9", [VAR_N9] = "Next to Nine", [VAR_CLONE] = "Clone",
-    [VAR_S9] = "Search Nine", [VAR_BF] = "Battlefield", [VAR_SEQ] = "Sequence", [VAR_BATTEN] = "Battenburg",
+    [VAR_S9] = "Search Nine", [VAR_BF] = "Battlefield", [VAR_SEQ] = "Sequence", [VAR_BATTEN] = "Battenburg", [VAR_PERCENT] = "Percent", [VAR_CLOCK] = "Clockface",
 };
 /** @brief each tab's variant picked last (the one a tab opens on; kept until power-off) */
 static uint8_t gen_cat_pick[GEN_CATS] = {VAR_CLASSIC, VAR_KNIGHT, VAR_THERMO, VAR_KILLER};
@@ -103,6 +103,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_JIG6] = "6x6 with six irregular regions (thick borders); rows, columns and regions hold 1-6 once each.",
     [VAR_JIG8] = "8x8 with eight irregular regions (thick borders); rows, columns and regions hold 1-8 once each.",
     [VAR_HYPER] = "9x9, and the four tinted 3x3 windows also hold 1-9 once each.",
+    [VAR_PERCENT] = "9x9, and the tinted anti-diagonal and two 3x3 windows (a % sign) also hold 1-9.",
     [VAR_JIGSAW] = "9x9 with nine irregular regions (thick borders) instead of boxes; each holds 1-9 once.",
     [VAR_JIGX] = "9x9 Jigsaw, and the two tinted diagonals also hold 1-9 once each.",
     [VAR_TORUS] = "9x9 Jigsaw on a torus: a region may run off one edge and on at the other (thin frame there).",
@@ -166,6 +167,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_QUADRO] = "9x9: every 2x2 block of cells holds an odd and an even digit.",
     [VAR_AQ9] = "9x9: no two 9s share a diagonal, of any length.",
     [VAR_BATTEN] = "9x9: a mark where four cells meet: odd and even checkered; no mark: they aren't.",
+    [VAR_CLOCK] = "9x9: round a white circle the digits rise clockwise, round a black one anticlockwise.",
     [VAR_SEQ] = "9x9 with indigo lines: along each, the digits go up or down by the same step.",
     [VAR_BF] = "9x9 with clues outside: the sum where a line's first X and last Y cells overlap, or between them.",
     [VAR_S9] = "9x9 with arrows in cells: the cell's digit is how many cells away the 9 is that way.",

@@ -307,6 +307,9 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
     case VAR_BATTEN:
         sudoku_batten_text(g, marks, 82);
         break;
+    case VAR_CLOCK:
+        sudoku_clock_text(g, marks, 82);
+        break;
     case VAR_CLONE:
         sudoku_clone_text(g, cages, cages_len);     /* (where cages go) */
         break;
@@ -814,6 +817,35 @@ bool sudoku_batten_text(const sudoku_geom_t *g, char *buf, int len)
     }
     for (int c = 0; c < 81; c++) {
         buf[c] = g->bat[c] ? 'b' : '.';
+    }
+    buf[81] = 0;
+    return true;
+}
+
+/* (documented in generator.h) */
+bool sudoku_geom_clock_text(const char *text, sudoku_geom_t *out)
+{
+    uint8_t clk[81];
+    if (!text || strlen(text) != 81) {
+        return false;
+    }
+    for (int c = 0; c < 81; c++) {
+        if (text[c] != '.' && text[c] != 'w' && text[c] != 'b') {
+            return false;
+        }
+        clk[c] = text[c] == 'w' ? CLOCK_CW : text[c] == 'b' ? CLOCK_CCW : CLOCK_NONE;
+    }
+    return gen_geom_clock(clk, out);
+}
+
+/* (documented in generator.h) */
+bool sudoku_clock_text(const sudoku_geom_t *g, char *buf, int len)
+{
+    if (len < 82) {
+        return false;
+    }
+    for (int c = 0; c < 81; c++) {
+        buf[c] = g->clk[c] == CLOCK_CW ? 'w' : g->clk[c] == CLOCK_CCW ? 'b' : '.';
     }
     buf[81] = 0;
     return true;

@@ -79,10 +79,13 @@ typedef struct {
 } maze3d_colours_t;
 
 /**
- * @brief A new maze and a walk through it from a random cell.
+ * @brief A new maze and a walk through it from a random cell (its tables, ~25 KB, allocated the first time).
  * @param[in] seed  the random seed (any value; the same seed makes the same maze and walk)
+ * @return false: no memory for the tables
  */
-void maze3d_start(uint32_t seed);
+bool maze3d_start(uint32_t seed);
+/** @brief Frees the tables (the saver gone); maze3d_start() allocates them again. */
+void maze3d_free(void);
 /**
  * @brief Time passes: the walker moves on (and at the exit, the fades and the next maze).
  * @param[in] ms  how long, ms

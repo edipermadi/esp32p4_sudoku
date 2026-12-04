@@ -103,7 +103,8 @@ uint8_t canon_symmetries(int variant)
                                          * as it is, or mirrored about the main diagonal (rows' clues and columns' swap) */
     }
     if (is_mark_variant(variant) || variant == VAR_SANDWICH || variant == VAR_N9 || variant == VAR_BF || variant == VAR_QUAD ||
-            variant == VAR_MATHRAX || variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BATTEN) {
+            variant == VAR_MATHRAX || variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BATTEN ||
+            variant == VAR_CLOCK) {
         return 0xFF;                    /* (marks, circles, clone areas, arrows turned too; a Sandwich sum, the digits
                                          * beside a 9, a Battlefield sum are the same from either end) */
     }
@@ -122,6 +123,9 @@ uint8_t canon_symmetries(int variant)
         return 0x35;                    /* above and below stay in their column: no quarter turns, no diagonal mirrors */
     case VAR_159:
         return 0x35;                    /* columns stay columns (columns 1, 5, 9 and the column numbers in them) */
+    case VAR_PERCENT:
+        return 0xC5;                    /* the % sign onto itself: as it is, half a turn, or mirrored about either
+                                         * diagonal (its windows swap, or stay; its diagonal stays) */
     case VAR_JIGSAW:                    /* (its regions turned too: canon_hash_geom()) */
     case VAR_JIG7:
     case VAR_JIG5:
@@ -184,6 +188,7 @@ int canon_digits(int variant)
     case VAR_AQ9:
         return CANON_FIX9;
     case VAR_ANTIXV:
+    case VAR_CLOCK:
         return CANON_ASIS;
     default:
         return CANON_ANY;
@@ -211,7 +216,7 @@ bool is_canon_layout(int variant)
     return is_jigsaw_variant(variant) || variant == VAR_KILLER || variant == VAR_SUMLESS || variant == VAR_REGIONS ||
            variant == VAR_PRODUCT || variant == VAR_CALC || is_mark_variant(variant) || is_line_variant(variant) || is_clue_variant(variant) ||
            variant == VAR_QUAD || variant == VAR_MATHRAX || variant == VAR_CLONE || variant == VAR_S9 ||
-           variant == VAR_BATTEN;
+           variant == VAR_BATTEN || variant == VAR_CLOCK;
 }
 
 /**
@@ -453,6 +458,35 @@ uint64_t canon_hash_geom(const sudoku_geom_t *G, const uint8_t givens[81])
                         top = d < top ? d : top;
                     }
                     cur[81 + k] = G->bat[top];
+                }
+            }
+            if (!have || memcmp(cur, best, sizeof(cur)) < 0) {
+                memcpy(best, cur, sizeof(cur));
+                have = true;
+            }
+        }
+        return hash_copy(variant, best, sizeof(best));
+    }
+    if (variant == VAR_CLOCK) {
+        /* a copy: the givens as they are (their order matters), then each corner's circle on the turned board (the
+         * block of four turned onto it: its top-left source cell's circle; a mirror turns clockwise round) */
+        uint8_t best[162], cur[162];
+        for (int t = 0; t < 8; t++) {
+            if (!(sym >> t & 1)) {
+                continue;
+            }
+            for (int k = 0; k < 81; k++) {
+                cur[k] = givens[canon_cell(t, 9, k)];
+                cur[81 + k] = 0;
+                if (k % 9 < 8 && k < 72) {
+                    int top = 80;
+                    const int four[4] = {k, k + 1, k + 9, k + 10};
+                    for (int j = 0; j < 4; j++) {
+                        const int d = canon_cell(t, 9, four[j]);
+                        top = d < top ? d : top;
+                    }
+                    const int w = G->clk[top];
+                    cur[81 + k] = (uint8_t)(t >= 4 && w ? CLOCK_CW + CLOCK_CCW - w : w);   /* (t 4-7: mirrors) */
                 }
             }
             if (!have || memcmp(cur, best, sizeof(cur)) < 0) {

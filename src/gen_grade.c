@@ -677,6 +677,46 @@ bool gen_batten_logic(logic_t *L)
 }
 
 /* (documented in gen_internal.h) */
+bool gen_clock_logic(logic_t *L)
+{
+    const sudoku_geom_t *G = L->G;
+    for (int tl = 0; tl < 72; tl++) {               /* each circle, by its block's top-left cell */
+        if (!G->clk[tl] || tl % 9 == 8) {
+            continue;
+        }
+        const int four[4] = {tl, tl + 1, tl + 10, tl + 9};   /* (clockwise) */
+        uint16_t can[4], ok[4] = {0, 0, 0, 0};
+        for (int k = 0; k < 4; k++) {
+            can[k] = L->v[four[k]] ? (uint16_t)(1u << L->v[four[k]]) : L->cand[four[k]];
+        }
+        for (int a = 1; a <= 9; a++) {              /* every way the four can be filled that goes round */
+            for (int b = 1; (can[0] >> a & 1) && b <= 9; b++) {
+                for (int c = 1; (can[1] >> b & 1) && c <= 9; c++) {
+                    for (int d = 1; (can[2] >> c & 1) && d <= 9; d++) {
+                        const int q[4] = {a, b, c, d};
+                        if ((can[3] >> d & 1) && is_sudoku_clock_ok(q, G->clk[tl])) {
+                            ok[0] |= (uint16_t)(1u << a);
+                            ok[1] |= (uint16_t)(1u << b);
+                            ok[2] |= (uint16_t)(1u << c);
+                            ok[3] |= (uint16_t)(1u << d);
+                        }
+                    }
+                }
+            }
+        }
+        for (int k = 0; k < 4; k++) {
+            const int c = four[k];
+            if (!L->v[c] && (L->cand[c] & ~ok[k])) {
+                eliminate(L, c, (uint16_t)(L->cand[c] & ~ok[k]));
+                trace(TECH_CLOCK, tl, G->clk[tl], L->cand[c], 0, c, -1);
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
+/* (documented in gen_internal.h) */
 bool gen_circles_logic(logic_t *L)
 {
     const sudoku_geom_t *G = L->G;
@@ -1626,6 +1666,9 @@ int gen_technique_tier(const sudoku_geom_t *G, const uint8_t givens[81])
         if (G->circles && gen_circles_logic(&L)) {
             continue;    /* Count Circles: the circles' counts */
         }
+        if (G->clockface && gen_clock_logic(&L)) {
+            continue;    /* Clockface: the circles */
+        }
         if (G->b9 && gen_b9_logic(&L)) {
             continue;    /* Before Nine: the clues */
         }
@@ -1704,7 +1747,7 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     if (G->antidiag || G->magic) {
         return 30;
     }
-    if (G->psym || G->nclone || G->s9 || G->batten || G->circles) {
+    if (G->psym || G->nclone || G->s9 || G->batten || G->circles || G->clockface) {
         return 30;
     }
     if (G->skyscraper || G->nlk || G->xsums || G->frame || G->outside || G->rossini || G->nrooms || G->skysum || G->b9 || G->n9 ||

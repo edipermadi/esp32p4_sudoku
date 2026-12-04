@@ -6,6 +6,7 @@
  */
 #include "saver_maze3d_core.h"
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define QUARTER    1.57079633f              /**< a quarter turn, radians */
@@ -42,8 +43,29 @@ typedef enum {
 static const int DX[4] = {1, 0, -1, 0};     /**< east, south, west, north (y down the map) */
 static const int DY[4] = {0, 1, 0, -1};
 
-static uint8_t s_map[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];   /**< the blocks, row by row */
-static uint8_t s_trail[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX]; /**< each block's ways walked: bit d (maze3d_trail()) */
+/** @brief The tables, ~25 KB: from malloc while the saver runs (on the board PSRAM: internal RAM is kept for the
+ *         generator's 16 KB stacks, which otherwise land in the slow LP RAM; maze3d_free()) */
+typedef struct {
+    uint8_t map[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];       /**< the blocks, row by row */
+    uint8_t trail[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];     /**< each block's ways walked: bit d (maze3d_trail()) */
+    uint16_t list[MAZE3D_MAX * MAZE3D_MAX];             /**< dig(): the stack, or Prim's frontier */
+    uint8_t in[MAZE3D_MAX * MAZE3D_MAX];                /**< dig(): a cell is in the maze */
+    int16_t dist[MAZE3D_MAX * MAZE3D_MAX];              /**< place_exit(): each cell's distance */
+    uint16_t queue[MAZE3D_MAX * MAZE3D_MAX];            /**< place_exit(): the search's queue */
+    uint8_t tex[MAZE3D_TEX][MAZE3D_TEX];                /**< the wall texture, column by column (tex[u][v]) */
+    uint8_t flat_col[MAZE3D_TEX];                       /**< a column all panel face: far walls, drawn flat */
+    int32_t top[DRAW_W_MAX / 2];                        /**< maze3d_draw(): each ray's wall: first row drawn */
+    uint32_t span[DRAW_W_MAX / 2];                      /**< its rows less one (a row y is wall: y - top <= span) */
+    int32_t v0[DRAW_W_MAX / 2];                         /**< the texture's row at y = 0, 16.16 (may be far below 0) */
+    int32_t dv[DRAW_W_MAX / 2];                         /**< its step a row, 16.16 */
+    const uint8_t *col[DRAW_W_MAX / 2];                 /**< the texture's column it hits (flat: flat_col) */
+    const uint16_t *pal[DRAW_W_MAX / 2];                /**< the materials' colours at its shade */
+    uint16_t row_bg[DRAW_H_MAX];                        /**< each row's ceiling or floor */
+    float ray_x[DRAW_W_MAX / 2];                        /**< each ray's direction (the floor cast) */
+    float ray_y[DRAW_W_MAX / 2];
+} mem_t;
+
+static mem_t *M;                            /**< the tables (NULL: none yet, or freed) */
 static int s_n;                             /**< cells a side */
 static int s_m;                             /**< the map's side */
 static uint32_t s_rng;                      /**< the random state */
@@ -60,6 +82,7 @@ static int s_len;                           /**< its length, ms */
 static int s_bright;                        /**< 0..255 */
 static int s_fade_in;                       /**< ms into the fade in (MAZE3D_FADE_MS: done) */
 static int s_done;                          /**< mazes walked */
+static bool s_tex_made;                     /**< M->tex is made */
 
 /**
  * @brief A small random number generator (xorshift32).
@@ -83,7 +106,7 @@ static uint32_t rnd(void)
  */
 static uint8_t *at(int x, int y)
 {
-    return &s_map[y * s_m + x];
+    return &M->map[y * s_m + x];
 }
 
 /**
@@ -104,10 +127,10 @@ static bool is_open(int cx, int cy, int d)
  */
 static void dig(bool prim)
 {
-    static uint16_t list[MAZE3D_MAX * MAZE3D_MAX];  /* the stack, or Prim's frontier */
-    static uint8_t in[MAZE3D_MAX * MAZE3D_MAX];     /* a cell is in the maze */
+    uint16_t *const list = M->list;
+    uint8_t *const in = M->in;
     const int n = s_n;
-    memset(in, 0, sizeof(in));
+    memset(in, 0, sizeof(M->in));
     int k = 0;
     const int first = (int)(rnd() % (uint32_t)(n * n));
     in[first] = 1;
@@ -142,8 +165,8 @@ static void dig(bool prim)
  */
 static void place_exit(void)
 {
-    static int16_t dist[MAZE3D_MAX * MAZE3D_MAX];
-    static uint16_t queue[MAZE3D_MAX * MAZE3D_MAX];
+    int16_t *const dist = M->dist;
+    uint16_t *const queue = M->queue;
     const int n = s_n;
     for (int i = 0; i < n * n; i++) {
         dist[i] = -1;
@@ -206,8 +229,8 @@ static void new_maze(void)
 {
     s_n = MAZE3D_MIN + (int)(rnd() % (MAZE3D_MAX - MAZE3D_MIN + 1));
     s_m = MAZE3D_MAP(s_n);
-    memset(s_map, MAZE3D_WALL, sizeof(s_map));
-    memset(s_trail, 0, sizeof(s_trail));
+    memset(M->map, MAZE3D_WALL, sizeof(M->map));
+    memset(M->trail, 0, sizeof(M->trail));
     dig(rnd() & 1);
     s_sx = (int)(rnd() % (uint32_t)s_n);
     s_sy = (int)(rnd() % (uint32_t)s_n);
@@ -226,12 +249,35 @@ static void new_maze(void)
     begin(PH_WAIT, PAUSE_MS, s_px, s_py, s_ang);
 }
 
-/* (documented in saver_maze3d_core.h) */
-void maze3d_start(uint32_t seed)
+/**
+ * @brief The tables, allocated the first time.
+ * @return false: no memory
+ */
+static bool mem_ok(void)
 {
+    if (!M && (M = calloc(1, sizeof(*M))) != NULL) {
+        s_tex_made = false;
+    }
+    return M != NULL;
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_free(void)
+{
+    free(M);
+    M = NULL;
+}
+
+/* (documented in saver_maze3d_core.h) */
+bool maze3d_start(uint32_t seed)
+{
+    if (!mem_ok()) {
+        return false;
+    }
     s_rng = seed ? seed : 0x1234567u;
     s_done = 0;
     new_maze();
+    return true;
 }
 
 /**
@@ -266,6 +312,9 @@ static void decide(void)
 /* (documented in saver_maze3d_core.h) */
 void maze3d_step(int ms)
 {
+    if (!M) {
+        return;
+    }
     while (ms > 0) {
         if (s_fade_in < MAZE3D_FADE_MS) {
             s_fade_in = s_fade_in + ms < MAZE3D_FADE_MS ? s_fade_in + ms : MAZE3D_FADE_MS;
@@ -297,7 +346,7 @@ void maze3d_step(int ms)
         } else {
             if (s_phase == PH_MOVE) {               /* (a step done: its three blocks on the trail) */
                 for (int k = 0; k <= 2; k++) {
-                    s_trail[(2 * s_cy + 1 - DY[s_dir] * k) * s_m + 2 * s_cx + 1 - DX[s_dir] * k] |= (uint8_t)(1 << s_dir);
+                    M->trail[(2 * s_cy + 1 - DY[s_dir] * k) * s_m + 2 * s_cx + 1 - DX[s_dir] * k] |= (uint8_t)(1 << s_dir);
                 }
             }
             s_ang = fmodf(s_ang, FULL_TURN);     /* (kept small: turning only ever adds) */
@@ -327,11 +376,6 @@ static uint16_t mix565(uint16_t a, uint16_t b, int u)
     return (uint16_t)(r << 11 | g << 5 | bl);
 }
 
-/* (documented in saver_maze3d_core.h) */
-/** the wall texture, column by column (s_tex[u][v]: a column's texels follow each other), made once */
-static uint8_t s_tex[MAZE3D_TEX][MAZE3D_TEX];
-static bool s_tex_made;                     /**< s_tex is made */
-static uint8_t s_flat_col[MAZE3D_TEX];      /**< a column all panel face: far walls, drawn flat */
 
 /**
  * @brief A panel's texel: the seam round it, its bevels, rivets, the face; and the glow strip if it has one.
@@ -378,19 +422,22 @@ static void make_texture(void)
     const int half = MAZE3D_TEX / 2;
     for (int u = 0; u < MAZE3D_TEX; u++) {
         for (int v = 0; v < MAZE3D_TEX; v++) {
-            s_tex[u][v] = (uint8_t)(v < half ? panel_texel(u, v, MAZE3D_TEX, half, false)
-                                    : panel_texel(u, v - half, MAZE3D_TEX, MAZE3D_TEX - half, true));
+            M->tex[u][v] = (uint8_t)(v < half ? panel_texel(u, v, MAZE3D_TEX, half, false)
+                                     : panel_texel(u, v - half, MAZE3D_TEX, MAZE3D_TEX - half, true));
         }
     }
-    memset(s_flat_col, MAZE3D_FACE, sizeof s_flat_col);
+    memset(M->flat_col, MAZE3D_FACE, sizeof M->flat_col);
     s_tex_made = true;
 }
 
 /* (documented in saver_maze3d_core.h) */
 int maze3d_texel(int u, int v)
 {
+    if (!mem_ok()) {
+        return MAZE3D_FACE;
+    }
     make_texture();
-    return s_tex[u & (MAZE3D_TEX - 1)][v & (MAZE3D_TEX - 1)];
+    return M->tex[u & (MAZE3D_TEX - 1)][v & (MAZE3D_TEX - 1)];
 }
 
 /**
@@ -579,15 +626,16 @@ static void draw_light(uint16_t *px, int stride, int rays, int h, float wx, floa
 void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t *c)
 {
     /* a ray each two columns (each a pixel pair, written as one 32-bit word); a row at a time */
-    static int32_t top[DRAW_W_MAX / 2];                    /* each ray's wall: first row drawn */
-    static uint32_t span[DRAW_W_MAX / 2];                  /* its rows less one (a row y is wall: y - top <= span) */
-    static int32_t v0[DRAW_W_MAX / 2];                     /* the texture's row at y = 0, 16.16 (may be far below 0) */
-    static int32_t dv[DRAW_W_MAX / 2];                     /* its step a row, 16.16 */
-    static const uint8_t *col[DRAW_W_MAX / 2];             /* the texture's column it hits (flat: s_flat_col) */
-    static const uint16_t *pal[DRAW_W_MAX / 2];            /* the materials' colours at its shade */
-    static uint16_t row_bg[DRAW_H_MAX];                    /* each row's ceiling or floor */
     static uint32_t line[DRAW_W_MAX / 2];                  /* a row built here (internal RAM), then copied */
-    static float ray_x[DRAW_W_MAX / 2], ray_y[DRAW_W_MAX / 2];   /* each ray's direction (the floor cast) */
+    if (!M) {
+        return;
+    }
+    int32_t *const top = M->top, *const v0 = M->v0, *const dv = M->dv;   /* (the tables: mem_t) */
+    uint32_t *const span = M->span;
+    const uint8_t **const col = M->col;
+    const uint16_t **const pal = M->pal;
+    uint16_t *const row_bg = M->row_bg;
+    float *const ray_x = M->ray_x, *const ray_y = M->ray_y;
     make_texture();
     w = (w > DRAW_W_MAX ? DRAW_W_MAX : w) & ~1;
     h = h > DRAW_H_MAX ? DRAW_H_MAX : h;
@@ -638,13 +686,13 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
         shade = shade >= MAZE3D_SHADES ? MAZE3D_SHADES - 1 : shade;
         pal[i] = block == MAZE3D_EXIT ? c->exit[shade] : c->wall[side][shade];
         if (line_h < MAZE3D_FLAT_PX) {
-            col[i] = s_flat_col;
+            col[i] = M->flat_col;
             dv[i] = v0[i] = 0;
             continue;
         }
         int u = (int)(wall_u * MAZE3D_TEX);
         u = u >= MAZE3D_TEX ? MAZE3D_TEX - 1 : u;
-        col[i] = s_tex[u];
+        col[i] = M->tex[u];
         dv[i] = (int32_t)(MAZE3D_TEX * 65536.0f / line_h);
         v0[i] = (int32_t)(-wall_top * dv[i]);
     }
@@ -709,7 +757,7 @@ int maze3d_cells(void)
 /* (documented in saver_maze3d_core.h) */
 int maze3d_block(int x, int y)
 {
-    return x < 0 || y < 0 || x >= s_m || y >= s_m ? MAZE3D_WALL : *at(x, y);
+    return !M || x < 0 || y < 0 || x >= s_m || y >= s_m ? MAZE3D_WALL : *at(x, y);
 }
 
 /* (documented in saver_maze3d_core.h) */
@@ -736,7 +784,7 @@ void maze3d_walker(int *x, int *y)
 /* (documented in saver_maze3d_core.h) */
 int maze3d_trail(int x, int y)
 {
-    return x < 0 || y < 0 || x >= s_m || y >= s_m ? 0 : s_trail[y * s_m + x];
+    return !M || x < 0 || y < 0 || x >= s_m || y >= s_m ? 0 : M->trail[y * s_m + x];
 }
 
 /* (documented in saver_maze3d_core.h) */

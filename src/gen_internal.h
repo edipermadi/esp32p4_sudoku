@@ -387,6 +387,13 @@ bool gen_bf_logic(logic_t *L);
  */
 bool gen_batten_logic(logic_t *L);
 /**
+ * @brief A technique: Clockface: a circle's four cells keep only the digits that still go round its way with what the
+ * other three can be.
+ * @param[in,out] L  the techniques' state
+ * @return true if it eliminated something
+ */
+bool gen_clock_logic(logic_t *L);
+/**
  * @brief A technique: Count Circles: per digit, the circles holding it and those that still can. With all its
  *        circles there, no other empty circle is it; a digit not yet in circles with too few circles left that can
  *        hold it, or no room left beside the digits that are, isn't in any; one in circles with exactly enough
@@ -675,6 +682,13 @@ bool gen_geom_bf(const uint8_t clues[18], sudoku_geom_t *out);
  * @return false if a mark is on the last row or column
  */
 bool gen_geom_batten(const uint8_t bat[81], sudoku_geom_t *out);
+/**
+ * @brief Builds a board from its decorations: Clockface, a classic board with these circles.
+ * @param[in] clk  each corner's circle (CLOCK_*), at its top-left cell; rows and columns 1-8 only
+ * @param[out] out  gets the board
+ * @return false: a circle off the corners
+ */
+bool gen_geom_clock(const uint8_t clk[81], sudoku_geom_t *out);
 /**
  * @brief Builds an Odd/Even Skyscrapers board from its 18 clues (0 none; 1..5 odd; PSKY_EVEN | 0..4 even)
  * @param[in] clues  the clues

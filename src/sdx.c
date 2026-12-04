@@ -209,6 +209,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
         return sudoku_geom_n9_text(p->marks, out);             /* (and Next to Nine's) */
     case VAR_BATTEN:
         return sudoku_geom_batten_text(p->marks, out);         /* (Battenburg's marks) */
+    case VAR_CLOCK:
+        return sudoku_geom_clock_text(p->marks, out);          /* (Clockface's circles) */
     case VAR_BF:
         return sudoku_geom_bf_text(p->marks, out);             /* (Battlefield's clues go in marks) */
     case VAR_S9:

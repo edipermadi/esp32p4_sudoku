@@ -215,6 +215,11 @@
  *   VAR_JIGX     Jigsaw X: a 9x9 Jigsaw whose two main diagonals also hold 1-9 once each
  *   VAR_RATIO    Ratio Dots: Classic rules, and a black dot with a number N between two side-by-side
  *                cells means one digit is N times the other (no dot: nothing said)
+ *   VAR_PERCENT  Percent Sudoku: Classic rules, and the anti-diagonal (top right to bottom left) and two
+ *                3x3 windows (rows and columns 2-4, and 6-8: the % sign's circles) also hold 1-9
+ *   VAR_CLOCK    Clockface: Classic rules, and a circle where four cells meet: going clockwise round
+ *                it, a white circle's digits increase (from the smallest), a black circle's decrease
+ *                (no circle: nothing said)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -364,6 +369,8 @@ typedef enum {
     VAR_ANTIXV,                         /**< Anti-XV */
     VAR_JIGX,                           /**< Jigsaw X */
     VAR_RATIO,                          /**< Ratio Dots */
+    VAR_PERCENT,                        /**< Percent Sudoku */
+    VAR_CLOCK,                          /**< Clockface */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -385,7 +392,7 @@ typedef enum {
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
  *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku",
  *         "Local Min/Max", "Miracle", "Same Difference Lines", "Product Dots", "Anti-XV", "Jigsaw X",
- *         "Ratio Dots"
+ *         "Ratio Dots", "Percent Sudoku", "Clockface"
  */
 const char *variant_name(int variant);
 
@@ -588,6 +595,12 @@ typedef struct {
     uint8_t s9_dir[81];                 /**< Search Nine: each cell's arrow, S9_* (S9_NONE: none) */
     bool bf;                            /**< Battlefield: the clues are rules */
     uint8_t bf_clue[18];                /**< per row (0..8) and column (9..17): its sum + 1 (a sum can be 0), 0: no clue */
+    bool percent;                       /**< Percent Sudoku: the anti-diagonal and windows 0 and 3 are units */
+    bool clockface;                     /**< Clockface: the circles are rules (no circle: nothing said) */
+    uint8_t clk[81];                    /**< Clockface: a circle at the cell's bottom-right corner (its 2x2 block with the
+                                         *   cells right, below and down-right): CLOCK_NONE, CLOCK_CW (white: the digits
+                                         *   increase clockwise) or CLOCK_CCW (black: anticlockwise); rows and columns
+                                         *   1-8 only */
     bool batten;                        /**< Battenburg: the marks are rules (every one shown) */
     uint8_t bat[81];                    /**< Battenburg: 1 = a mark at the cell's bottom-right corner (its 2x2 block with the
                                          *   cells right, below and down-right a checkerboard of odd and even); rows and
@@ -1187,6 +1200,56 @@ bool sudoku_geom_batten_text(const char *text, sudoku_geom_t *out);
  */
 bool sudoku_batten_text(const sudoku_geom_t *g, char *buf, int len);
 
+/** @brief Clockface: a corner's circle (sudoku_geom_t.clk). */
+enum {
+    CLOCK_NONE = 0,                     /**< no circle: nothing said */
+    CLOCK_CW = 1,                       /**< white: the digits increase going clockwise (from the smallest) */
+    CLOCK_CCW = 2                       /**< black: they increase going anticlockwise */
+};
+/**
+ * @brief A Clockface board from its circles as text: 81 characters row by row, 'w' a white circle at the cell's
+ * bottom-right corner, 'b' a black one, '.' none (the last row and column: '.'; kept in marks); sudoku_clock_text()
+ * writes it.
+ * @param[in] text  the circles
+ * @param[out] out  gets the board
+ * @return false if the text isn't one
+ */
+bool sudoku_geom_clock_text(const char *text, sudoku_geom_t *out);
+/**
+ * @brief A Clockface board's circles as text.
+ * @param[in] g  the board
+ * @param[out] buf  gets it (82 at least)
+ * @param[in] len  its size
+ * @return false: buf too small
+ */
+bool sudoku_clock_text(const sudoku_geom_t *g, char *buf, int len);
+/**
+ * @brief Clockface: can four cells read clockwise (top-left, top-right, bottom-right, bottom-left; 0 = empty) still
+ *        go round a circle's way? The filled ones all differ and, read clockwise round the circle, step down
+ *        (white) or up (black) exactly once (none filled, or one: yes). Four filled: exactly the rule; fewer: a
+ *        first check only (3 _ 4 passes, though nothing fits between).
+ * @param[in] q  the four digits, clockwise from the top-left
+ * @param[in] kind  CLOCK_CW or CLOCK_CCW
+ * @return true if so
+ */
+static inline bool is_sudoku_clock_ok(const int q[4], int kind)
+{
+    int f[4], n = 0, turns = 0;
+    for (int i = 0; i < 4; i++) {
+        if (q[i]) {
+            f[n++] = q[i];
+        }
+    }
+    for (int i = 0; i < n; i++) {
+        const int a = f[i], b = f[(i + 1) % n];
+        if (n > 1 && a == b) {
+            return false;
+        }
+        turns += kind == CLOCK_CW ? b < a : b > a;
+    }
+    return n < 2 || turns == 1;
+}
+
 /**
  * @brief Battenburg: are four digits (top-left, top-right, bottom-left, bottom-right) a checkerboard of odd and even?
  * @param[in] tl  top-left
@@ -1381,7 +1444,7 @@ static inline bool is_sudoku_geom_peer(const sudoku_geom_t *g, int a, int b)
 }
 
 /**
- * @brief A cell is on a diagonal that is a unit (X-Sudoku).
+ * @brief A cell is on a diagonal that is a unit (X-Sudoku; Percent Sudoku: the anti-diagonal only).
  * @param[in] g  the board
  * @param[in] cell  the cell
  * @return true if so
@@ -1389,11 +1452,11 @@ static inline bool is_sudoku_geom_peer(const sudoku_geom_t *g, int a, int b)
 static inline bool is_sudoku_geom_on_diag(const sudoku_geom_t *g, int cell)
 {
     int r = cell / 9, c = cell % 9;
-    return g->diag && (r == c || r + c == g->n - 1);
+    return (g->diag && (r == c || r + c == g->n - 1)) || (g->percent && r + c == 8);
 }
 
 /**
- * @brief in a Hyper window: -1, or the window 0..3
+ * @brief in a Hyper window: -1, or the window 0..3 (Percent Sudoku: 0 the top-left, 3 the bottom-right, only)
  * @param[in] g  the board
  * @param[in] cell  the cell
  * @return -1, or the window 0..3
@@ -1401,10 +1464,11 @@ static inline bool is_sudoku_geom_on_diag(const sudoku_geom_t *g, int cell)
 static inline int sudoku_geom_window(const sudoku_geom_t *g, int cell)
 {
     int r = cell / 9, c = cell % 9;
-    if (!g->windows || r % 4 == 0 || c % 4 == 0) {
+    if ((!g->windows && !g->percent) || r % 4 == 0 || c % 4 == 0) {
         return -1;
     }
-    return (r > 4) * 2 + (c > 4);
+    const int w = (r > 4) * 2 + (c > 4);
+    return g->percent && (w == 1 || w == 2) ? -1 : w;
 }
 
 /**
@@ -1687,7 +1751,8 @@ enum {
     FIT_BF_ROW,                         /**< Battlefield: the row's clue */
     FIT_BF_COL,                         /**< Battlefield: the column's clue */
     FIT_BATTEN,                         /**< Battenburg: a 2x2 block's mark, or its missing one */
-    FIT_CIRCLES                         /**< Count Circles: the circles' count of that digit */
+    FIT_CIRCLES,                        /**< Count Circles: the circles' count of that digit */
+    FIT_CLOCK                           /**< Clockface: a circle's way round its four cells */
 };
 /**
  * @brief Which rule says no to digit d in the cell (is_sudoku_fits()'s answer, with why).
@@ -1762,7 +1827,8 @@ typedef enum {
     TECH_S9,                 /**< Search Nine: an arrow and the 9 it points to */
     TECH_BF,                 /**< Battlefield: a clue */
     TECH_BATTEN,             /**< Battenburg: a 2x2 block and its mark (or none) */
-    TECH_CIRCLES             /**< Count Circles: a digit's count in the circles */
+    TECH_CIRCLES,            /**< Count Circles: a digit's count in the circles */
+    TECH_CLOCK               /**< Clockface: a circle and its four cells */
 } tech_kind_t;
 /** @brief Count Circles: why a cell was narrowed (sudoku_tech_t.unit2 of TECH_CIRCLES). */
 enum {
@@ -1788,7 +1854,8 @@ typedef struct {
      *  sky, xsum, frame, outside, rossini: the row or column (0..17), cell1 the cell; lk: the
      *  diagonal, cell1; diagnc: the cell its corners narrowed; s9: the arrow's cell, cell1 the cell
      *  narrowed, unit2 how (S9_STEP_*), digit2 the distance that would point there (0: none); batten: the
-     *  block's top-left cell, cell1 the cell narrowed, unit2 1 marked, 0 not; circles: the digit counted, cell1
+     *  block's top-left cell, cell1 the cell narrowed, unit2 1 marked, 0 not; clock: the circle's top-left
+     *  cell, cell1 the cell narrowed, unit2 its CLOCK_*; circles: the digit counted, cell1
      *  the cell narrowed, unit2 how (CIRC_STEP_*), unit3 the circles holding it already;
      *  X-Wing, Swordfish: the 2 or 3 base lines (rows 0..8 or columns 9..17; unit3 -1 for X-Wing) */
     int unit;

@@ -378,6 +378,27 @@ static bool is_solved_ok(const sudoku_geom_t *g, const uint8_t givens[81], const
             return false;
         }
     }
+    for (int tl = 0; g->clockface && tl < 72; tl++) {
+        /* Clockface: a circle's digits go round its way (worked out
+                                                         * here: one step down clockwise for white, one up for black) */
+        if (tl % 9 == 8 || !g->clk[tl]) {
+            continue;
+        }
+        const int q[4] = {sol[tl], sol[tl + 1], sol[tl + 10], sol[tl + 9]};
+        int down = 0, up = 0;
+        for (int k = 0; k < 4; k++) {
+            down += q[(k + 1) % 4] < q[k];
+            up += q[(k + 1) % 4] > q[k];
+            for (int j = k + 1; j < 4; j++) {
+                if (q[j] == q[k]) {
+                    return false;
+                }
+            }
+        }
+        if ((g->clk[tl] == CLOCK_CW ? down : up) != 1) {
+            return false;
+        }
+    }
     for (int lu = 0; g->bf && lu < 18; lu++) {      /* Battlefield: the overlap's or the gap's sum (worked out here) */
         int x[9], sum = 0;
         for (int k = 0; k < 9; k++) {
@@ -630,7 +651,8 @@ static bool is_same_layout(const sudoku_geom_t *a, const sudoku_geom_t *b)
            !memcmp(a->nroom, b->nroom, 18) && a->skysum == b->skysum && !memcmp(a->sky_sum, b->sky_sum, 18) &&
            a->n9 == b->n9 && !memcmp(a->n9_set, b->n9_set, 18) && a->nclone == b->nclone &&
            a->s9 == b->s9 && !memcmp(a->s9_dir, b->s9_dir, 81) && a->bf == b->bf && !memcmp(a->bf_clue, b->bf_clue, 18) &&
-           a->batten == b->batten && !memcmp(a->bat, b->bat, 81) &&
+           a->batten == b->batten && !memcmp(a->bat, b->bat, 81) && a->clockface == b->clockface &&
+           !memcmp(a->clk, b->clk, 81) && a->percent == b->percent &&
            !memcmp(a->clone_of, b->clone_of, 81) && a->quadro == b->quadro && a->aq9 == b->aq9 && a->psym == b->psym && a->b9 == b->b9 && !memcmp(a->b9_sum, b->b9_sum, 18) &&
            a->flatmates == b->flatmates && a->nmx == b->nmx && !memcmp(a->mx_at, b->mx_at, a->nmx) &&
            !memcmp(a->mx_op, b->mx_op, a->nmx) && !memcmp(a->mx_val, b->mx_val, a->nmx) &&
@@ -714,6 +736,9 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
         break;
     case VAR_BATTEN:
         sudoku_batten_text(g, marks, len);
+        break;
+    case VAR_CLOCK:
+        sudoku_clock_text(g, marks, len);
         break;
     case VAR_CLONE:
         sudoku_clone_text(g, cages, len);
@@ -941,6 +966,21 @@ static bool turn_layout(const sudoku_geom_t *b, int t, sudoku_geom_t *out)
                 top = d < top ? d : top;
             }
             tg.bat[top] = 1;
+        }
+    }
+    if (v == VAR_CLOCK) {                           /* Clockface: the same, white and black swapped by a mirror */
+        memset(tg.clk, 0, 81);
+        for (int c = 0; c < 72; c++) {
+            if (!b->clk[c]) {
+                continue;
+            }
+            int top = 80;
+            const int four[4] = {c, c + 1, c + 9, c + 10};
+            for (int j = 0; j < 4; j++) {
+                const int d = canon_cell(t, 9, four[j]);
+                top = d < top ? d : top;
+            }
+            tg.clk[top] = (uint8_t)(t >= 4 ? CLOCK_CW + CLOCK_CCW - b->clk[c] : b->clk[c]);
         }
     }
     if (v == VAR_S9) {                              /* Search Nine: each arrow onto its turned cell, pointing where its */
@@ -1205,6 +1245,8 @@ static void test_canon(void)
             tb = board;                             /* marks, circles, clues: one of them changed: another hash */
             if (board.batten) {
                 tb.bat[0] ^= 1;                     /* (a mark added, or taken away) */
+            } else if (board.clockface) {
+                tb.clk[0] = (uint8_t)(tb.clk[0] == CLOCK_CW ? CLOCK_CCW : CLOCK_CW);   /* (white for black, or one more) */
             } else if (board.s9) {
                 int c = 0;
                 while (c < 80 && !tb.s9_dir[c]) {
@@ -1497,7 +1539,8 @@ static void test_geometry(void)
         {VAR_MINI, 6, 36, 18, 12},     {VAR_KIDS, 4, 16, 12, 7},       {VAR_MINI8, 8, 64, 24, 17},
         {VAR_KING, 9, 81, 27, 20},     {VAR_NONCONSEC, 9, 81, 27, 20}, {VAR_DISJOINT, 9, 81, 36, 24},
         {VAR_ASTERISK, 9, 81, 28, 20}, {VAR_CENTERDOT, 9, 81, 28, 20}, {VAR_GIRANDOLA, 9, 81, 28, 26},
-        {VAR_159, 9, 81, 27, 20}, {VAR_ANTIDIAG, 9, 81, 27, 20},
+        {VAR_159, 9, 81, 27, 20}, {VAR_ANTIDIAG, 9, 81, 27, 20}, {VAR_PERCENT, 9, 81, 30, 20},
+        {VAR_CLOCK, 9, 81, 27, 20},
         {VAR_CHESS, 9, 81, 27, 20},     {VAR_MAGIC, 9, 81, 27, 20}, {VAR_FLATMATES, 9, 81, 27, 20},
         {VAR_PSYM, 9, 81, 27, 20},      {VAR_QUADRO, 9, 81, 27, 20}, {VAR_AQ9, 9, 81, 27, 20},
         {VAR_MIRACLE, 9, 81, 27, 20},
@@ -2313,6 +2356,88 @@ static void test_batten(void)
     v[9] = 5;
     v[11] = 1;                                      /* 7 6 / 4 1: a checkerboard without a mark */
     CHECK(game_conflicts(&b, v, out) > 0 && out[1] && out[2] && out[10] && out[11]);
+}
+
+/* Percent Sudoku: its units (the anti-diagonal, the two windows), tint and hint words; Clockface: the rule on four
+ * cells, its text read back (and refused off the corners), what a circle leaves a cell, the conflicts, the hash's
+ * mirror */
+static void test_percent_clock(void)
+{
+    const sudoku_geom_t *p = sudoku_geom(VAR_PERCENT);
+    CHECK(p->variant == VAR_PERCENT && p->percent && !p->diag && !p->windows &&
+          strcmp(variant_name(VAR_PERCENT), "Percent Sudoku") == 0);
+    CHECK(sudoku_geom_window(p, 10) == 0 && sudoku_geom_window(p, 70) == 3 && sudoku_geom_window(p, 16) == -1 &&
+          sudoku_geom_window(p, 64) == -1);         /* (Hyper's top-right and bottom-left windows: not here) */
+    CHECK(is_sudoku_geom_on_diag(p, 8) && is_sudoku_geom_on_diag(p, 72) && is_sudoku_geom_on_diag(p, 40) &&
+          !is_sudoku_geom_on_diag(p, 0) && !is_sudoku_geom_on_diag(p, 80));
+    CHECK(p->npeers[8] == 20 + 6 && p->npeers[10] == 20 + 3);   /* r1c9: the diagonal; r2c2: its window */
+    CHECK(canon_symmetries(VAR_PERCENT) == 0xC5);
+    uint8_t v[81] = {0};
+    bool out[81];
+    v[8] = 4;                                       /* r1c9 and r9c1: both on the diagonal */
+    CHECK(sudoku_fits_why(p, v, 72, 4) != FIT_OK && is_sudoku_fits(p, v, 72, 5));
+    v[72] = 4;
+    CHECK(game_conflicts(p, v, out) > 0 && out[8] && out[72]);
+
+    int q[4] = {1, 4, 6, 8};                        /* clockwise from the top-left */
+    CHECK(is_sudoku_clock_ok(q, CLOCK_CW) && !is_sudoku_clock_ok(q, CLOCK_CCW));
+    q[0] = 7;                                       /* 7 4 6 8: round from 4 (4 6 7 8 starting at the left) */
+    CHECK(!is_sudoku_clock_ok(q, CLOCK_CW) && !is_sudoku_clock_ok(q, CLOCK_CCW));
+    q[0] = 9;                                       /* 9 4 6 8: 4 6 8 9 clockwise from the top-right */
+    CHECK(is_sudoku_clock_ok(q, CLOCK_CW));
+    const int part[4] = {5, 0, 3, 0}, same[4] = {5, 0, 5, 0};
+    CHECK(is_sudoku_clock_ok(part, CLOCK_CW) && is_sudoku_clock_ok(part, CLOCK_CCW) &&
+          !is_sudoku_clock_ok(same, CLOCK_CW));
+
+    static sudoku_geom_t b;
+    char t[82], buf[100];
+    memset(t, '.', 81);
+    t[81] = 0;
+    t[0] = 'w';                                     /* r1c1-r2c2 white, r1c3-r2c4 black */
+    t[2] = 'b';
+    CHECK(sudoku_geom_clock_text(t, &b) && b.clockface && b.variant == VAR_CLOCK && b.clk[0] == CLOCK_CW &&
+          b.clk[2] == CLOCK_CCW && b.clk[1] == CLOCK_NONE);
+    CHECK(sudoku_clock_text(&b, buf, sizeof(buf)) && !strcmp(buf, t));
+    t[8] = 'w';
+    CHECK(!sudoku_geom_clock_text(t, &b));
+    t[8] = '.';
+    t[75] = 'b';
+    CHECK(!sudoku_geom_clock_text(t, &b));
+    t[75] = 'x';
+    CHECK(!sudoku_geom_clock_text(t, &b));
+    t[75] = '.';
+    CHECK(sudoku_geom_clock_text(t, &b));
+    memset(v, 0, sizeof(v));
+    v[0] = 9;                                       /* white, 9 top-left: the largest, so the top-right is the smallest */
+    v[10] = 2;                                      /* ... and the bottom-right between them going round: 9 x 2 y */
+    CHECK(sudoku_fits_why(&b, v, 1, 3) == FIT_CLOCK && is_sudoku_fits(&b, v, 1, 1));
+    CHECK(sudoku_fits_why(&b, v, 9, 1) == FIT_CLOCK && is_sudoku_fits(&b, v, 9, 5));
+    v[1] = 1;
+    v[9] = 5;                                       /* 9 1 2 5: up from 1 clockwise */
+    CHECK(game_conflicts(&b, v, out) == 0);
+    v[9] = 0;
+    v[1] = 3;                                       /* 9 3 2: down twice */
+    CHECK(game_conflicts(&b, v, out) > 0 && out[0] && out[1] && out[10]);
+
+    char cages[64], marks[82], thermos[64];
+    v[1] = 0;
+    sudoku_layout_texts(&b, cages, sizeof(cages), marks, thermos, sizeof(thermos));
+    CHECK(!strcmp(marks, t));
+    sdx_puzzle_t sp = {.variant = VAR_CLOCK, .regions = "", .cages = "", .marks = marks, .thermos = ""};
+    static sudoku_geom_t back;
+    CHECK(sdx_geom(&sp, &back) && back.clockface && back.clk[0] == CLOCK_CW && back.clk[2] == CLOCK_CCW);
+    CHECK(canon_digits(VAR_CLOCK) == CANON_ASIS && canon_symmetries(VAR_CLOCK) == 0xFF && is_canon_layout(VAR_CLOCK));
+    uint8_t giv[81] = {0};
+    giv[40] = 5;
+    static sudoku_geom_t m;                         /* mirrored left to right: white turns black: the same puzzle */
+    m = b;
+    memset(m.clk, 0, 81);
+    m.clk[7] = CLOCK_CCW;                           /* (r1c1-r2c2 to r1c8-r2c9) */
+    m.clk[5] = CLOCK_CW;
+    CHECK(canon_hash_geom(&b, giv) == canon_hash_geom(&m, giv));
+    m.clk[7] = CLOCK_CW;                            /* (not mirrored: another) */
+    m.clk[5] = CLOCK_CCW;
+    CHECK(canon_hash_geom(&b, giv) != canon_hash_geom(&m, giv));
 }
 
 /* Jigsaw 7x7: its map read (seven regions of seven on the 7x7, the cells off it ignored) and refused when it isn't
@@ -4932,12 +5057,15 @@ static void test_maze3d(void)
     for (int i = 0; i < MAZE3D_MAP_MAX * MAZE3D_MAP_MAX; i++) {
         a[i] = (uint8_t)maze3d_block(i % MAZE3D_MAP_MAX, i / MAZE3D_MAP_MAX);
     }
-    maze3d_start(99);
+    maze3d_free();                                  /* (the tables freed: none to read, then made again) */
+    CHECK(maze3d_block(1, 1) == MAZE3D_WALL && maze3d_trail(1, 1) == 0);
+    CHECK(maze3d_start(99));
     bool same = true;
     for (int i = 0; i < MAZE3D_MAP_MAX * MAZE3D_MAP_MAX; i++) {
         same = same && a[i] == maze3d_block(i % MAZE3D_MAP_MAX, i / MAZE3D_MAP_MAX);
     }
-    CHECK(same);
+    CHECK(same && maze3d_texel(0, 0) == MAZE3D_SEAM);
+    maze3d_free();
 }
 
 int main(int argc, char **argv)
@@ -4953,6 +5081,7 @@ int main(int argc, char **argv)
         {"Search Nine", test_s9},       {"Battlefield", test_bf},
         {"Sequence Lines", test_seq}, {"Same Difference and Product Dots", test_samediff_pdot},
         {"Anti-XV, Jigsaw X and Ratio Dots", test_antixv_jigx_ratio},  {"Battenburg", test_batten},
+        {"Percent Sudoku and Clockface", test_percent_clock},
         {"Jigsaw 6x6, 7x7, 8x8", test_jig7}, {"Calcudoku Killer", test_calc},     {"hint words", test_hint_words},
         {"share", test_share},               {"daily puzzle", test_daily},
         {"undo history", test_history},      {"import parsing", test_import_parse},

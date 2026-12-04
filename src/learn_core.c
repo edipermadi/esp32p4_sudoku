@@ -33,6 +33,7 @@ static const learn_lesson_t LESSONS[] = {
     /* Grids: extra regions */
     {"X-Sudoku diagonals", "The two long diagonals hold 1-9 too: a digit can have one place left on one.", VAR_X, TECH_NONE, false},
     {"Hyper windows", "The four tinted windows hold 1-9 too: a digit can have one place left in one.", VAR_HYPER, TECH_NONE, false},
+    {"Percent windows", "The % sign's diagonal and two windows hold 1-9 too: a digit can have one place left in one.", VAR_PERCENT, TECH_NONE, false},
     {"Jigsaw regions", "Irregular regions instead of boxes: count a digit's places region by region.", VAR_JIGSAW, TECH_NONE, false},
     {"Jigsaw 7x7 regions", "Seven irregular regions on a 7x7 board: count a digit's places region by region.", VAR_JIG7, TECH_NONE, false},
     {"Jigsaw 5x5 regions", "Five irregular regions on a 5x5 board: count a digit's places region by region.", VAR_JIG5, TECH_NONE, false},
@@ -62,6 +63,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Dutch Flatmates", "Every 5 has a 1 right above it or a 9 right below: a 5 can't go where neither can.", VAR_FLATMATES, TECH_FLATMATES, true},
     {"Quadro", "Every 2x2 block holds an odd and an even digit: three of one parity leave the fourth the other.", VAR_QUADRO, TECH_QUADRO, true},
     {"Battenburg marks", "A mark: the four cells are a checkerboard of odd and even. No mark: they aren't.", VAR_BATTEN, TECH_BATTEN, true},
+    {"Clockface circles", "Round a white circle the digits rise clockwise, round a black one anticlockwise: no two alike.", VAR_CLOCK, TECH_CLOCK, true},
     {"Anti-Queen 9s", "No two 9s share a diagonal: each 9 rules 9 out along both its diagonals.", VAR_AQ9, TECH_AQ9, true},
     {"Search Nine arrows", "An arrow's digit is how far its 9 is that way: the 9 is never behind an arrow.", VAR_S9, TECH_S9, true},
     {"Count Circles", "A digit in a circle is how many circles hold it: count each digit's circles, those left and those full.", VAR_CIRCLES, TECH_CIRCLES, true},
@@ -179,6 +181,7 @@ int learn_group(int k)
     case VAR_PSYM:
     case VAR_MAGIC:
     case VAR_ARGYLE:
+    case VAR_PERCENT:
         return LEARN_GRIDS;
     case VAR_KNIGHT:
     case VAR_KING:
@@ -208,6 +211,7 @@ int learn_group(int k)
     case VAR_AQ9:
     case VAR_S9:
     case VAR_BATTEN:
+    case VAR_CLOCK:
         return LEARN_MARKS;
     case VAR_KILLER:
     case VAR_SUMLESS:

@@ -636,6 +636,16 @@ int game_conflicts(const sudoku_geom_t *geo, const uint8_t *val, bool *out)
             }
         }
     }
+    for (int tl = 0; geo->clockface && tl < 72; tl++) {   /* Clockface: a circle its filled cells can't go round */
+        const int four[4] = {tl, tl + 1, tl + 10, tl + 9};   /* (clockwise) */
+        if (tl % 9 == 8 || !geo->clk[tl]) {
+            continue;
+        }
+        const int q[4] = {val[four[0]], val[four[1]], val[four[2]], val[four[3]]};
+        for (int a = 0; !is_sudoku_clock_ok(q, geo->clk[tl]) && a < 4; a++) {
+            out[four[a]] = out[four[a]] || q[a] != 0;
+        }
+    }
     if (geo->circles) {                             /* Count Circles: a digit in more circles than it says, or (all */
         int cnt[10] = {0}, empty = 0;               /* circles filled) in fewer */
         for (int k = 0; k < geo->ncirc; k++) {

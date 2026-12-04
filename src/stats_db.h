@@ -200,6 +200,8 @@ typedef enum {
     KIND_ANTIXV,                         /**< Anti-XV */
     KIND_JIGX,                           /**< Jigsaw X */
     KIND_RATIO,                          /**< Ratio Dots */
+    KIND_PERCENT,                        /**< Percent Sudoku */
+    KIND_CLOCK,                          /**< Clockface */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**

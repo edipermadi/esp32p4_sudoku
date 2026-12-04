@@ -597,6 +597,9 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_BATTEN:
         sudoku_batten_text(g, marks, len);
         break;
+    case VAR_CLOCK:
+        sudoku_clock_text(g, marks, len);
+        break;
     default:
         break;
     }
@@ -840,6 +843,25 @@ static void rule_json(const sudoku_geom_t *G, const uint8_t v[81], int c, int d)
         }
         printf(", \"rule\": \"batten\", \"block\": -1");
         return;
+    case FIT_CLOCK:
+        for (int k = 0; k < 4; k++) {               /* the circle that says no: its block's top-left cell */
+            const int tl = c - (k & 1) - (k >> 1) * 9;
+            if (tl < 0 || tl % 9 > 7 || tl / 9 > 7 || (k & 1 && c % 9 == 0) || !G->clk[tl]) {
+                continue;
+            }
+            const int four[4] = {tl, tl + 1, tl + 10, tl + 9};
+            int q[4];
+            for (int j = 0; j < 4; j++) {
+                q[j] = four[j] == c ? d : v[four[j]];
+            }
+            if (!is_sudoku_clock_ok(q, G->clk[tl])) {
+                printf(", \"rule\": \"clock\", \"block\": %d, \"white\": %s", tl,
+                       G->clk[tl] == CLOCK_CW ? "true" : "false");
+                return;
+            }
+        }
+        printf(", \"rule\": \"clock\", \"block\": -1");
+        return;
     case FIT_AQ9:
         printf(", \"rule\": \"aq9\"");
         return;
@@ -1025,6 +1047,11 @@ static void layout_json(const sudoku_geom_t *G)
     printf(",\n \"bat\": [");                   /* (Battenburg: 1, a mark at the cell's bottom-right corner) */
     for (int i = 0; i < 81; i++) {
         printf("%s%d", i ? "," : "", G->bat[i]);
+    }
+    printf("]");
+    printf(",\n \"clk\": [");                   /* (Clockface: 1 white, 2 black, at the cell's bottom-right corner) */
+    for (int i = 0; i < 81; i++) {
+        printf("%s%d", i ? "," : "", G->clk[i]);
     }
     printf("]");
     printf(",\n \"bf\": ");                    /* (each line's sum, -1: no clue) */

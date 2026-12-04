@@ -18,7 +18,7 @@
 
 static int64_t mz_last_us;                /**< the last picture's time (0: none yet) */
 static uint32_t mz_pulse_ms;              /**< the glow's clock */
-static maze3d_colours_t mz_col;           /**< the colours, faded (the worker's) */
+static maze3d_colours_t *mz_col;          /**< the colours, faded (the worker's; ~3 KB, allocated: not internal RAM) */
 
 /** @brief Each material's colour: how much of the wall's colour (else black), and toward white. */
 static const struct {
@@ -66,18 +66,18 @@ static void make_colours(int bright)
         const int lit = (int)(bright * (0.30f + 0.70f * u));         /* (the glow cuts through the fog) */
         for (int m = 0; m < MAZE3D_MATS; m++) {
             for (int f = 0; f < 2; f++) {
-                mz_col.wall[f][s][m] = mat_colour(WALL[f], SV_BLUE_A, m, near, lit);
+                mz_col->wall[f][s][m] = mat_colour(WALL[f], SV_BLUE_A, m, near, lit);
             }
-            mz_col.exit[s][m] = mat_colour(SV_YELLOW_E, SV_YELLOW_A, m, lit * pulse / 255, lit * pulse / 255);
+            mz_col->exit[s][m] = mat_colour(SV_YELLOW_E, SV_YELLOW_A, m, lit * pulse / 255, lit * pulse / 255);
         }
     }
-    mz_col.sky_top = saver_pic_mix(0x000000, 0x000000, bright);
-    mz_col.sky_mid = saver_pic_mix(0x000000, 0x0A1C24, bright);
-    mz_col.floor_mid = saver_pic_mix(0x000000, 0x0E1A1F, bright);
-    mz_col.floor_bottom = saver_pic_mix(0x000000, 0x2B4652, bright);
-    mz_col.print = saver_pic_mix(0x000000, SV_BLUE_A, bright);
-    mz_col.light = saver_pic_mix(0x000000, 0xEAF7FB, bright);
-    mz_col.fixture = saver_pic_mix(0x000000, 0x1E2E35, bright);
+    mz_col->sky_top = saver_pic_mix(0x000000, 0x000000, bright);
+    mz_col->sky_mid = saver_pic_mix(0x000000, 0x0A1C24, bright);
+    mz_col->floor_mid = saver_pic_mix(0x000000, 0x0E1A1F, bright);
+    mz_col->floor_bottom = saver_pic_mix(0x000000, 0x2B4652, bright);
+    mz_col->print = saver_pic_mix(0x000000, SV_BLUE_A, bright);
+    mz_col->light = saver_pic_mix(0x000000, 0xEAF7FB, bright);
+    mz_col->fixture = saver_pic_mix(0x000000, 0x1E2E35, bright);
 }
 
 /**
@@ -94,17 +94,16 @@ static bool maze3d_paint(uint16_t *px)
     maze3d_step(ms);
     mz_pulse_ms = (mz_pulse_ms + (uint32_t)ms) % MZ_PULSE_MS;
     make_colours(maze3d_bright());
-    maze3d_draw(px, SCR_W, SCR_W, SCR_W, &mz_col);
+    maze3d_draw(px, SCR_W, SCR_W, SCR_W, mz_col);
     return true;
 }
 
 /* (documented in ui_internal.h) */
 bool saver_maze3d_start(lv_obj_t *parent)
 {
-    maze3d_start(esp_random());
     mz_last_us = 0;
     mz_pulse_ms = 0;
-    if (!saver_pic_start(parent) || !saver_painter_start(maze3d_paint, WORKER_CORE, "maze3d", 6144)) {
+    if (!(mz_col = malloc(sizeof(*mz_col))) || !maze3d_start(esp_random()) || !saver_pic_start(parent) || !saver_painter_start(maze3d_paint, WORKER_CORE, "maze3d", 6144)) {
         saver_maze3d_stop();
         return false;
     }
@@ -116,4 +115,7 @@ void saver_maze3d_stop(void)
 {
     saver_painter_stop();                           /* (its task first: it paints the second picture) */
     saver_pic_stop();                               /* (its image goes before its memory; both pictures) */
+    maze3d_free();
+    free(mz_col);
+    mz_col = NULL;
 }

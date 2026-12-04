@@ -834,6 +834,7 @@ typedef struct {
 #define R_BF      (1u << 27)            /**< Battlefield */
 #define R_BATTEN  (1u << 28)            /**< Battenburg */
 #define R_CIRCLES (1u << 29)            /**< Count Circles */
+#define R_CLOCK   (1u << 30)            /**< Clockface */
 /** @} */
 
 /**
@@ -2019,6 +2020,27 @@ static uint16_t grid_free(const grid_t *g, int i)
         free = circles_allow(g, i, free);           /* Count Circles: its digit's count in the circles */
     }
     WHY(FIT_CIRCLES);
+    for (int q = 0; (rules & R_CLOCK) && free && q < 4; q++) {   /* Clockface: each circled 2x2 block it's in */
+        const int tl = i - (q & 1) - (q >> 1) * 9;
+        if (tl < 0 || tl % 9 > 7 || tl / 9 > 7 || (q & 1 && i % 9 == 0) || !G->clk[tl]) {
+            continue;
+        }
+        const int four[4] = {tl, tl + 1, tl + 10, tl + 9};   /* (clockwise) */
+        int vals[4], me = 0;
+        for (int k = 0; k < 4; k++) {
+            vals[k] = g->v[four[k]];
+            me = four[k] == i ? k : me;
+        }
+        for (int d = 1; d <= 9; d++) {
+            if (free >> d & 1) {
+                vals[me] = d;
+                if (!is_sudoku_clock_ok(vals, G->clk[tl])) {
+                    free &= (uint16_t)~(1u << d);
+                }
+            }
+        }
+    }
+    WHY(FIT_CLOCK);
     for (int line = 0; (rules & R_BF) && free && line < 2; line++) {   /* Battlefield: its row's, column's clue */
         int lu = line ? 9 + i % 9 : i / 9, c = G->bf_clue[lu], cells[9];
         if (!c) {
@@ -2246,7 +2268,8 @@ static bool grid_load(grid_t *g, const sudoku_geom_t *G, const uint8_t *cells)
                (G->magic ? R_MAGIC : 0) | (G->flatmates ? R_FLATMATES : 0) | (G->nmx ? R_MATHRAX : 0) |
                (G->psym ? R_PSYM : 0) | (G->b9 ? R_B9 : 0) | (G->quadro ? R_QUADRO : 0) | (G->aq9 ? R_AQ9 : 0) |
                (G->n9 ? R_N9 : 0) | (G->nclone ? R_CLONE : 0) | (G->s9 ? R_S9 : 0) |
-               (G->bf ? R_BF : 0) | (G->batten ? R_BATTEN : 0) | (G->circles ? R_CIRCLES : 0);
+               (G->bf ? R_BF : 0) | (G->batten ? R_BATTEN : 0) | (G->circles ? R_CIRCLES : 0) |
+               (G->clockface ? R_CLOCK : 0);
     for (int c = 0; c < G->ncages; c++) {
         g->cage_left[c] = (int8_t)G->cage_sum[c];
         g->cage_empty[c] = (int8_t)G->cage_n[c];

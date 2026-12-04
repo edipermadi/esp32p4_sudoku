@@ -337,10 +337,10 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const bool fort = variant == VAR_FORTRESS, mrx = variant == VAR_MATHRAX, minmax = variant == VAR_MINMAX;
     const bool nroom = variant == VAR_NROOMS, skysum = variant == VAR_SKYSUM, b9 = variant == VAR_B9;
     const bool n9 = variant == VAR_N9, clone = variant == VAR_CLONE, s9 = variant == VAR_S9;
-    const bool bf = variant == VAR_BF, batten = variant == VAR_BATTEN;
+    const bool bf = variant == VAR_BF, batten = variant == VAR_BATTEN, clockf = variant == VAR_CLOCK;
     const bool own = jigsaw || killer || marks || thermo || sandwich || edges || quad || lines || sky || lk || xsum || fort ||
                      pal || rsum || frame || zip || betw || grp || outs || ross || nroom || skysum || ends || sumless || dcons || prodk || calc || xregions || pill || psky ||
-                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax || pdots || ratio;
+                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax || pdots || ratio || clockf;
     if (sandwich) {
         gen_bread_tables();
     }
@@ -665,6 +665,18 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
                 bat[tl] = tl % 9 < 8 && is_sudoku_checker(full[tl], full[tl + 1], full[tl + 9], full[tl + 10]);
             }
             gen_geom_batten(bat, jig);
+        } else if (clockf) {                        /* a grid, then a circle on every 2x2 block that goes round */
+            gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
+            uint8_t clk[81] = {0};
+            for (int tl = 0; tl < 72; tl++) {
+                if (tl % 9 == 8) {
+                    continue;                       /* (no corner right of the last column) */
+                }
+                const int q[4] = {full[tl], full[tl + 1], full[tl + 10], full[tl + 9]};   /* (clockwise) */
+                clk[tl] = is_sudoku_clock_ok(q, CLOCK_CW) ? CLOCK_CW : is_sudoku_clock_ok(q, CLOCK_CCW) ? CLOCK_CCW
+                          : CLOCK_NONE;
+            }
+            gen_geom_clock(clk, jig);
         } else if (bf) {                            /* a grid, then some of its 18 clues */
             gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
             uint8_t clues[18];

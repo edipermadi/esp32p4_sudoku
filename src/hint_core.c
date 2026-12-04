@@ -54,6 +54,9 @@ static const char *units_word(const sudoku_geom_t *geo)
     if (geo->windows) {
         return "row, column, box or window";
     }
+    if (geo->percent) {
+        return "row, column, box, window or diagonal";
+    }
     if (is_jigsaw_variant(geo->variant)) {
         return "row, column or region";
     }
@@ -401,6 +404,21 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
                      "Its other three cells are set for one, so row %d, column %d is %s. ", u1, c / 9 + 1, c % 9 + 1,
                      odd ? "odd" : "even");
         }
+    } else if (t->kind == TECH_CLOCK) {            /* Clockface: the circle's four cells */
+        const int tl = t->unit >= 0 && t->unit < 72 ? t->unit : 0, c = t->cell1 >= 0 && t->cell1 < 81 ? t->cell1 : tl;
+        mark[tl] = mark[tl + 1] = mark[tl + 9] = mark[tl + 10] = 1;
+        char digs[24] = "";
+        size_t len = 0;
+        for (int d = 1; d <= 9; d++) {
+            if (t->digit >> d & 1) {
+                len += snprintf(digs + len, sizeof(digs) - len, "%s%d", len ? ", " : "", d);
+            }
+        }
+        const bool cw = t->unit2 == CLOCK_CW;
+        snprintf(tech, sizeof(tech), "The %s circle at the corner of row %d, column %d says its four cells' digits %s "
+                 "going clockwise round it, starting from the smallest. With what the other three can be, row %d, "
+                 "column %d can only be %s. ", cw ? "white" : "black", tl / 9 + 1, tl % 9 + 1,
+                 cw ? "increase" : "decrease", c / 9 + 1, c % 9 + 1, digs);
     } else if (t->kind == TECH_S9) {               /* Search Nine: the arrow and the cell */
         static const char *const WAY[5] = {"", "up", "right", "down", "left"};
         const int a = t->unit >= 0 && t->unit < 81 ? t->unit : 0, c = t->cell1 >= 0 && t->cell1 < 81 ? t->cell1 : a;

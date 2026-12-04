@@ -248,6 +248,8 @@ typedef struct {
     const char *mathrax;                /**< Mathrax: a circle's clue as drawn ("9+") at the picture's centre, may be NULL */
     const char *s9;                     /**< Search Nine: w*h arrows, '.' none or 'u', 'r', 'd', 'l'; may be NULL */
     const char *batten;                 /**< Battenburg: w*h, '1' a mark at the cell's bottom-right corner; may be NULL */
+    const char *clock;                  /**< Clockface: w*h, 'w' or 'b' a circle at the cell's bottom-right corner; may be
+                                         *   NULL */
     const char *const *cage_labels;     /**< Calcudoku Killer: each cage's label as drawn ("12x"), in cages' order,
                                          *   instead of its sum; may be NULL */
     bool torus;                         /**< Toroidal: the frame pale, dark only where a region ends at the edge */
@@ -937,6 +939,16 @@ void draw_s9_arrow(lv_layer_t *layer, const lv_area_t *cell, int dir);
  * @param[in] half  half the square's side, px
  */
 void draw_batten_mark(lv_layer_t *layer, int cx, int cy, int half);
+/**
+ * @brief Clockface: a circle where four cells meet, white (clockwise) or black (anticlockwise) (the board and the
+ * rules card)
+ * @param[in] layer  where
+ * @param[in] cx  the corner, px
+ * @param[in] cy  px
+ * @param[in] kind  CLOCK_CW or CLOCK_CCW
+ * @param[in] rad  its radius, px
+ */
+void draw_clock_circle(lv_layer_t *layer, int cx, int cy, int kind, int rad);
 /** @brief the labels for the clues outside the grid: Sandwich and Skyscraper use 18 (rows, then columns),
  * Little Killer one per place on a line between cells (10 above, 10 left) */
 #define BOARD_CLUES 20

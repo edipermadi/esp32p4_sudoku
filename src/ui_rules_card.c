@@ -189,6 +189,12 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     [VAR_MATHRAX] = {.w = 2, .h = 2, .digits = "24" "57", .left_clue = -1, .mathrax = "9+"},
     [VAR_N9] = {.w = 6, .h = 1, .digits = "512984", .left_clue = -1, .left_text = "28"},
     [VAR_BATTEN] = {.w = 3, .h = 2, .digits = "274" "586", .left_clue = -1, .batten = "100" "000"},
+    [VAR_CLOCK] = {.w = 4, .h = 2, .digits = "1497" "8625", .left_clue = -1, .clock = "w.b." "...."},
+    [VAR_PERCENT] = {
+        .w = 9, .h = 9, .bw = 3, .bh = 3, .digits = "........." "........." "........." "........." "........."
+        "........." "........." "........." ".........", .tint = "000000001" "011100010" "011100100" "011101000"
+        "000010000" "000101110" "001001110" "010001110" "100000000", .left_clue = -1
+    },
     [VAR_SEQ] = {.w = 4, .h = 1, .digits = "2468", .thermo = PIC_SEQ, .left_clue = -1, .line_kind = LINE_SEQ},
     [VAR_SAMEDIFF] = {.w = 5, .h = 1, .digits = "25852", .thermo = PIC_GROUPS, .left_clue = -1, .line_kind = LINE_SAMEDIFF},
     [VAR_BF] = {.w = 9, .h = 1, .digits = "374951862", .left_clue = 23},
@@ -242,6 +248,8 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     "regions.",
     [VAR_MINI8] = "An 8x8 grid: every row, column and 2x4 box (two rows of four) holds 1 to 8, each once.",
     [VAR_HYPER] = "Classic rules, and the four tinted 3x3 windows also hold 1 to 9, each once.",
+    [VAR_PERCENT] = "Classic rules, and the tinted cells make a % sign: its diagonal (top right to bottom left) and "
+    "its two 3x3 windows each hold 1 to 9 too, each once.",
     [VAR_JIGSAW] = "Classic rules, but the boxes are irregular regions of nine cells, outlined with thick lines. "
     "Every region holds 1 to 9, each once.",
     [VAR_JIGX] = "Jigsaw rules, and the two long diagonals (tinted) also hold 1 to 9, each once: every row, column, "
@@ -387,6 +395,9 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_AVG] = "Classic rules, and on each teal line, the digit in the circle is the average of the line's other "
     "digits: they add up to it times how many they are, 3 + 8 + 4 = 3 x 5. Digits may repeat along a line where the "
     "rules allow.",
+    [VAR_CLOCK] = "Classic rules, and a circle where four cells meet: going clockwise round it, the digits of a "
+    "white circle increase (starting from the smallest), those of a black one decrease. Here 1 4 6 8 go clockwise "
+    "round the white circle, 9 7 5 2 round the black one. Four cells without a circle can be in any order.",
     [VAR_BATTEN] = "Classic rules, and a mark where four cells meet says their odd and even digits make a "
     "checkerboard: here 2 7 / 5 8, even and odd on top, odd and even below. Every mark is shown, so four cells without "
     "one are no checkerboard: 7 4 / 8 6 has three even digits.",
@@ -534,6 +545,12 @@ static void rules_pic_draw_cb(lv_event_t *e)
                              .x2 = x0 + (line[n - 1] % 9 + 1) * cs, .y2 = y0 + (line[n - 1] / 9 + 1) * cs
                             };
         draw_argyle_line(layer, &a, &b, k < ARGYLE_LINES / 2, 2);
+    }
+    for (int i = 0; p->clock && i < p->w * p->h; i++) {   /* Clockface's circles, at a cell's bottom-right corner */
+        if (p->clock[i] == 'w' || p->clock[i] == 'b') {
+            draw_clock_circle(layer, x0 + (i % p->w + 1) * cs, y0 + (i / p->w + 1) * cs,
+                              p->clock[i] == 'w' ? CLOCK_CW : CLOCK_CCW, cs / 6);
+        }
     }
     for (int i = 0; p->batten && i < p->w * p->h; i++) {   /* Battenburg's marks, at a cell's bottom-right corner */
         if (p->batten[i] == '1') {

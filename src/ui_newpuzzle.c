@@ -119,6 +119,8 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {192, 254, 347, 1230}, /* Anti-XV (2026-12-04) */
     {2960, 1226, 1651, 4325}, /* Jigsaw X (2026-12-04) */
     {22, 63, 452, 5429},   /* Ratio Dots (2026-12-04) */
+    {94, 311, 384, 417},   /* Percent Sudoku (2026-12-04) */
+    {16, 1766, 3767, 2966}, /* Clockface (2026-12-04) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */

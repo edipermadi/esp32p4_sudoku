@@ -294,6 +294,9 @@ const sudoku_geom_t *puzzle_geom(uint16_t id, sudoku_geom_t *buf, int *variant)
     if (v == VAR_BATTEN && buf && sudoku_geom_batten_text(marks, buf)) {
         return buf;    /* (Battenburg's marks are in marks) */
     }
+    if (v == VAR_CLOCK && buf && sudoku_geom_clock_text(marks, buf)) {
+        return buf;    /* (Clockface's circles are in marks) */
+    }
     if (v == VAR_BF && buf && sudoku_geom_bf_text(marks, buf)) {
         return buf;    /* (Battlefield's clues are in marks) */
     }

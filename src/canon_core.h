@@ -25,7 +25,7 @@ extern "C" {
  * Without a layout of their own (canon_hash()):
  * - Classic, X-Sudoku, Mini 6x6, Mini 8x8, Kids 4x4, Hyper, Anti-Knight, Anti-King, Disjoint Groups, Asterisk, Center Dot,
  *   Argyle, Girandola, Chess Sudoku and Anti-Diagonal: renumbered in reading order (the first digit met becomes
- *   1, the next new one 2 ...);
+ *   1, the next new one 2 ...); Percent Sudoku too, through only the four symmetries that keep its % sign;
  * - Point Symmetry: the pairs that make 10 kept together, 5 kept;
  * - Non-Consecutive, Miracle, Diagonal Non-Consecutive, Magic Square: each digit d kept, or every one turned into 10 - d;
  * - Dutch Flatmates: only the turns that keep up up or down (its rule is about the cells above and below); 5
@@ -34,7 +34,7 @@ extern "C" {
  *   columns 1, 5 and 9 hold column numbers);
  * - Quadro: odd digits renumbered among the odd, even ones among the even;
  * - Anti-Queen 9s: 9 kept, the rest any way;
- * - Anti-XV: digits as they are (sums of 5 and 10 tie them).
+ * - Anti-XV, Clockface: digits as they are (sums of 5 and 10 tie them; a circle's order does).
  *
  * With their layout turned with the givens (canon_hash_geom(); digits as they are but where said):
  * - Jigsaw, Jigsaw 5x5, 6x6, 7x7, 8x8, Toroidal Sudoku, Jigsaw X: its regions, relabelled in reading order (digits
@@ -52,6 +52,8 @@ extern "C" {
  * - Sandwich, Next to Nine, Battlefield: each clue with its row or column (the same from either end: all 8);
  * - Clone Sudoku: its areas, each pair numbered in reading order (digits any way);
  * - Battenburg: its marks, each with the block of four turned onto it (digits as they are: odd and even matter);
+ * - Clockface: its circles, each with the block of four turned onto it, white and black swapped by a mirror (digits
+ *   as they are);
  * - Search Nine: its arrows, turned with their cells (digits as they are: an arrow's digit is a distance);
  * - the clues left of the rows and above the columns (Skyscraper, X-Sums, Frame, Outside Sudoku, Rossini,
  *   Numbered Rooms, Sum Skyscrapers, Odd/Even Skyscrapers, Before Nine; Little Killer's diagonals, as their
@@ -80,7 +82,7 @@ enum {
                                          *   (159 Sudoku: its digits in columns 1, 5 and 9 are column numbers) */
     CANON_PARITY,                       /**< odd to odd, even to even, each in reading order (Quadro) */
     CANON_FIX9,                         /**< 9 as it is, the rest any way (Anti-Queen 9s) */
-    CANON_ASIS                          /**< as they are (Anti-XV) */
+    CANON_ASIS                          /**< as they are (Anti-XV, Clockface) */
 };
 
 /**

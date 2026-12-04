@@ -1,7 +1,7 @@
 /**
  * @file ui_board_draw.c
  * @ingroup ui_game
- * @brief The board's variant overlays: Killer cages, marks between cells, lines and thermometers, Jigsaw regions, Argyle lines, Little Killer clues, Search Nine arrows, Battenburg marks.
+ * @brief The board's variant overlays: Killer cages, marks between cells, lines and thermometers, Jigsaw regions, Argyle lines, Little Killer clues, Search Nine arrows, Battenburg marks, Clockface circles.
  */
 #include "ui_internal.h"
 
@@ -14,6 +14,7 @@ static void board_clone_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_
 static void board_thermos_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
 static void board_s9_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
 static void board_batten_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
+static void board_clock_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer);
 static void board_torus_frame_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer,
                                    const lv_draw_rect_dsc_t *d);
 
@@ -778,6 +779,9 @@ void board_regions_draw_cb(lv_event_t *e)
     if (geo && geo->batten) {
         board_batten_draw(grid, geo, lv_event_get_layer(e));
     }
+    if (geo && geo->clockface) {
+        board_clock_draw(grid, geo, lv_event_get_layer(e));
+    }
     if (!geo || !is_jigsaw_variant(geo->variant)) {
         return;
     }
@@ -918,6 +922,38 @@ static void board_batten_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer
             lv_obj_get_coords(lv_obj_get_child(grid, 9 + i), &a);
             lv_obj_get_coords(lv_obj_get_child(grid, 9 + i + 10), &b);
             draw_batten_mark(layer, (a.x2 + b.x1) / 2 + 1, (a.y2 + b.y1) / 2 + 1, (a.x2 - a.x1) * 2 / 11);
+        }
+    }
+}
+
+/* (documented in ui_internal.h) */
+void draw_clock_circle(lv_layer_t *layer, int cx, int cy, int kind, int rad)
+{
+    lv_draw_rect_dsc_t d;
+    lv_draw_rect_dsc_init(&d);
+    d.radius = LV_RADIUS_CIRCLE;
+    d.bg_opa = LV_OPA_COVER;
+    d.bg_color = kind == CLOCK_CW ? lv_color_white() : lv_color_hex(0x2B2F36);
+    d.border_color = kind == CLOCK_CW ? lv_color_hex(0x2B2F36) : lv_color_white();
+    d.border_width = kind == CLOCK_CW ? 2 : 1;
+    lv_area_t r = {.x1 = cx - rad, .y1 = cy - rad, .x2 = cx + rad, .y2 = cy + rad};
+    lv_draw_rect(layer, &d, &r);
+}
+
+/**
+ * @brief Clockface: each circle, at its cell's bottom-right corner
+ * @param[in] grid  the board
+ * @param[in] geo  its board
+ * @param[in] layer  where
+ */
+static void board_clock_draw(lv_obj_t *grid, const sudoku_geom_t *geo, lv_layer_t *layer)
+{
+    for (int i = 0; i < 72; i++) {
+        if (geo->clk[i]) {
+            lv_area_t a, b;
+            lv_obj_get_coords(lv_obj_get_child(grid, 9 + i), &a);
+            lv_obj_get_coords(lv_obj_get_child(grid, 9 + i + 10), &b);
+            draw_clock_circle(layer, (a.x2 + b.x1) / 2 + 1, (a.y2 + b.y1) / 2 + 1, geo->clk[i], (a.x2 - a.x1) / 7);
         }
     }
 }
