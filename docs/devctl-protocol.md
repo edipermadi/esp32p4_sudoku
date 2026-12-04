@@ -55,6 +55,7 @@ Coordinates are screen pixels, 0–719, from the top left. Values outside are cl
 | Command | What it does |
 |---|---|
 | `tap <x> <y>` | Presses for 120 ms, then releases. |
+| `tap <target>`, `long <target> [ms]` | The same on the middle of a target as `ui` lists it (anything after `tap` but two numbers: `tap 159 Sudoku` is a text), named by its path (`s.5.2.0.1`, a key `t.2.0.1.2.0#3`), its LVGL id (`lv_button52`; a button matrix's keys share theirs) or its text, case ignored. Best is the whole text or one of its ` \| ` parts, symbols left out (`Puzzles`, `List` for `[left]  List`, `New puzzle`); then a symbol's name (`close`, `[search]`); then a piece of the text (`jigsaw 5`). Answers `OK tap <path> <x> <y> "<text>"` (`OK long ...`) once tapped, or, nothing tapped, `ERR tap: ...`: nothing matches; several match equally well (the first four named with their paths: give a path); or the target is disabled. Works over Gibberlink too. |
 | `long <x> <y> [ms]` | Presses for `ms` (default 1000), then releases. |
 | `swipe <x1> <y1> <x2> <y2> [ms]` | Presses at the start, moves in steps of about 20 ms over `ms` (default 300), then releases at the end. |
 | `press <x> <y>` | Puts a finger down (for gestures by hand). |

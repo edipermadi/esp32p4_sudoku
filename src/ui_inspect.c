@@ -15,9 +15,13 @@
  * each child on the way down ("s.3.0.2"; a matrix key: "t.1.2.4#7"). It's the same for the same screen in the same
  * state, so a script can find a button again by it. With LVGL's widget ids on (LV_USE_OBJ_ID in lv_conf.h: one per
  * widget class, counting up as widgets are made, "button12") the id is given too, else "-".
+ *
+ * The same walk finds a target to tap (devctl "tap TEXT", sudoku_ui_find()): by its path, its id, or its text.
  */
 #include "ui_internal.h"
 #include "lvgl_private.h"                   /* lv_buttonmatrix_t's keys and their areas, event filters */
+#include <ctype.h>
+#include <strings.h>
 
 /* this file's own functions, in any order */
 static bool is_tap_handled(lv_obj_t *o);
@@ -32,8 +36,27 @@ static void emit(sudoku_ui_line_fn out, const char *path, lv_obj_t *o, const lv_
                  const char *kind, const char *flags, const char *text);
 static bool is_screen_sized(lv_obj_t *o);
 static void add_flag(char *buf, size_t n, bool on, const char *flag);
+static void find_consider(const char *path, const char *id, const lv_area_t *a, const char *flags,
+                          const char *text);
+static int match_score(const char *sel, const char *text);
+static void norm(const char *src, char *buf, size_t n);
+static void no_line(const char *line);
 
 #define INSPECT_TEXT 80                     /**< the most bytes of a target's text given */
+#define FIND_LIST 4                         /**< the matches named when a search finds several */
+
+/** @brief sudoku_ui_find()'s search, while it walks the targets (NULL sel: none, the lines are written) */
+static struct {
+    const char *sel;                        /**< what is looked for */
+    int best;                               /**< the best score so far (0: none) */
+    int count;                              /**< targets with that score */
+    char path[80];                          /**< the first of them: its path */
+    char text[INSPECT_TEXT + 16];           /**< its text */
+    lv_area_t area;                         /**< its rectangle */
+    bool is_disabled;                       /**< it's disabled */
+    char others[160];                       /**< the paths and texts of the first few of them */
+} s_find;
+
 
 /** @brief the symbols' names, as written in a target's text ("[close]  Cancel") */
 static const struct {
@@ -287,10 +310,163 @@ static void emit(sudoku_ui_line_fn out, const char *path, lv_obj_t *o, const lv_
     char fl[64];
     snprintf(fl, sizeof(fl), "%s", flags);
     add_flag(fl, sizeof(fl), partial, "partial");
+    if (s_find.sel) {
+        find_consider(path, id, a, fl, text);
+        return;
+    }
     char line[256];
     snprintf(line, sizeof(line), "UI %s %s %d %d %d %d %s %s \"%s\"", path, id, (int)a->x1, (int)a->y1, (int)a->x2,
              (int)a->y2, kind, fl[0] ? fl : "-", text);
     out(line);
+}
+
+/**
+ * @brief Text for matching: lower case, the symbols' names ("[close]") left out, spaces squeezed, trimmed.
+ * @param[in]  src  the text (cleaned: clean_text())
+ * @param[out] buf  the plain text
+ * @param[in]  n    its size
+ */
+static void norm(const char *src, char *buf, size_t n)
+{
+    size_t k = 0;
+    bool is_space = true;                           /* (no space first) */
+    for (const char *s = src; *s && k + 1 < n; s++) {
+        if (*s == '[') {
+            const char *e = strchr(s, ']');
+            if (e) {
+                s = e;
+                continue;
+            }
+        }
+        if (*s == ' ') {
+            if (!is_space) {
+                buf[k++] = ' ';
+            }
+            is_space = true;
+            continue;
+        }
+        buf[k++] = (char)tolower((unsigned char)*s);
+        is_space = false;
+    }
+    while (k && buf[k - 1] == ' ') {
+        k--;
+    }
+    buf[k] = 0;
+}
+
+/**
+ * @brief How well a target's text matches what was asked for, case ignored: 3 the whole text, one of its parts
+ *        (" | " between them), or that part without its symbols ("List" for "[left]  List"); 2 a symbol's name in
+ *        it ("close", or "[close]"); 1 a piece of the text; 0 none.
+ * @param[in] sel   what is looked for
+ * @param[in] text  the target's text (cleaned)
+ * @return the score
+ */
+static int match_score(const char *sel, const char *text)
+{
+    char want[INSPECT_TEXT + 16], part[INSPECT_TEXT + 16], plain[INSPECT_TEXT + 16];
+    norm(sel, want, sizeof(want));
+    for (const char *s = text; ; ) {                /* each part */
+        const char *e = strstr(s, " | ");
+        const size_t len = e ? (size_t)(e - s) : strlen(s);
+        snprintf(part, sizeof(part), "%.*s", (int)len, s);
+        norm(part, plain, sizeof(plain));
+        if (!strcasecmp(sel, part) || (want[0] && !strcmp(want, plain))) {
+            return 3;
+        }
+        if (!e) {
+            break;
+        }
+        s = e + 3;
+    }
+    if (!strcasecmp(sel, text)) {
+        return 3;
+    }
+    const char *name = sel[0] == '[' ? sel + 1 : sel;      /* a symbol: "[close]" or "close" */
+    const size_t nlen = strcspn(name, "]");
+    for (const char *b = strchr(text, '['); b && nlen; b = strchr(b + 1, '[')) {
+        if (!strncasecmp(b + 1, name, nlen) && b[1 + nlen] == ']') {
+            return 2;
+        }
+    }
+    for (const char *t = text; *t; t++) {           /* a piece of it */
+        if (!strncasecmp(t, sel, strlen(sel))) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/**
+ * @brief One target, while sudoku_ui_find() searches: kept if it's the best match so far.
+ * @param[in] path   its path
+ * @param[in] id     its LVGL id ("-": none)
+ * @param[in] a      its rectangle shown
+ * @param[in] flags  its state ("disabled" ...)
+ * @param[in] text   its text
+ */
+static void find_consider(const char *path, const char *id, const lv_area_t *a, const char *flags,
+                          const char *text)
+{
+    const char *sel = s_find.sel;
+    int score;
+    if (!strcmp(sel, path)) {
+        score = 5;                                  /* (a path: one target) */
+    } else if (strcmp(id, "-") && !strcmp(sel, id)) {
+        score = 4;                                  /* (an id: a button matrix's keys share it) */
+    } else {
+        score = match_score(sel, text);
+    }
+    if (!score || score < s_find.best) {
+        return;
+    }
+    if (score > s_find.best) {
+        s_find.best = score;
+        s_find.count = 0;
+        s_find.others[0] = 0;
+    }
+    if (s_find.count++ == 0) {
+        snprintf(s_find.path, sizeof(s_find.path), "%s", path);
+        snprintf(s_find.text, sizeof(s_find.text), "%s", text);
+        s_find.area = *a;
+        s_find.is_disabled = strstr(flags, "disabled") != NULL;
+    }
+    if (s_find.count <= FIND_LIST) {
+        const size_t len = strlen(s_find.others);
+        snprintf(s_find.others + len, sizeof(s_find.others) - len, "%s%s \"%.24s\"", len ? ", " : "", path, text);
+    }
+}
+
+/** @brief A walk's lines, unwanted: sudoku_ui_find() only looks. */
+static void no_line(const char *line)
+{
+    (void)line;
+}
+
+/* (documented in ui_sudoku.h) */
+bool sudoku_ui_find(const char *sel, int *x, int *y, char *what, size_t n)
+{
+    memset(&s_find, 0, sizeof(s_find));
+    s_find.sel = sel;
+    sudoku_ui_inspect(no_line);
+    s_find.sel = NULL;
+    if (!s_find.best) {
+        snprintf(what, n, "nothing to tap matches \"%s\" (devctl ui lists what there is)", sel);
+        return false;
+    }
+    if (s_find.count > 1) {
+        snprintf(what, n, "%d targets match \"%s\": %s%s (give a path)", s_find.count, sel, s_find.others,
+                 s_find.count > FIND_LIST ? ", ..." : "");
+        return false;
+    }
+    if (s_find.is_disabled) {
+        snprintf(what, n, "%s \"%s\" is disabled", s_find.path, s_find.text);
+        return false;
+    }
+    *x = (s_find.area.x1 + s_find.area.x2) / 2;
+    *y = (s_find.area.y1 + s_find.area.y2) / 2;
+    snprintf(what, n, "%s %d %d \"%s\"", s_find.path, *x, *y, s_find.text);
+    return true;
 }
 
 /**

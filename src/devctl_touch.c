@@ -1,10 +1,13 @@
 /**
  * @file devctl_touch.c
  * @ingroup devctl
- * @brief tap, long, swipe, press, move, release: simulated touches on the screen; type, key: text into the
+ * @brief tap, long, swipe, press, move, release: simulated touches on the screen (tap and long also on a target
+ *        named by its path, id or text); type, key: text into the
  *        on-screen keyboard's box.
  */
 #include "devctl_internal.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "bsp/bsp_board.h"
 #include "ui_sudoku.h"
@@ -90,6 +93,45 @@ bool devctl_touch_cmd(const char *cmd, const int *a, int n)
     } else {
         return false;
     }
+    return true;
+}
+
+/* (documented in devctl_internal.h) */
+bool devctl_tap_on(const char *line)
+{
+    const bool is_long = !strncmp(line, "long ", 5);
+    if (!is_long && strncmp(line, "tap ", 4)) {
+        return false;
+    }
+    const char *sel = line + (is_long ? 5 : 4);
+    while (*sel == ' ') {
+        sel++;
+    }
+    int ax, ay;
+    if (!*sel || sscanf(sel, "%d %d", &ax, &ay) == 2) {
+        return false;                               /* (tap X Y; "159 Sudoku" is a text) */
+    }
+    char what[200], want[96];
+    snprintf(want, sizeof(want), "%s", sel);
+    uint32_t ms = 1000;
+    char *last = strrchr(want, ' ');                /* long TEXT MS */
+    if (is_long && last && last[1] >= '0' && last[1] <= '9') {
+        ms = (uint32_t)atoi(last + 1);
+        *last = 0;
+    }
+    size_t len = strlen(want);
+    while (len && want[len - 1] == ' ') {
+        want[--len] = 0;
+    }
+    int x, y;
+    if (!sudoku_ui_find(want, &x, &y, what, sizeof(what))) {
+        devctl_reply("ERR %s: %s\n", is_long ? "long" : "tap", what);
+        return true;
+    }
+    touch(true, x, y);
+    devctl_pump(is_long ? ms : TAP_MS);
+    touch_done(x, y);
+    devctl_reply("OK %s %s\n", is_long ? "long" : "tap", what);
     return true;
 }
 

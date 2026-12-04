@@ -175,6 +175,9 @@ static void run(char *line)
         serial_set_baud((uint32_t)a[0]);
         return;
     }
+    if ((!strcmp(cmd, "tap") || !strcmp(cmd, "long")) && devctl_tap_on(line)) {
+        return;                                     /* (tap TEXT: replied) */
+    }
     if (devctl_touch_cmd(cmd, a, n)) {
         /* (tap, long, swipe, press, move, release: devctl_touch.c) */
     } else if (!strcmp(cmd, "wait") && n >= 1) {

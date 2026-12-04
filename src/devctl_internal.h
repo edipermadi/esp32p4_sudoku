@@ -146,6 +146,13 @@ void devctl_home(void);
 /** @brief ui: the screen and what can be tapped on it, a line each, then "OK ui <n>" (devctl_screen.c). */
 void devctl_ui(void);
 /**
+ * @brief tap TEXT, long TEXT [MS]: a tap (a long press) on the target that path, id or text names (devctl_touch.c,
+ *        sudoku_ui_find()); replies itself, "OK tap PATH X Y "TEXT"" or "ERR tap: ...".
+ * @param[in] line  the command line
+ * @return false if it isn't that form (tap X Y): the caller goes on
+ */
+bool devctl_tap_on(const char *line);
+/**
  * @brief perf [ms]: runs the UI for ms (default 5000, at most 60000) as loop() does, timing the screen
  *        saver showing and the screen refreshes; prints a PERF line (devctl_screen.c).
  * @param[in] n  how many numbers came with it

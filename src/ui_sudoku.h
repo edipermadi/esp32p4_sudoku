@@ -190,6 +190,21 @@ typedef void (*sudoku_ui_line_fn)(const char *line);
 int sudoku_ui_inspect(sudoku_ui_line_fn out);
 
 /**
+ * @brief Finds one target of sudoku_ui_inspect()'s to tap (devctl "tap TEXT"): by its path ("s.5.2.0.1",
+ *        "t.2.0.1.2.0#3"), its LVGL id ("lv_button52"), or its text, case ignored: best the whole text or one of
+ *        its " | " parts, symbols left out ("Puzzles", "List", "Continue"), then a symbol's name ("close",
+ *        "[search]"), then a piece of the text. Only one target may match best, and not a disabled one.
+ * @param[in]  sel   what to look for
+ * @param[out] x     the target's centre, from the left (when found)
+ * @param[out] y     and from the top
+ * @param[out] what  found: "PATH X Y "TEXT""; else why not (nothing matches; several do, the first few named;
+ *                   it's disabled)
+ * @param[in]  n     its size
+ * @return true if found
+ */
+bool sudoku_ui_find(const char *sel, int *x, int *y, char *what, size_t n);
+
+/**
  * @brief Deletes a saved or imported collection, as the Puzzles screen's Delete collection does (devctl
  *        "colldel"): its puzzles stay on the board, with their solves, History and Gameplays; an
  *        imported one's file can be imported again. The screens are brought up to date; the Puzzles

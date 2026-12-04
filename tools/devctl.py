@@ -8,6 +8,14 @@ documentation and testing. The firmware side is src/devctl.c.
 
 Commands (on the command line, or one per line in a script; # starts a comment):
     tap X Y                 a short tap
+    tap TARGET              a short tap on the middle of a target as ui lists it, named by its
+                            path (s.5.2.0.1, a key: t.2.0.1.2.0#3), its LVGL id (lv_button52) or
+                            its text, case ignored: "tap Puzzles", "tap List" ([left]  List),
+                            "tap close" (the [close] symbol), "tap 'Daily puzzle'"; the whole text
+                            or one of its | parts wins over a symbol's name, which wins over a
+                            piece of the text; several equally good matches, or a disabled
+                            target: ERR, nothing tapped, the matches named (then give a path)
+    long TARGET [MS]        the same as a long press (default 1000 ms)
     long X Y [MS]           a long press (default 1000 ms)
     swipe X1 Y1 X2 Y2 [MS]  a drag (default 300 ms)
     press X Y | move X Y | release [X Y]
@@ -886,6 +894,12 @@ def run(board, words):
         print("%s (%s step%s back)" % (where, steps, "" if steps == "1" else "s"))
     elif cmd == "ping":                             # (it answers "OK pong")
         board.command("ping", expect="OK pong")
+    elif cmd in ("tap", "long") and len(words) > 1 and not (len(words) >= 3 and all(
+            w.lstrip("-").isdigit() for w in words[1:3])):
+        # tap TEXT | PATH | ID, long ... [MS]: the board finds the target (as ui lists it) and taps its centre
+        line = board.command(" ".join(words), timeout=20 + (int(words[-1]) / 1000 if cmd == "long" and
+                             words[-1].isdigit() else 0), fail="ERR")
+        print("%s %s" % ("tapped" if cmd == "tap" else "long-pressed", line.split(" ", 2)[2]))
     elif cmd in ("tap", "long", "swipe", "press", "move", "release", "wait", "screenoff", "saver"):
         timeout = 20 + (int(words[1]) / 1000 if cmd == "wait" and len(words) > 1 else 0)
         board.command(" ".join(words), timeout=timeout, fail="ERR")

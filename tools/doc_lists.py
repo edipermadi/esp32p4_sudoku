@@ -76,6 +76,14 @@ def page(i):
     return re.sub(r"[^a-z0-9]+", "-", NAMES[i].lower()).strip("-")
 
 
+def tab_ids():
+    """New puzzle's tabs, in the dialog's order: [(tab name, [variant indices])], each tab from the easiest"""
+    cats = c_strings(DIALOG_C, "GEN_CAT_NAMES")
+    m = re.search(r"GEN_CAT_VARS\[[^]]*\]\[[^]]*\]\s*=\s*\{(.*?)\n\};", DIALOG_C, re.S)
+    rows = re.findall(r"\{([^{}]*)\}", m.group(1))
+    return [(name, [ID_OF[v] for v in re.findall(r"VAR_[A-Z0-9_]+", row)]) for name, row in zip(cats, rows)]
+
+
 def tabs():
     """New puzzle's tabs, in the dialog's order: [(tab name, [variant names])] (the full names: the buttons' own
     labels are cut short to fit four across)"""
@@ -134,10 +142,10 @@ def words(n):
     return TENS[n // 10] + ("-" + UNITS[n % 10] if n % 10 else "")
 
 
-def links(prefix):
-    """every variant but Classic linked, then Classic"""
-    return "%s (and [Classic](%sclassic.md))" % (
-        listing("[%s](%s%s.md)" % (shown(NAMES[i]), prefix, page(i)) for i in range(1, len(NAMES))), prefix)
+def links_by_tab(prefix):
+    """every variant linked, a nested bullet per New puzzle tab (its count, then its variants from the easiest)"""
+    return "".join("\n  - **%s** (%d): %s" % (t, len(ids), ", ".join(
+        "[%s](%s%s.md)" % (shown(NAMES[i]), prefix, page(i)) for i in ids)) for t, ids in tab_ids())
 
 
 def no_lesson():
@@ -152,7 +160,7 @@ GENERATORS = {
                                                     # space after a comment: none follows this one)
     "variant-max": lambda: str(len(NAMES) - 1),                     # the highest variant number
     # lists of variants
-    "variant-links-readme": lambda: links("docs/variants/"),
+    "variant-links-readme": lambda: links_by_tab("docs/variants/"),
     "variant-links-docs": lambda: "**%s**" % ", ".join(
         "[%s](variants/%s.md)" % (shown(NAMES[i]), page(i)) for i in range(1, len(NAMES))),
     "variant-names": lambda: ", ".join(NAMES),                     # as typed in an .sdx line: Mini 6x6
