@@ -32,7 +32,8 @@
  *        Nonogram's (@ref ui_nono, @ref nono_core); Dots and Boxes' (@ref ui_dots, @ref dots_core); Sliding
  *        tiles' (@ref ui_slide, @ref slide_core); Lights Out's (@ref ui_lights, @ref lights_core); Five in a row's (@ref ui_five,
  *        @ref five_core); Mancala's (@ref ui_mancala, @ref mancala_core); Checkers' (@ref ui_checkers, @ref checkers_core); Sea
- *        battle's (@ref ui_sea, @ref sea_core).
+ *        battle's (@ref ui_sea, @ref sea_core); Morris' (@ref ui_morris, @ref morris_core); Peg solitaire's
+ *        (@ref ui_peg, @ref peg_core).
  */
 
 /**

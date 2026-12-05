@@ -17,6 +17,8 @@
 #include "ui_mancala.h"
 #include "ui_checkers.h"
 #include "ui_sea.h"
+#include "ui_morris.h"
+#include "ui_peg.h"
 #include "avatar_store.h"
 
 static lv_obj_t *s_four_sub;            /**< Four in a row's card's second line */
@@ -31,11 +33,13 @@ static lv_obj_t *s_five_sub;            /**< Five in a row's */
 static lv_obj_t *s_mancala_sub;         /**< Mancala's */
 static lv_obj_t *s_checkers_sub;        /**< Checkers' */
 static lv_obj_t *s_sea_sub;             /**< Sea battle's */
+static lv_obj_t *s_morris_sub;          /**< Morris' */
+static lv_obj_t *s_peg_sub;             /**< Peg solitaire's */
 
 #define CARD_W ((SCR_W - 36) / 2)       /**< a card's width: two across */
 #define CARD_H 128                      /**< its height */
 #define LIST_Y 72                       /**< the cards' list's top (it scrolls) */
-#define GAMES  12                       /**< the cards */
+#define GAMES  14                       /**< the cards */
 #define ICON   42                       /**< an icon's side */
 
 /**
@@ -199,6 +203,40 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t 
     icon_text(card_icon(b, 1, lv_color_hex(0xE0522D), false, C_CARD), &lv_font_montserrat_24, LV_SYMBOL_CLOSE,
               lv_color_white());
 
+    s_morris_sub = card(list, 12, "Morris", cbs->morris);         /* the board's squares, a black piece */
+    b = lv_obj_get_parent(s_morris_sub);
+    lv_obj_t *wood = card_icon(b, 0, lv_color_hex(0xE9D3A8), false, C_CARD);
+    for (int k = 0; k < 2; k++) {
+        lv_obj_t *sq = lv_obj_create(wood);
+        lv_obj_remove_style_all(sq);
+        lv_obj_set_size(sq, k ? 14 : 30, k ? 14 : 30);
+        lv_obj_center(sq);
+        lv_obj_set_style_border_width(sq, 3, 0);
+        lv_obj_set_style_border_color(sq, lv_color_hex(0x5A3A22), 0);
+    }
+    lv_obj_t *piece = card_icon(b, 1, lv_color_hex(0x2B2B2B), false, C_CARD);   /* (beside the tile, round) */
+    lv_obj_set_style_radius(piece, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(piece, 3, 0);
+    lv_obj_set_style_border_color(piece, lv_color_hex(0x5C5C5C), 0);
+
+    s_peg_sub = card(list, 13, "Peg solitaire", cbs->peg);       /* a plus of pegs round a hole, and a peg */
+    b = lv_obj_get_parent(s_peg_sub);
+    lv_obj_t *cross = card_icon(b, 0, lv_color_hex(0xD9B98A), false, C_CARD);
+    static const int8_t PX[5] = {0, -1, 1, 0, 0}, PY[5] = {0, 0, 0, -1, 1};
+    for (int k = 0; k < 5; k++) {
+        lv_obj_t *p = lv_obj_create(cross);
+        lv_obj_remove_style_all(p);
+        lv_obj_set_size(p, 10, 10);
+        lv_obj_align(p, LV_ALIGN_CENTER, PX[k] * 12, PY[k] * 12);
+        lv_obj_set_style_radius(p, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(p, lv_color_hex(k ? 0xE0A030 : 0x6B4A2B), 0);
+    }
+    lv_obj_t *peg = card_icon(b, 1, lv_color_hex(0xE0A030), false, C_CARD);
+    lv_obj_set_style_radius(peg, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(peg, 3, 0);
+    lv_obj_set_style_border_color(peg, lv_color_hex(0x9A6A1C), 0);
+
     lv_obj_t *foot = make_wrap_text(list, &lv_font_montserrat_16, C_MUTED,
                                     "Just for fun: nothing is kept, no statistics or trophies. A game left half-played "
                                     "waits until the board is switched off.");
@@ -237,6 +275,8 @@ void games_ui_refresh(void)
     card_text(s_mancala_sub, is_mancala_in_progress(), "Sow seeds round the board, capture, fill your store");
     card_text(s_checkers_sub, is_checkers_in_progress(), "Jump the other pieces: two players, or against the board");
     card_text(s_sea_sub, is_sea_in_progress(), "Find and sink the board's hidden fleet before it sinks yours");
+    card_text(s_morris_sub, is_morris_in_progress(), "Make mills to take pieces: two players, or against the board");
+    card_text(s_peg_sub, is_peg_in_progress(), "Jump pegs until one is left, in the centre: six patterns");
 }
 
 /**

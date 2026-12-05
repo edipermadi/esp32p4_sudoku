@@ -62,6 +62,8 @@
 #include "mancala_core.h"
 #include "checkers_core.h"
 #include "sea_core.h"
+#include "morris_core.h"
+#include "peg_core.h"
 
 static int s_checks, s_failed;
 
@@ -5423,6 +5425,276 @@ static void test_sea(void)
 }
 
 /**
+ * @brief A Morris position from its pieces.
+ * @param[out] p  gets it
+ * @param[in] turn  the side to move
+ * @param[in] white  white's points
+ * @param[in] black  black's
+ * @param[in] hand_w  white's pieces in hand
+ * @param[in] hand_b  black's
+ */
+static void morris_setup(morris_pos_t *p, int turn, uint32_t white, uint32_t black, int hand_w, int hand_b)
+{
+    morris_start(p);
+    p->men[0] = white;
+    p->men[1] = black;
+    p->hand[0] = (uint8_t)hand_w;
+    p->hand[1] = (uint8_t)hand_b;
+    p->turn = (uint8_t)turn;
+}
+
+/**
+ * @brief A set of Morris points from grid places.
+ * @param[in] n  how many
+ * @param[in] xy  their columns and rows, in pairs
+ * @return the set
+ */
+static uint32_t morris_pts(int n, const int *xy)
+{
+    uint32_t s = 0;
+    for (int i = 0; i < n; i++) {
+        s |= 1u << morris_point(xy[2 * i], xy[2 * i + 1]);
+    }
+    return s;
+}
+
+/**
+ * @brief Morris: the board's points and lines, the placing moves counted, mills and what they may take,
+ *        moving and flying, the ends, Undo, random games keeping count of the pieces, and the levels in order.
+ */
+static void test_morris(void)
+{
+    int edges = 0;
+    for (int a = 0; a < MORRIS_POINTS; a++) {
+        int x, y;
+        morris_xy(a, &x, &y);
+        CHECK(morris_point(x, y) == a);
+        for (int b = 0; b < MORRIS_POINTS; b++) {
+            CHECK(is_morris_adjacent(a, b) == is_morris_adjacent(b, a));
+            edges += is_morris_adjacent(a, b);
+        }
+    }
+    CHECK(edges == 2 * 32 && morris_point(1, 0) < 0 && morris_point(3, 3) < 0);
+    CHECK(is_morris_adjacent(morris_point(0, 0), morris_point(3, 0)) &&
+          is_morris_adjacent(morris_point(3, 0), morris_point(3, 1)) &&
+          !is_morris_adjacent(morris_point(0, 0), morris_point(1, 1)));
+
+    morris_pos_t p;
+    morris_move_t m[MORRIS_MAX_MOVES];
+    morris_start(&p);
+    CHECK(morris_moves(&p, m) == 24 && morris_phase(&p, 0) == 0 && morris_result(&p) < 0);
+
+    /* a mill by placing: one move per piece it can take, never one in a mill while others are free */
+    const int W[] = {0, 0, 3, 0}, B_MILL[] = {0, 6, 3, 6, 6, 6}, B_FREE[] = {2, 2};
+    morris_setup(&p, 0, morris_pts(2, W), morris_pts(3, B_MILL) | morris_pts(1, B_FREE), 7, 5);
+    int n = morris_moves(&p, m), takes = 0;
+    for (int i = 0; i < n; i++) {
+        if (m[i].to == morris_point(6, 0)) {
+            takes++;
+            CHECK(m[i].take == morris_point(2, 2));
+        } else {
+            CHECK(m[i].take < 0);
+        }
+    }
+    CHECK(takes == 1);
+    morris_setup(&p, 0, morris_pts(2, W), morris_pts(3, B_MILL), 7, 6);   /* (all in a mill: any may go) */
+    n = morris_moves(&p, m);
+    takes = 0;
+    for (int i = 0; i < n; i++) {
+        takes += m[i].to == morris_point(6, 0);
+    }
+    CHECK(takes == 3);
+    for (int i = 0; i < n; i++) {
+        if (m[i].to == morris_point(6, 0)) {
+            morris_apply(&p, &m[i]);
+            break;
+        }
+    }
+    CHECK(__builtin_popcount(p.men[1]) == 2 && p.hand[0] == 6 && p.turn == 1 &&
+          is_morris_in_mill(p.men[0], morris_point(3, 0)));
+
+    /* moving along the lines; flying with three; fewer than three, or shut in, loses */
+    const int W4[] = {0, 0, 6, 0, 0, 6, 6, 6}, B4[] = {3, 1, 3, 5, 1, 3, 5, 3};
+    morris_setup(&p, 0, morris_pts(4, W4), morris_pts(4, B4), 0, 0);
+    n = morris_moves(&p, m);
+    CHECK(n == 8 && morris_phase(&p, 0) == 1);  /* (each corner: two ways along its sides) */
+    for (int i = 0; i < n; i++) {
+        CHECK(is_morris_adjacent(m[i].from, m[i].to));
+    }
+    const int W3[] = {0, 0, 6, 0, 0, 6};
+    morris_setup(&p, 0, morris_pts(3, W3), morris_pts(4, B4), 0, 0);
+    n = morris_moves(&p, m);
+    int flights = 0;                            /* (anywhere: each piece to each empty point, once per take) */
+    for (int i = 0; i < n; i++) {
+        flights += i == 0 || m[i].from != m[i - 1].from || m[i].to != m[i - 1].to;
+    }
+    CHECK(morris_phase(&p, 0) == 2 && flights == 3 * (24 - 7) && n > flights);
+    const int W2[] = {0, 0, 6, 0};
+    morris_setup(&p, 0, morris_pts(2, W2), morris_pts(4, B4), 0, 0);
+    CHECK(morris_result(&p) == 1);
+    const int SHUT_B[] = {3, 0, 0, 3, 6, 3, 3, 6};  /* (white's four corners boxed in by black on the sides) */
+    morris_setup(&p, 0, morris_pts(4, W4), morris_pts(4, SHUT_B), 0, 0);
+    CHECK(morris_moves(&p, m) == 0 && morris_result(&p) == 1);
+    morris_setup(&p, 0, morris_pts(4, W4), morris_pts(4, B4), 0, 0);
+    p.quiet = MORRIS_QUIET;
+    CHECK(morris_result(&p) == 2);
+
+    /* Undo, and random games: every piece placed, kept or taken; the game ends */
+    morris_t *g = malloc(sizeof(*g)), *before = malloc(sizeof(*g));
+    morris_init(g, 0);
+    CHECK(!morris_undo(g));
+    uint32_t seed = 31;
+    for (int k = 0; k < 200; k++) {
+        morris_init(g, k & 1);
+        int plies = 0;
+        while (morris_result(&g->pos) < 0 && plies < 2000) {
+            n = morris_moves(&g->pos, m);
+            seed = seed * 1103515245u + 12345u;
+            if (plies == 7) {
+                *before = *g;
+            }
+            morris_play(g, &m[(seed >> 16) % (uint32_t)n]);
+            plies++;
+            CHECK(!(g->pos.men[0] & g->pos.men[1]) && !(g->pos.men[0] >> 24) && !(g->pos.men[1] >> 24));
+            for (int s = 0; s < 2; s++) {
+                CHECK(__builtin_popcount(g->pos.men[s]) + g->pos.hand[s] <= MORRIS_PIECES);
+            }
+        }
+        CHECK(morris_result(&g->pos) >= 0);
+        if (plies > 8 && plies <= MORRIS_HIST) {   /* (Undo back to the eighth move: as it was) */
+            while (g->moves > 7) {
+                CHECK(morris_undo(g));
+            }
+            CHECK(!memcmp(&g->pos, &before->pos, sizeof(g->pos)));
+        }
+    }
+    free(g);
+    free(before);
+
+    /* the levels: Medium beats Easy, Hard beats Medium (each side in turn) */
+    for (int pair = 0; pair < 2; pair++) {
+        const morris_level_t weak = pair ? MORRIS_MEDIUM : MORRIS_EASY, strong = weak + 1;
+        int won = 0, lost = 0;
+        for (int k = 0; k < 6; k++) {
+            morris_start(&p);
+            p.turn = (uint8_t)(k & 1);
+            const int strong_side = (k >> 1) & 1;
+            int plies = 0;
+            while (morris_result(&p) < 0 && plies < 400) {
+                morris_move_t mv;
+                CHECK(morris_best_move(&p, p.turn == strong_side ? strong : weak, (uint32_t)(k * 7919 + plies + 1),
+                                       &mv, NULL));
+                morris_apply(&p, &mv);
+                plies++;
+            }
+            const int r = morris_result(&p);
+            won += r == strong_side;
+            lost += r == !strong_side;
+        }
+        CHECK(won > lost && won >= 3);
+    }
+}
+
+/**
+ * @brief Peg solitaire's finish, the plain way: every jump tried, nothing remembered or cut.
+ * @param[in] pegs  the pegs
+ * @return true if one peg can be left in the centre
+ */
+static bool peg_brute(uint64_t pegs)
+{
+    if (peg_count(pegs) == 1) {
+        return pegs == 1ull << PEG_CENTRE;
+    }
+    peg_jump_t j[PEG_MAX_JUMPS];
+    const int n = peg_jumps(pegs, j);
+    for (int i = 0; i < n; i++) {
+        if (peg_brute(pegs ^ (1ull << j[i].from | 1ull << j[i].over | 1ull << j[i].to))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * @brief Peg solitaire: the board, the jumps, Undo, the ends, every pattern finishing in the centre by its hints,
+ *        and the solver (its symmetries and pagoda cuts) agreeing with a plain search on small positions.
+ */
+static void test_peg(void)
+{
+    int holes = 0;
+    for (int y = 0; y < PEG_N; y++) {
+        for (int x = 0; x < PEG_N; x++) {
+            holes += is_peg_hole(x, y);
+        }
+    }
+    CHECK(holes == 33 && !is_peg_hole(0, 0) && is_peg_hole(3, 3));
+    peg_t g;
+    peg_init(&g, PEG_FULL);
+    peg_jump_t j[PEG_MAX_JUMPS];
+    CHECK(peg_count(g.pegs) == 32 && peg_jumps(g.pegs, j) == 4 && peg_result(g.pegs) < 0);
+    CHECK(!peg_jump(&g, 3 * PEG_N + 2, 3 * PEG_N + 4));    /* (not two away into the centre: one) */
+    CHECK(peg_jump(&g, 3 * PEG_N + 1, PEG_CENTRE) && peg_count(g.pegs) == 31 && !(g.pegs >> (3 * PEG_N + 2) & 1));
+    CHECK(peg_undo(&g) && g.pegs == peg_board_pegs(PEG_FULL) && !peg_undo(&g));
+    CHECK(peg_result(1ull << PEG_CENTRE) == 0 && peg_result(1ull << 2) == 1 &&
+          peg_result(1ull << 2 | 1ull << 4) == 2);
+
+    /* every pattern: a way to the centre, found again by following the hints jump by jump */
+    for (int b = 0; b < PEG_BOARDS; b++) {
+        peg_init(&g, (peg_board_t)b);
+        int steps = 0;
+        while (peg_result(g.pegs) < 0 && steps < 40) {
+            peg_jump_t first;
+            const int r = peg_solve(g.pegs, 400000, &first, NULL);
+            CHECK(r == 1);
+            if (r != 1) {
+                break;
+            }
+            CHECK(peg_jump(&g, first.from, first.to));
+            steps++;
+        }
+        CHECK(peg_result(g.pegs) == 0 && g.moves == peg_count(peg_board_pegs((peg_board_t)b)) - 1);
+        CHECK(peg_undo(&g) && peg_count(g.pegs) == 2);
+    }
+
+    /* the solver against a plain search: random small positions */
+    uint32_t seed = 77;
+    int agree = 0, ways = 0;
+    for (int k = 0; k < 400; k++) {
+        uint64_t pegs = 0;
+        const int n = 3 + k % 6;
+        while (peg_count(pegs) < n) {
+            seed = seed * 1103515245u + 12345u;
+            const int x = (int)(seed >> 16) % PEG_N, y = (int)(seed >> 8) % PEG_N;
+            if (is_peg_hole(x, y)) {
+                pegs |= 1ull << (y * PEG_N + x);
+            }
+        }
+        if (k % 2) {                            /* (half of them: played back from the centre, so many can finish) */
+            pegs = 1ull << PEG_CENTRE;
+            for (int s = 0; s < n - 1; s++) {   /* (a jump backwards is one forward among the empty holes) */
+                peg_jump_t all[PEG_MAX_JUMPS];
+                const int c = peg_jumps((peg_board_pegs(PEG_FULL) | 1ull << PEG_CENTRE) & ~pegs, all);
+                if (!c) {
+                    break;
+                }
+                seed = seed * 1103515245u + 12345u;
+                const peg_jump_t r = all[(seed >> 16) % (uint32_t)c];
+                pegs ^= 1ull << r.from | 1ull << r.over | 1ull << r.to;
+            }
+        }
+        peg_jump_t first;
+        const int r = peg_solve(pegs, 0, &first, NULL);
+        const bool brute = peg_brute(pegs);
+        agree += (r == 1) == brute;
+        ways += brute;
+        if (r == 1 && peg_count(pegs) > 1) {
+            CHECK(peg_brute(pegs ^ (1ull << first.from | 1ull << first.over | 1ull << first.to)));
+        }
+    }
+    CHECK(agree == 400 && ways > 50);
+}
+
+/**
  * @brief Mancala (mancala_core.c): sowing (the other store skipped), another turn, a capture, the end's sweep,
  *        Undo, the seeds always adding up; the board's player takes another turn and a capture, and each level
  *        beats the one below.
@@ -6029,6 +6301,8 @@ int main(int argc, char **argv)
         {"mancala", test_mancala},
         {"checkers", test_checkers},
         {"sea battle", test_sea},
+        {"morris", test_morris},
+        {"peg solitaire", test_peg},
     };
     sudoku_geom_init();
     int failed_tests = 0;

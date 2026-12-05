@@ -10,4 +10,4 @@ On the right, **Your fleet** is your grid small, with the board's shots on it, a
 
 The tabs pick how well the board aims: **Easy** (at random, though half the time it tries next to a hit), **Medium** (it hunts on a checkerboard, then follows a hit along the ship) or **Hard** (from every way its unfound ships could still lie, it fires at the likeliest cell); none of them can see your ships. Over many games Easy needs about 63 shots to sink a fleet, Medium 44, Hard 39. Before your first shot, **Shuffle** (the crossed arrows) places your fleet again; **⟳** starts a new game, with new fleets.
 
-[← Checkers](checkers.md)
+[← Checkers](checkers.md) · [Morris →](morris.md)

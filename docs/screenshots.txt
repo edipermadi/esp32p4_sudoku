@@ -573,6 +573,80 @@ shot docs/screenshots/sea.png
 tap 72 36                   # Back to Games
 wait 800
 expect games
+swipe 360 600 360 100 400   # the list's end
+wait 800
+tap 182 571                 # Morris, 2 players: white makes a mill and picks a black piece to take
+wait 800
+expect morris
+tap 271 93                  # (another opponent, then 2 players: a new game, white first)
+wait 400
+tap 95 93
+wait 400
+tap 108 186                 # white (0,0) (a grid place x,y is at 108 + 84x, 186 + 84y)
+wait 600
+tap 360 690                 # black (3,6)
+wait 600
+tap 360 186                 # white (3,0)
+wait 600
+tap 360 606                 # black (3,5)
+wait 600
+tap 192 270                 # white (1,1)
+wait 600
+tap 444 522                 # black (4,4)
+wait 600
+tap 612 186                 # white (6,0): a mill, black's pieces to take ringed
+wait 600
+shot docs/screenshots/morris.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 536 571                 # Peg solitaire, Full: eight jumps, then the hint for the ninth
+wait 800
+expect peg
+tap 652 93
+wait 400
+tap 672 36                  # (Restart)
+wait 400
+tap 360 288             # eight jumps, as the hints give them
+wait 200
+tap 360 440
+wait 500
+tap 208 364
+wait 200
+tap 360 364
+wait 500
+tap 284 212
+wait 200
+tap 284 364
+wait 500
+tap 436 212
+wait 200
+tap 284 212
+wait 500
+tap 360 364
+wait 200
+tap 208 364
+wait 500
+tap 132 364
+wait 200
+tap 284 364
+wait 500
+tap 436 364
+wait 200
+tap 436 212
+wait 500
+tap 588 364
+wait 200
+tap 436 364
+wait 500
+tap 512 36                  # the hint
+wait 1500
+shot docs/screenshots/peg.png
+tap 672 36                  # (Restart: the board as it was)
+wait 400
+tap 72 36                   # Back to Games
+wait 800
+expect games
 tap 72 36                   # Back to Home
 wait 800
 expect home2
