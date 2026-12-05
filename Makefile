@@ -3,6 +3,7 @@
 #   make                the firmware, into build/ (as CI: arduino-cli, the FQBN below), and
 #                       checks the app fits its slot in partitions.csv
 #   make upload         builds, then flashes it over the UART port (PORT=/dev/ttyACM0)
+#   VIDEO_EXPORT=0      (with make, make upload ...) leaves Gameplays' MP4 export out (src/build_options.h)
 #   make avatars        flashes extras/avatars.bin and extras/avatar_tones.bin into their partitions (once per board)
 #   make sounds         flashes extras/sounds.bin (Home > Sounds' loops) into its partition (once per board)
 #   make release        the release files into dist/ (tools/package_release.sh; VERSION=...)
@@ -36,6 +37,9 @@ FQBN    ?= esp32:esp32:esp32p4:PSRAM=enabled,FlashSize=32M,PartitionScheme=custo
 BUILD   ?= build
 PORT    ?= /dev/ttyACM0
 BAUD    ?= 921600
+VIDEO_EXPORT ?= 1
+# the build options (src/build_options.h), as -D flags to the C and C++ compilers
+OPTIONS = -DSUDOKU_VIDEO_EXPORT=$(VIDEO_EXPORT)
 VERSION ?= $(shell git describe --tags --always --dirty 2>/dev/null || echo dev)
 ESPTOOL ?= $(lastword $(sort $(wildcard $(HOME)/.arduino15/packages/esp32/tools/esptool_py/*/esptool)))
 # where the avatars go: their partitions' offsets in partitions.csv (the set's emoji; their skin tones)
@@ -57,7 +61,8 @@ all: build
 
 build:
 	@[ -n "$(ARDUINO_CLI)" ] || { echo "no arduino-cli (set ARDUINO_CLI)"; exit 1; }
-	$(ARDUINO_CLI) compile --fqbn "$(FQBN)" --build-path $(BUILD) .
+	$(ARDUINO_CLI) compile --fqbn "$(FQBN)" --build-path $(BUILD) \
+		--build-property "compiler.c.extra_flags=$(OPTIONS)" --build-property "compiler.cpp.extra_flags=$(OPTIONS)" .
 	@tools/build_extras.sh $(BUILD)
 
 upload: build

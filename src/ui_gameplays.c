@@ -6,12 +6,15 @@
  *        MP4 to save it as a video. The magnifier searches them (who played, the puzzle, its variant and level,
  *        the day: plays_search_core.h). The pages: gameplays_list.h.
  */
+#include "build_options.h"
 #include "ui_internal.h"
 #include "gameplays_core.h"
 
 static void plays_hint(const char *text);
 static void plays_row_cb(lv_event_t *e);
+#if SUDOKU_VIDEO_EXPORT
 static void plays_export_cb(lv_event_t *e);
+#endif
 static void plays_pager_update(void);
 static void render_plays(const stats_plays_t *p);
 static void plays_page_cb(lv_event_t *e);
@@ -86,10 +89,12 @@ static plays_card_t *plays_card(int i)
     lv_obj_t *play = make_label(card, &lv_font_montserrat_24, C_ACCENT);
     lv_label_set_text(play, LV_SYMBOL_PLAY);
     lv_obj_align(play, LV_ALIGN_RIGHT_MID, 0, 0);
+#if SUDOKU_VIDEO_EXPORT                         /* (build_options.h: left out, no MP4 button) */
     lv_obj_t *mp4 = make_btn(card, 0, 0, 96, 52, LV_SYMBOL_DOWNLOAD "  MP4", &lv_font_montserrat_16,
                              plays_export_cb, (void *)(intptr_t)i);   /* save as a video */
     lv_obj_set_style_bg_color(mp4, C_CARD2, 0);
     lv_obj_align(mp4, LV_ALIGN_RIGHT_MID, -44, 0);
+#endif
     c->player[0] = 0;
     c->avatar = c->color = -1;                      /* (no badge yet: plays_card_fill() makes it) */
     return c;
@@ -150,6 +155,7 @@ static void plays_row_cb(lv_event_t *e)
     gameplays_open((int)(intptr_t)lv_event_get_user_data(e), false);
 }
 
+#if SUDOKU_VIDEO_EXPORT
 /**
  * @brief A row's MP4: the solve exported as a video.
  * @param[in] e  the event (user data: the row)
@@ -158,6 +164,7 @@ static void plays_export_cb(lv_event_t *e)
 {
     gameplays_open((int)(intptr_t)lv_event_get_user_data(e), true);
 }
+#endif
 
 /** @brief ⏮ ‹ › ⏭: shown when there's more than a page, greyed out at either end. */
 static void plays_pager_update(void)

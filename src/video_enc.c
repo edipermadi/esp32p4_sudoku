@@ -3,6 +3,7 @@
  * @ingroup media
  * @brief H.264 video encoding (the hardware encoder) into an MP4 file.
  */
+#include "build_options.h"
 #include "video_enc.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -95,6 +96,8 @@ void *esp_h264_calloc_prefer(uint32_t n, uint32_t size, uint32_t *actual_size, u
     return p ? p : esp_h264_aligned_calloc(4, n, size, actual_size, caps2);
 }
 
+/* (the hooks above stay either way: Files' video viewer decodes with the same library, media_video.c) */
+#if SUDOKU_VIDEO_EXPORT   /* (build_options.h: off, only the hooks above) */
 #define OUT_MAX (512 * 1024)              /**< one encoded frame */
 /**
  * @brief Prints the internal RAM free and its largest block (the encoder wants ~52 KB in one piece, else PSRAM).
@@ -317,3 +320,5 @@ uint32_t video_enc_bytes(const video_enc_t *v)
 {
     return v ? mp4w_size(v->mp4) : 0;
 }
+
+#endif /* SUDOKU_VIDEO_EXPORT */

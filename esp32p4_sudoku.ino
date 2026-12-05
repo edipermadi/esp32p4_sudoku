@@ -94,7 +94,8 @@ void setup()
     /* malloc() of 4 bytes or more goes to PSRAM (the core default is 4096):
      * LVGL's widgets and SQLite then stay out of the 768 KB internal RAM, which
      * the Wi-Fi link (ESP-Hosted DMA buffers), the SD card's DMA buffers and the
-     * H.264 encoder (one ~52 KB block for MP4 export; else PSRAM) want. Wi-Fi, lwIP, USB and
+     * H.264 encoder (one ~52 KB block for MP4 export; else PSRAM; built without it: make
+     * VIDEO_EXPORT=0, src/build_options.h) want. Wi-Fi, lwIP, USB and
      * FreeRTOS ask for internal RAM explicitly and are not affected. (64, then
      * 16, were enough once; with the screens grown, LVGL's many small pieces
      * filled internal RAM: at 16, 4700 blocks of 4-15 bytes, the largest free

@@ -434,6 +434,7 @@ src/media_video.c       a video: MP4 through tinyh264, converted to RGB565 by a 
 src/mp4_reader.c        MP4 index reader for the viewer: frame offsets, times, key frames, SPS/PPS
 src/mp4_writer.c        MP4 writer for replay export: H.264 frames in, the index (moov) written at the end
 src/video_enc.c         RGB888 frames -> the hardware H.264 encoder (colours converted by the PPA) -> mp4_writer; its allocators (PSRAM fallback)
+src/build_options.h     what can be left out at build time: SUDOKU_VIDEO_EXPORT (make VIDEO_EXPORT=0: no MP4 export; building.md)
 src/ui_sysmon.c         system monitor screen: the frame around its tabs, the refresh, the history timer (ui_sysmon_tab.h lists the tab files)
 src/ui_sysmon_system.c   System monitor > System: chip, uptime, temperature, CPU load, network; CPU, temperature and Wi-Fi graphs
 src/ui_sysmon_memory.c   System monitor > Memory: internal RAM, PSRAM, DMA; the free RAM graph

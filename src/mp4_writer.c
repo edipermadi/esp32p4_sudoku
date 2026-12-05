@@ -3,6 +3,8 @@
  * @ingroup media
  * @brief Writes an MP4 file from H.264 frames (box layout: ISO/IEC 14496-12 and -15, avcC).
  */
+#include "build_options.h"
+#if SUDOKU_VIDEO_EXPORT   /* (build_options.h: off, the file is empty) */
 #include "mp4_writer.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -479,3 +481,5 @@ bool mp4w_close(mp4w_t *w)
     free_writer(w);
     return ok;
 }
+
+#endif /* SUDOKU_VIDEO_EXPORT */

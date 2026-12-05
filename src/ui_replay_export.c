@@ -5,10 +5,12 @@
  *        renders into the video's frame buffer, stepped frame by frame, with a progress dialog on the
  *        real screen. The file and the encoder: replay_video.h.
  */
+#include "build_options.h"
 #include "ui_internal.h"
 #include "ui_replay_part.h"
 #include "gameplays_core.h"
 
+#if SUDOKU_VIDEO_EXPORT   /* (build_options.h) */
 static lv_display_t *rx_disp;           /**< the invisible display (renders into replay_video_fb()) */
 static lv_timer_t *rx_timer;            /**< encodes the next frames */
 static int rx_last_k;                   /**< the step drawn last */
@@ -189,3 +191,13 @@ void replay_export_start(const stats_replay_t *r)
     rx_last_playing = false;
     rx_timer = lv_timer_create(rx_timer_cb, 1, NULL);
 }
+
+#else
+
+/* (documented in ui_replay_part.h; left out of the build: never asked for, as there's no MP4 button) */
+void replay_export_start(const stats_replay_t *r)
+{
+    (void)r;
+}
+
+#endif /* SUDOKU_VIDEO_EXPORT */

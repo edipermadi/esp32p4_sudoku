@@ -53,6 +53,14 @@ The `Makefile` at the top runs the same commands (arduino-cli from `PATH`, else 
 | `make site` | the web flasher, docs and code docs site into `site/` |
 | `make clean` | removes `build/`, `dist/` and `site/` |
 
+### Leaving out MP4 export
+
+`make VIDEO_EXPORT=0` (or `make upload VIDEO_EXPORT=0 PORT=...`) builds the firmware without Gameplays' **MP4** export. The MP4 button isn't shown, and the export's code isn't built in: the H.264 encoder (`video_enc.c`, `mp4_writer.c`, `replay_video.c`, `ui_replay_export.c`), about 27 KB of flash. Everything else works as before, replays and playing MP4s in **Files** included.
+
+Why you'd want it: the encoder wants one free block of about 52 KB of internal RAM while it runs (else it falls back to PSRAM). That's why big tables go to PSRAM and internal RAM is otherwise kept free (`esp32p4_sudoku.ino`, `setup()`). Without export, code you add can use that internal RAM without having to leave such a block free, and nothing breaks if it doesn't.
+
+Disabling it frees no RAM by itself: nothing is held back for the encoder until an export starts. In the Arduino IDE, set `SUDOKU_VIDEO_EXPORT` to 0 in `src/build_options.h` instead. A build directory remembers its options: switching back and forth rebuilds everything (or use `BUILD=build_noexport` for a second one).
+
 ## The flash layout
 
 `partitions.csv` in the sketch folder replaces the core's table when **Partition Scheme** is **Custom**. Only the first 16 MiB of the 32 MB flash can be mapped (read as code or data in place), because the esp32 core's prebuilt bootloader and ESP-IDF map flash with 24 bits: an app above 0x1000000 fails its check, which is why a 12.5 MB second slot never worked for updates. Plain reads and writes reach the upper 16 MiB, though (32-bit addresses, tested on the 4B's GD25Q256), so the avatars' skin-tone versions go there and the board reads them into PSRAM at start-up (0.8 s). It does that before the panel starts: those plain reads pause the CPU cache, and while the panel is lit that makes it flicker cyan (the same as writing the flash during an install, which darkens the screen).

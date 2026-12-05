@@ -3,9 +3,12 @@
  * @ingroup replay_video
  * @brief A replay exported as an MP4 on the card: the file, the frames, the encoder.
  */
+#include "build_options.h"
 #include "replay_video.h"
 #include "replay_timeline.h"
+#if SUDOKU_VIDEO_EXPORT
 #include "video_enc.h"
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -14,17 +17,19 @@
 
 static bool rp_want_export;             /**< the replay asked for is to be exported, not shown */
 static bool rx_busy;                    /**< an export is running */
+#if SUDOKU_VIDEO_EXPORT
 static bool rx_cancel;                  /**< Cancel was tapped */
 static uint8_t *rx_fb;                  /**< the frame buffer (RGB888: see video_enc.c, RGB565 gave the video a green cast) */
 static video_enc_t *rx_enc;             /**< the encoder */
 static int rx_frame;                    /**< the frames encoded */
 static int rx_frames;                   /**< the frames the video has */
 static char rx_path[128];               /**< the file */
+#endif
 
 /* (documented in replay_video.h) */
 void replay_set_want_export(bool v)
 {
-    rp_want_export = v;
+    rp_want_export = v && SUDOKU_VIDEO_EXPORT;   /* (left out of the build: never) */
 }
 
 /* (documented in replay_video.h) */
@@ -45,6 +50,7 @@ bool is_replay_exporting(void)
     return rx_busy || rp_want_export;
 }
 
+#if SUDOKU_VIDEO_EXPORT   /* (build_options.h: the rest is the export itself) */
 /* (documented in replay_video.h) */
 void replay_video_name(const stats_replay_t *r, const char *puzzle, char *out, size_t n)
 {
@@ -194,3 +200,5 @@ void replay_video_result(bool ok, uint32_t bytes, char *msg, size_t n)
         snprintf(msg, n, rx_cancel ? "Export cancelled." : "Export failed: couldn't write the video.");
     }
 }
+
+#endif /* SUDOKU_VIDEO_EXPORT */
