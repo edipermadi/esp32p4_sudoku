@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Features](features.md) · [How to play](how-to-play.md) · [Data & storage](data.md) · [Building](building.md) · [Development](development.md) · [Remote control](devctl.md)
 
-The tools on the home screen: Files (with the puzzle file preview and the picture and video viewer), Sounds and the system monitor. The home screen itself and Settings are in [Home & settings](features-settings.md); the mini games in [Games](games/README.md).
+The tools on the home screen: Files (with the puzzle file preview and the picture and video viewer), Sounds and the system monitor. The home screen itself is in [Home](features-home.md), Settings in [Settings](features-settings.md); the mini games in [Games](games/README.md).
 
 ## Tools
 

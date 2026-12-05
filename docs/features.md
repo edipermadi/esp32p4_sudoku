@@ -10,7 +10,8 @@ Everything the game does, by topic. Saving, the microSD card and maintenance are
 | [Playing a game](features-game.md) | The game screen: notes, digit-first, cell colours, undo/redo, Auto, Fill, the mistake check, the timer, hints, the tour, Share, no-notes, left-handed, digit size, time attack, screenshots |
 | [Players & progress](features-progress.md) | Players, colours and emoji avatars, statistics, the progress chart, mistake insights, history, trophies and leaderboards, head-to-head, replays, MP4 videos, CSV export |
 | [Achievements](achievements.md) | All 40 achievements on the Trophies screen: what each asks for, its goal and its key |
-| [Home & settings](features-settings.md) | The home screen, Incognito, the BOOT button as Back, and Settings at a glance |
+| [Home](features-home.md) | The home screen, its status icons and menu pages, Incognito, the BOOT button as Back |
+| [Settings](features-settings.md) | Settings at a glance: its five tabs |
 | [Settings → Network](features-settings-network.md) | Wi-Fi and the clock, time zone |
 | [Settings → Display](features-settings-display.md) | Dark, night and colour-blind modes, accent colours, digit size, screen timeout, lock screen |
 | [Settings → Display → Screen saver](savers/README.md) | The screen savers: clocks, animations in 3Blue1Brown's colours, cellular automata 2D and 3D, the 3D maze, the snake |

@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [Features](../features.md) · [How to play](../how-to-play.md) · [Data & storage](../data.md) · [Building](../building.md) · [Development](../development.md) · [Remote control](../devctl.md)
 
-**Games** on Home (the menu's second page) holds mini games, just for fun: Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles, Lights Out, Five in a row and Mancala. The rest of the home screen is in [Home & settings](../features-settings.md) and [Tools & system monitor](../features-system.md).
+**Games** on Home (the menu's second page) holds mini games, just for fun: Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles, Lights Out, Five in a row and Mancala. The rest of the home screen is in [Home](../features-home.md) and [Tools & system monitor](../features-system.md).
 
 Nothing of them is kept: no statistics, no achievements, nothing in `sudoku.db`. A game left half-played waits (its card says so) until the board is switched off. There are ten, two cards across, in a list that scrolls (the last row peeks out under the others). Each has a page of its own:
 

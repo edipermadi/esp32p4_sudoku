@@ -2,7 +2,7 @@
 
 [← Settings → Display](../features-settings-display.md) · [Features](../features.md) · [How to play](../how-to-play.md) · [Data & storage](../data.md) · [Remote control](../devctl.md)
 
-Settings tabs: [Network](../features-settings-network.md) · [Display](../features-settings-display.md) · [Sound](../features-settings-sound.md) · [Game](../features-settings-game.md) · [Data](../features-settings-data.md). The home screen and the tabs at a glance: [Home & settings](../features-settings.md).
+Settings tabs: [Network](../features-settings-network.md) · [Display](../features-settings-display.md) · [Sound](../features-settings-sound.md) · [Game](../features-settings-game.md) · [Data](../features-settings-data.md). All the tabs at a glance: [Settings](../features-settings.md).
 
 **Settings → Display → Screen saver** chooses what the screen does at the screen timeout. All but Dark show at the screen's usual brightness, with the CPU at full speed, for as long as **Settings → Display → Screen saver for** says: 10, 20 or 30 minutes (30 to begin with), then the screen goes dark and the board saves power as with Dark; or Never: until a touch. A tap wakes it (and shows the lock screen first, if that's on). The home screen's lock button goes straight to dark. The animated ones use [3Blue1Brown](https://www.3blue1brown.com/)'s colours (Manim's palette) on black: its blue, teal, green, yellow, gold, red and pink.
 
