@@ -95,5 +95,5 @@ python3 tools/devctl.py --port /dev/ttyACM1 --sqlite
 - Writes work (`UPDATE`, `DELETE`, `CREATE TEMP TABLE` ...), but the screens keep their own copies of the statistics and settings, so a change shows after a restart (or, for statistics, a player switch). A transaction left open (`BEGIN` without `COMMIT`) is rolled back at the end, so the game's own saves can't get stuck behind it. Back up first (**Settings → Data → Back up database**, or `get sudoku.db`).
 - SQL is serial only: it doesn't work over sound.
 
-- The touch commands, `wait`, `fill`, `state`, `pz`, `ping`, `heap`, `screenoff` and `saver` also work as sound, with no cable: see Gibberlink in [Home & settings](features-settings.md#sound) (**Settings → Sound → Gibberlink**).
+- The touch commands, `wait`, `fill`, `state`, `pz`, `ping`, `heap`, `screenoff` and `saver` also work as sound, with no cable: see Gibberlink in [Settings → Sound](features-settings-sound.md) (**Settings → Sound → Gibberlink**).
 - On the board, the commands are lines on the serial port (`src/devctl.h` has the protocol): a download comes as base64 lines like a screenshot; an upload sends base64 lines with an `ACK` from the board after every 12, so its 2 KB receive buffer never overflows.

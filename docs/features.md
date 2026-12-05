@@ -10,7 +10,13 @@ Everything the game does, by topic. Saving, the microSD card and maintenance are
 | [Playing a game](features-game.md) | The game screen: notes, digit-first, cell colours, undo/redo, Auto, Fill, the mistake check, the timer, hints, the tour, Share, no-notes, left-handed, digit size, time attack, screenshots |
 | [Players & progress](features-progress.md) | Players, colours and emoji avatars, statistics, the progress chart, mistake insights, history, trophies and leaderboards, head-to-head, replays, MP4 videos, CSV export |
 | [Achievements](achievements.md) | All 40 achievements on the Trophies screen: what each asks for, its goal and its key |
-| [Home & settings](features-settings.md) | The home screen, Settings, dark/night/colour-blind modes, accent colours, lock screen and screen saver, sound effects, Gibberlink, Wi-Fi and time zone |
+| [Home & settings](features-settings.md) | The home screen, Incognito, the BOOT button as Back, and Settings at a glance |
+| [Settings → Network](features-settings-network.md) | Wi-Fi and the clock, time zone |
+| [Settings → Display](features-settings-display.md) | Dark, night and colour-blind modes, accent colours, digit size, screen timeout, lock screen |
+| [Settings → Display → Screen saver](features-settings-screensaver.md) | The screen savers: clocks, animations in 3Blue1Brown's colours, cellular automata 2D and 3D, the 3D maze, the snake |
+| [Settings → Sound](features-settings-sound.md) | Sound effects, Gibberlink (remote control by sound) |
+| [Settings → Game](features-settings-game.md) | The timer, the mistake check, the no-notes challenge, left-handed, hints, the tour |
+| [Settings → Data](features-settings-data.md) | The microSD card, USB drive, firmware update, import, export, backup, factory reset |
 | [Tools & system monitor](features-system.md) | Files, the puzzle file preview, the picture and video viewer, Sounds (ambient sounds), the system monitor |
 | [Games](features-games.md) | The mini games: Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles, Lights Out, Five in a row, Mancala |
 
