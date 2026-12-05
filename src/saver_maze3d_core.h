@@ -25,6 +25,9 @@ extern "C" {
  *        way out drifting into view as it slowly looks round and bobs); then the picture fades out and the next
  *        maze fades in. The stars are directions only (maze3d_draw()'s space: at no distance), so the doors' gap
  *        shows the same sky the walker floats in, and walking out is seamless.
+ * A minimap (maze3d_minimap()) shows the maze as far as the walker has seen it: maze3d_draw() marks every
+ * block its rays cross or stop at within the fog, so the map fills in as corridors come into view; the walked way
+ * is lit on it, the exit glows on it once seen, and the walker is a dot with a tick the way it faces.
  * The maze is kept as a map of blocks (MAZE3D_MAP(n) a side: cells on odd squares, walls whole blocks between),
  * and drawn by casting a ray per two screen columns (maze3d_draw()): each wall slice textured with panels
  * (maze3d_texel(): the texture's column where the ray hits, stepped down the slice), shaded by its distance
@@ -88,6 +91,11 @@ typedef struct {
     uint16_t planet;                          /**< the planet's main colour, lit */
     uint16_t planet_band;                     /**< its bands' */
     uint16_t air;                             /**< its air: the glow at its rim and beyond */
+    uint16_t mini_wall;                       /**< the minimap (maze3d_minimap()): a wall seen */
+    uint16_t mini_floor;                      /**< ... a passage or cell seen */
+    uint16_t mini_trail;                      /**< ... one walked */
+    uint16_t mini_exit;                       /**< ... the exit, once seen */
+    uint16_t mini_me;                         /**< ... the walker */
 } maze3d_colours_t;
 
 /**
@@ -168,6 +176,26 @@ void maze3d_walker(int *x, int *y);
  * @return bit d set: walked in direction d (0 east, 1 south, 2 west, 3 north); 0 off the map
  */
 int maze3d_trail(int x, int y);
+/**
+ * @brief A block has been seen: a ray of maze3d_draw() has crossed it or stopped at it, within the fog, since the
+ *        maze began (the walker's own block counts from the start).
+ * @param[in] x  its column, 0..MAZE3D_MAP(n)-1
+ * @param[in] y  its row
+ * @return true if so (false off the map)
+ */
+bool is_maze3d_seen(int x, int y);
+/**
+ * @brief Draws the minimap over a picture: the maze as far as it's been seen (walls, floor, the walked way, the
+ *        exit once seen), on a darkened square, and the walker as a dot with a tick the way it faces. Nothing out
+ *        in space. A block is size / MAZE3D_MAP(n) px (at least 2), the square no bigger than size.
+ * @param[in,out] px  the picture, RGB565
+ * @param[in] stride  its pixels a row
+ * @param[in] x0  the map's left, px
+ * @param[in] y0  its top
+ * @param[in] size  its most px a side
+ * @param[in] c  the colours (mini_*)
+ */
+void maze3d_minimap(uint16_t *px, int stride, int x0, int y0, int size, const maze3d_colours_t *c);
 /**
  * @brief A ceiling lamp's brightness now: most are steady; 4 in 100 are dead; 10 more are faulty, with fits of
  *        flicker (a fit or not each 2 s, about a third of the time; in one, off, dim or on every 60 ms). Which

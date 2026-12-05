@@ -73,6 +73,7 @@ typedef struct {
     int16_t dist[MAZE3D_MAX * MAZE3D_MAX];              /**< place_exit(): each cell's distance */
     uint16_t queue[MAZE3D_MAX * MAZE3D_MAX];            /**< place_exit(): the search's queue */
     uint16_t route[MAZE3D_MAX * MAZE3D_MAX];            /**< maze3d_shortcut(): the cells to the exit (y * n + x) */
+    uint8_t seen[MAZE3D_MAP_MAX * MAZE3D_MAP_MAX];      /**< each block seen (maze3d_draw()'s rays; the minimap) */
     uint8_t tex[MAZE3D_TEX][MAZE3D_TEX];                /**< the wall texture, column by column (tex[u][v]) */
     uint8_t flat_col[MAZE3D_TEX];                       /**< a column all panel face: far walls, drawn flat */
     uint8_t seam_col[MAZE3D_TEX];                       /**< a column all seam: the doors' meeting edges */
@@ -264,6 +265,7 @@ static void new_maze(void)
     s_lamp_seed = rnd();
     memset(M->map, MAZE3D_WALL, sizeof(M->map));
     memset(M->trail, 0, sizeof(M->trail));
+    memset(M->seen, 0, sizeof(M->seen));
     dig(rnd() & 1);
     s_sx = (int)(rnd() % (uint32_t)s_n);
     s_sy = (int)(rnd() % (uint32_t)s_n);
@@ -276,6 +278,7 @@ static void new_maze(void)
     }
     s_px = 2 * s_cx + 1.5f;
     s_py = 2 * s_cy + 1.5f;
+    M->seen[(2 * s_cy + 1) * s_m + 2 * s_cx + 1] = 1;   /* (where it stands) */
     s_ang = s_dir * QUARTER;
     s_fade_in = 0;
     s_bright = 0;
@@ -919,7 +922,11 @@ void maze3d_draw(uint16_t *px, int stride, int w, int h, const maze3d_colours_t 
                 my += sty;
                 side = 1;
             }
-            block = mx < 0 || my < 0 || mx >= s_m || my >= s_m ? MAZE3D_WALL : *at(mx, my);
+            const bool on = mx >= 0 && my >= 0 && mx < s_m && my < s_m;
+            block = on ? *at(mx, my) : MAZE3D_WALL;
+            if (on && (sdx < sdy ? sdx - ddx : sdy - ddy) < FOG_DIST) {
+                M->seen[my * s_m + mx] = 1;                 /* (seen: the minimap) */
+            }
             if (block != MAZE3D_OPEN) {
                 break;
             }
@@ -1079,4 +1086,71 @@ float maze3d_doors(void)
 int maze3d_done(void)
 {
     return s_done;
+}
+
+/* (documented in saver_maze3d_core.h) */
+bool is_maze3d_seen(int x, int y)
+{
+    return M && x >= 0 && y >= 0 && x < s_m && y < s_m && M->seen[y * s_m + x];
+}
+
+/**
+ * @brief A filled square on the picture, clipped to it.
+ * @param[in,out] px  the picture
+ * @param[in] stride  its pixels a row
+ * @param[in] x  the square's left
+ * @param[in] y  its top
+ * @param[in] s  its side
+ * @param[in] colour  RGB565
+ */
+static void mini_square(uint16_t *px, int stride, int x, int y, int s, uint16_t colour)
+{
+    for (int j = 0; j < s; j++) {
+        for (int i = 0; i < s; i++) {
+            if (x + i >= 0 && y + j >= 0 && x + i < stride) {
+                px[(y + j) * stride + x + i] = colour;
+            }
+        }
+    }
+}
+
+/* (documented in saver_maze3d_core.h) */
+void maze3d_minimap(uint16_t *px, int stride, int x0, int y0, int size, const maze3d_colours_t *c)
+{
+    if (!M || s_space || s_m <= 0) {
+        return;
+    }
+    const int k = size / s_m < 2 ? 2 : size / s_m, side = k * s_m, pad = k + 4;
+    for (int y = y0 - pad; y < y0 + side + pad; y++) {      /* the square, darkened (the maze shows through) */
+        uint16_t *row = px + y * stride;
+        for (int x = x0 - pad; x < x0 + side + pad; x++) {
+            row[x] = mix565(row[x], 0, 150);
+        }
+    }
+    for (int by = 0; by < s_m; by++) {
+        for (int bx = 0; bx < s_m; bx++) {
+            if (!M->seen[by * s_m + bx]) {
+                continue;
+            }
+            const int b = M->map[by * s_m + bx];
+            const uint16_t col = b == MAZE3D_EXIT ? c->mini_exit
+                                 : b == MAZE3D_WALL ? c->mini_wall
+                                 : M->trail[by * s_m + bx] ? c->mini_trail
+                                 : c->mini_floor;
+            mini_square(px, stride, x0 + bx * k, y0 + by * k, k, col);
+        }
+    }
+    /* the walker: a dot, and a tick the way it faces */
+    const float wx = x0 + s_px * k, wy = y0 + s_py * k, dx = cosf(s_ang), dy = sinf(s_ang);
+    const int r = k < 3 ? 3 : k;
+    for (int j = -r; j <= r; j++) {
+        for (int i = -r; i <= r; i++) {
+            if (i * i + j * j <= r * r) {
+                px[((int)wy + j) * stride + (int)wx + i] = c->mini_me;
+            }
+        }
+    }
+    for (float t = r; t <= 2.4f * r; t += 0.5f) {
+        mini_square(px, stride, (int)(wx + dx * t) - 1, (int)(wy + dy * t) - 1, 3, c->mini_me);
+    }
 }

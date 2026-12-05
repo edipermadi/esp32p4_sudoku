@@ -16,6 +16,7 @@
 
 #define MZ_MAX_STEP_MS  200                     /**< the most a frame moves the walk on (after a stall) */
 #define MZ_PULSE_MS     1600                    /**< the exit's glow: a pulse each */
+#define MZ_MAP_PX       200                     /**< the minimap's most px a side (a block 3 or 4 px) */
 
 static int64_t mz_last_us;                /**< the last picture's time (0: none yet) */
 static uint32_t mz_pulse_ms;              /**< the glow's clock */
@@ -83,6 +84,11 @@ static void make_colours(int bright)
     mz_col->star = saver_pic_mix(0x000000, 0xF4F8FF, bright);
     mz_col->planet = saver_pic_mix(0x000000, SV_BLUE_D, bright);
     mz_col->planet_band = saver_pic_mix(0x000000, SV_TEAL, bright);
+    mz_col->mini_wall = saver_pic_mix(0x000000, SV_BLUE_D, bright);
+    mz_col->mini_floor = saver_pic_mix(0x000000, 0x16303A, bright);
+    mz_col->mini_trail = saver_pic_mix(0x000000, SV_TEAL, bright * 3 / 5);
+    mz_col->mini_exit = saver_pic_mix(0x000000, SV_YELLOW_E, bright);
+    mz_col->mini_me = saver_pic_mix(0x000000, 0xFFFFFF, bright);
     mz_col->air = saver_pic_mix(0x000000, SV_BLUE_A, bright);
 }
 
@@ -101,6 +107,7 @@ static bool maze3d_paint(uint16_t *px)
     mz_pulse_ms = (mz_pulse_ms + (uint32_t)ms) % MZ_PULSE_MS;
     make_colours(maze3d_bright());
     maze3d_draw(px, SCR_W, SCR_W, SCR_W, mz_col);
+    maze3d_minimap(px, SCR_W, SCR_W - MZ_MAP_PX - 28, 28, MZ_MAP_PX, mz_col);   /* (the top right corner) */
     return true;
 }
 

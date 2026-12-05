@@ -5620,6 +5620,50 @@ static void test_maze3d(void)
         same = same && a[i] == maze3d_block(i % MAZE3D_MAP_MAX, i / MAZE3D_MAP_MAX);
     }
     CHECK(same && maze3d_texel(0, 0) == MAZE3D_SEAM);
+    /* the minimap: the start seen at once; more seen as it walks (and only drawn once seen: each wall seen a
+     * square, but where the walker's dot covers it); the walker on it */
+    int sx, sy, ex, ey;
+    maze3d_ends(&sx, &sy, &ex, &ey);
+    const int mm = MAZE3D_MAP(maze3d_cells());
+    CHECK(is_maze3d_seen(2 * sx + 1, 2 * sy + 1) && !is_maze3d_seen(-1, 0) && !is_maze3d_seen(mm, 0));
+    c.mini_wall = 0x1111;
+    c.mini_floor = 0x2222;
+    c.mini_trail = 0x3333;
+    c.mini_exit = 0x4444;
+    c.mini_me = 0xFFFF;
+    int seen0 = 0, seen1 = 0;
+    for (int i = 0; i < mm * mm; i++) {
+        seen0 += is_maze3d_seen(i % mm, i / mm);
+    }
+    for (int t = 0; t < 120; t++) {                     /* two minutes' walk, drawn each half second */
+        maze3d_step(500);
+        maze3d_draw(px, 720, 720, 720, &c);
+    }
+    int walls_seen = 0, wx, wy;
+    for (int i = 0; i < mm * mm; i++) {
+        seen1 += is_maze3d_seen(i % mm, i / mm);
+        walls_seen += is_maze3d_seen(i % mm, i / mm) && maze3d_block(i % mm, i / mm) == MAZE3D_WALL;
+    }
+    maze3d_walker(&wx, &wy);
+    CHECKF(seen1 > seen0 + 50 && seen1 < mm * mm && is_maze3d_seen(2 * wx + 1, 2 * wy + 1),
+           "maze3d seen: %d at the start, %d after, of %d", seen0, seen1, mm * mm);
+    for (int i = 0; i < 720 * 720; i++) {
+        px[i] = 0x0841;
+    }
+    maze3d_minimap(px, 720, 500, 30, 168, &c);
+    const int k = 168 / mm < 2 ? 2 : 168 / mm;
+    int wall_px = 0, me_px = 0, outside = 0;
+    for (int y = 0; y < 720; y++) {
+        for (int x = 0; x < 720; x++) {
+            const uint16_t v = px[y * 720 + x];
+            wall_px += v == 0x1111;
+            me_px += v == 0xFFFF;
+            outside += v != 0x0841 && (x < 500 - k - 4 || y < 30 - k - 4 || x >= 500 + k * mm + k + 4 ||
+                                       y >= 30 + k * mm + k + 4);
+        }
+    }
+    CHECKF(wall_px <= walls_seen * k * k && wall_px >= walls_seen * k * k - me_px && me_px > 20 && outside == 0, "maze3d minimap: %d wall px (%d walls seen, "
+           "%d px a block), %d walker px, %d outside", wall_px, walls_seen, k, me_px, outside);
     maze3d_free();
 }
 
