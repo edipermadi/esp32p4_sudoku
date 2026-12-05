@@ -60,6 +60,8 @@
 #include "lights_core.h"
 #include "five_core.h"
 #include "mancala_core.h"
+#include "checkers_core.h"
+#include "sea_core.h"
 
 static int s_checks, s_failed;
 
@@ -5174,6 +5176,253 @@ static int mancala_match(mancala_rule_t rule, mancala_level_t l0, mancala_level_
 }
 
 /**
+ * @brief Checkers' moves counted to a depth (perft).
+ * @param[in] p  the position
+ * @param[in] depth  moves
+ * @return the positions at that depth
+ */
+static long checkers_perft(const checkers_pos_t *p, int depth)
+{
+    checkers_move_t m[CHECKERS_MAX_MOVES];
+    const int n = checkers_moves(p, m);
+    if (depth == 1) {
+        return n;
+    }
+    long t = 0;
+    for (int i = 0; i < n; i++) {
+        checkers_pos_t q = *p;
+        checkers_apply(&q, &m[i]);
+        t += checkers_perft(&q, depth - 1);
+    }
+    return t;
+}
+
+/**
+ * @brief A Checkers position from pieces at places.
+ * @param[out] p  gets it
+ * @param[in] turn  0 red, 1 white to move
+ * @param[in] pieces  "rX,Y" red man, "RX,Y" red king, "w..", "W.." white, separated by spaces
+ */
+static void checkers_setup(checkers_pos_t *p, int turn, const char *pieces)
+{
+    memset(p, 0, sizeof(*p));
+    checkers_pos_t start;
+    checkers_start(&start);                     /* (the tables) */
+    p->turn = (uint8_t)turn;
+    for (const char *s = pieces; *s; ) {
+        const char k = *s;
+        const int x = s[1] - '0', y = s[3] - '0', sq = checkers_sq(x, y);
+        const uint32_t b = 1u << sq;
+        if (k == 'r') {
+            p->man[0] |= b;
+        } else if (k == 'R') {
+            p->king[0] |= b;
+        } else if (k == 'w') {
+            p->man[1] |= b;
+        } else {
+            p->king[1] |= b;
+        }
+        s += 4;
+        while (*s == ' ') {
+            s++;
+        }
+    }
+}
+
+/**
+ * @brief Checkers: the move counts from the start, compulsory and multiple jumps, crowning, kings, Undo, the end,
+ *        and the levels' strength in order.
+ */
+static void test_checkers(void)
+{
+    checkers_pos_t p;
+    checkers_start(&p);
+    static const long PERFT[] = {7, 49, 302, 1469, 7361, 36768};   /* (English draughts' known counts) */
+    for (int d = 1; d <= 6; d++) {
+        CHECK(checkers_perft(&p, d) == PERFT[d - 1]);
+    }
+    int x, y;
+    for (int sq = 0; sq < CHECKERS_SQ; sq++) {
+        checkers_xy(sq, &x, &y);
+        CHECK(((x + y) & 1) == 0 && checkers_sq(x, y) == sq);
+    }
+    CHECK(checkers_sq(1, 0) == -1 && checkers_sq(8, 0) == -1);
+
+    /* a jump is a must: the only moves are the jumps */
+    checkers_move_t m[CHECKERS_MAX_MOVES];
+    checkers_setup(&p, 0, "r2,2 r6,2 w3,3");
+    int n = checkers_moves(&p, m);
+    CHECK(n == 1 && m[0].from == checkers_sq(2, 2) && m[0].path[0] == checkers_sq(4, 4) &&
+          m[0].caps == 1u << checkers_sq(3, 3));
+    /* a double jump goes on to the end; men don't jump backwards */
+    checkers_setup(&p, 0, "r0,0 w1,1 w3,3 w3,1");   /* (from 2,2: on over 3,3; not back over 3,1) */
+    n = checkers_moves(&p, m);
+    CHECK(n == 1 && m[0].n == 2 && m[0].path[1] == checkers_sq(4, 4) && __builtin_popcount(m[0].caps) == 2);
+    /* two ways on from a jump: both listed */
+    checkers_setup(&p, 0, "r2,0 w3,1 w3,3 w5,3");
+    n = checkers_moves(&p, m);
+    CHECK(n == 2 && m[0].n == 2 && m[1].n == 2);
+    /* a man crowned by a jump stops there, even with another jump in reach for a king */
+    checkers_setup(&p, 0, "r1,5 w2,6 w4,6");
+    n = checkers_moves(&p, m);
+    CHECK(n == 1 && m[0].n == 1 && m[0].crowned);
+    checkers_apply(&p, &m[0]);
+    CHECK(checkers_at(&p, checkers_sq(3, 7)) == 2 && checkers_at(&p, checkers_sq(2, 6)) == 0);
+    /* a king jumps backwards, and a captured piece can't be jumped twice */
+    checkers_setup(&p, 0, "R4,4 w3,3 w5,3");
+    n = checkers_moves(&p, m);
+    CHECK(n == 2 && m[0].n == 1 && m[1].n == 1);
+    /* the side with no move loses; a quiet run of 80 moves is a draw */
+    checkers_setup(&p, 1, "w1,1 r0,0 r2,0");        /* (the white man: both ways blocked, no jump) */
+    CHECK(checkers_result(&p) == 0);
+    checkers_setup(&p, 0, "R0,0 W7,7");
+    p.quiet = CHECKERS_QUIET;
+    CHECK(checkers_result(&p) == 2);
+    checkers_setup(&p, 0, "R0,0 W7,7");
+    CHECK(checkers_moves(&p, m) == 1);
+    checkers_apply(&p, &m[0]);
+    CHECK(p.quiet == 1 && p.turn == 1);         /* (a king's step: quiet) */
+
+    /* Undo puts the game back as it was */
+    checkers_t *g = malloc(sizeof(*g)), *before = malloc(sizeof(*g));
+    checkers_init(g, 0);
+    CHECK(!checkers_undo(g));
+    uint32_t seed = 99;
+    for (int k = 0; k < 10; k++) {
+        n = checkers_moves(&g->pos, m);
+        seed = seed * 1103515245u + 12345u;
+        checkers_play(g, &m[(seed >> 16) % (uint32_t)n]);
+    }
+    *before = *g;
+    n = checkers_moves(&g->pos, m);
+    checkers_play(g, &m[0]);
+    CHECK(checkers_undo(g) && !memcmp(&g->pos, &before->pos, sizeof(g->pos)) && g->moves == before->moves);
+    free(g);
+    free(before);
+
+    /* random games end; pieces never overlap, nothing appears from nowhere */
+    for (int k = 0; k < 100; k++) {
+        checkers_start(&p);
+        int plies = 0;
+        while (checkers_result(&p) < 0 && plies < 2000) {
+            n = checkers_moves(&p, m);
+            seed = seed * 1103515245u + 12345u;
+            const int before_n = __builtin_popcount(p.man[0] | p.man[1] | p.king[0] | p.king[1]);
+            const checkers_move_t mv = m[(seed >> 16) % (uint32_t)n];
+            checkers_apply(&p, &mv);
+            const uint32_t all[4] = {p.man[0], p.man[1], p.king[0], p.king[1]};
+            for (int i = 0; i < 4; i++) {
+                for (int j = i + 1; j < 4; j++) {
+                    CHECK(!(all[i] & all[j]));
+                }
+            }
+            CHECK(__builtin_popcount(p.man[0] | p.man[1] | p.king[0] | p.king[1]) ==
+                  before_n - __builtin_popcount(mv.caps));
+            plies++;
+        }
+        CHECK(checkers_result(&p) >= 0);
+    }
+
+    /* the levels: Medium beats Easy, Hard does better than Medium (each side in turn) */
+    for (int pair = 0; pair < 2; pair++) {
+        const checkers_level_t weak = pair ? CHECKERS_MEDIUM : CHECKERS_EASY, strong = weak + 1;
+        int won = 0, lost = 0;
+        for (int k = 0; k < 4; k++) {
+            checkers_start(&p);
+            const int strong_side = k & 1;
+            while (checkers_result(&p) < 0) {
+                checkers_move_t mv;
+                CHECK(checkers_best_move(&p, p.turn == strong_side ? strong : weak, (uint32_t)(k * 7919 + p.quiet +
+                                         p.turn + 1), &mv, NULL));
+                checkers_apply(&p, &mv);
+            }
+            const int r = checkers_result(&p);
+            won += r == strong_side;
+            lost += r == !strong_side;
+        }
+        CHECK(won > lost && won >= 2);
+    }
+}
+
+/**
+ * @brief Sea battle: fleets apart, shots and sinking, the water round a sunk ship, the end, and the gunners'
+ *        aim in order (and none of them firing twice at a cell, or peeking).
+ */
+static void test_sea(void)
+{
+    uint32_t seed = 4242;
+    for (int k = 0; k < 500; k++) {             /* fleets: the right ships, never touching */
+        sea_grid_t g;
+        sea_deal(&g, &seed);
+        int cells[SEA_SHIPS + 1] = {0};
+        for (int c = 0; c < SEA_CELLS; c++) {
+            cells[g.ship[c]]++;
+            const int x = c % SEA_N, y = c / SEA_N;
+            for (int yy = y - 1; yy <= y + 1 && g.ship[c]; yy++) {
+                for (int xx = x - 1; xx <= x + 1; xx++) {
+                    if (xx >= 0 && yy >= 0 && xx < SEA_N && yy < SEA_N) {
+                        const int o = g.ship[yy * SEA_N + xx];
+                        CHECK(!o || o == g.ship[c]);
+                    }
+                }
+            }
+        }
+        for (int i = 0; i < SEA_SHIPS; i++) {
+            CHECK(cells[i + 1] == sea_ship_len(i));
+        }
+    }
+
+    /* a miss, a hit, a sink (the water round it cleared), a shot again at a cell refused; turns pass */
+    sea_t s;
+    sea_init(&s, 0, 7);
+    memset(&s.grid[1], 0, sizeof(s.grid[1]));
+    for (int i = 0; i < 2; i++) {
+        s.grid[1].ship[55 + i] = 5;             /* (the destroyer, 2 long, at row 5, columns 5-6) */
+    }
+    for (int k = 0; k < 4; k++) {
+        s.grid[1].hits[k] = (uint8_t)sea_ship_len(k);   /* (the others already sunk) */
+    }
+    CHECK(sea_fire(&s, 0) == SEA_SHOT_MISS && s.turn == 1 && s.grid[1].seen[0] == SEA_MISS);
+    CHECK(sea_fire(&s, 99) != SEA_SHOT_BAD && s.turn == 0);   /* (the board's shot) */
+    CHECK(sea_fire(&s, 0) == SEA_SHOT_BAD && s.turn == 0);
+    CHECK(sea_fire(&s, 55) == SEA_SHOT_HIT && s.grid[1].seen[55] == SEA_HIT);
+    sea_fire(&s, 98);
+    CHECK(sea_result(&s) < 0 && sea_fire(&s, 56) == SEA_SHOT_SUNK);
+    CHECK(s.grid[1].seen[55] == SEA_SUNK && s.grid[1].seen[56] == SEA_SUNK && s.grid[1].seen[44] == SEA_CLEAR &&
+          s.grid[1].seen[67] == SEA_CLEAR && s.grid[1].seen[58] == SEA_UNKNOWN);
+    CHECK(sea_result(&s) == 0 && sea_fire(&s, 33) == SEA_SHOT_BAD);
+
+    /* the gunners: each shot new, a whole fleet sunk, fewer shots the harder; none sees a ship before it's hit */
+    double avg[3];
+    for (int level = 0; level < 3; level++) {
+        long total = 0;
+        for (int k = 0; k < 300; k++) {
+            sea_init(&s, 1, (uint32_t)(k * 2654435761u + 1));
+            int shots = 0;
+            while (sea_result(&s) < 0 && shots <= SEA_CELLS) {
+                s.turn = 1;
+                const int c = sea_ai_shot(&s.grid[0], (sea_level_t)level, &seed);
+                CHECK(c >= 0 && s.grid[0].seen[c] == SEA_UNKNOWN);
+                sea_grid_t moved = s.grid[0];   /* (the same knowledge, the ships not yet hit elsewhere) */
+                for (int i = 0; i < SEA_CELLS; i++) {
+                    if (moved.seen[i] == SEA_UNKNOWN) {
+                        moved.ship[i] = (uint8_t)((i * 7 + k) % 6 == 0);
+                    }
+                }
+                uint32_t s1 = seed, s2 = seed;
+                CHECK(sea_ai_shot(&s.grid[0], (sea_level_t)level, &s1) == sea_ai_shot(&moved, (sea_level_t)level, &s2));
+                sea_fire(&s, c);
+                shots++;
+            }
+            CHECK(sea_result(&s) == 1);
+            total += shots;
+        }
+        avg[level] = (double)total / 300;
+    }
+    CHECK(avg[0] > avg[1] + 5 && avg[1] > avg[2] + 2 && avg[2] < 45);
+}
+
+/**
  * @brief Mancala (mancala_core.c): sowing (the other store skipped), another turn, a capture, the end's sweep,
  *        Undo, the seeds always adding up; the board's player takes another turn and a capture, and each level
  *        beats the one below.
@@ -5778,6 +6027,8 @@ int main(int argc, char **argv)
         {"lights out", test_lights},
         {"five in a row", test_five},
         {"mancala", test_mancala},
+        {"checkers", test_checkers},
+        {"sea battle", test_sea},
     };
     sudoku_geom_init();
     int failed_tests = 0;

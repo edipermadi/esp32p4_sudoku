@@ -147,7 +147,9 @@ def rewrite(url, src):
         out = target[len("docs/"):]
     elif target in DOWNLOADS:
         out = posixpath.basename(target)
-    else:                                           # any other file: on GitHub
+    else:                                           # any other file: on GitHub (if it's in the repository)
+        if not os.path.exists(os.path.join(HERE, target)):
+            MISSING.append("%s: %s (no such file in the repository)" % (src, url))
         out = "%s/blob/main/%s" % (REPO, target)
     return out + ("#" + frag if frag else "")
 
@@ -310,12 +312,16 @@ def main():
     print("docs: %d pages in %s" % (len(PAGES), out))
 
 
+MISSING = []                                        # links to files that aren't there (rewrite())
+
+
 def check_links(out):
-    """Every local link and image of the pages exists, and so does every #anchor they name."""
+    """Every local link and image of the pages exists, and so does every #anchor they name; a link to a file
+    that isn't a page (shown on GitHub) is to one in the repository."""
     ids = {}
     for _, page, _, _ in PAGES:
         ids[page] = set(re.findall(r' id="([^"]+)"', open(os.path.join(out, page), encoding="utf-8").read()))
-    bad = []
+    bad = list(MISSING)
     for _, page, _, _ in PAGES:
         text = open(os.path.join(out, page), encoding="utf-8").read()
         for url in re.findall(r'(?:href|src)="([^"]+)"', text):

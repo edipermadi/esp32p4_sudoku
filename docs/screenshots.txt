@@ -461,7 +461,7 @@ wait 800
 expect games
 swipe 360 600 360 200 400   # the list's end
 wait 800
-tap 537 570                 # Mancala, 2 players: twelve moves of an opening (each sown seed by seed: a
+tap 536 433                 # Mancala, 2 players: twelve moves of an opening (each sown seed by seed: a
                             # second and 0.4 s a seed)
 wait 800
 expect mancala
@@ -498,6 +498,78 @@ wait 4200
 tap 480 288
 wait 1800
 shot docs/screenshots/mancala.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+swipe 360 600 360 200 400   # the list's end
+wait 800
+tap 182 571                 # Checkers, 2 players: an opening with a jump each, then red has to jump again
+wait 800
+expect checkers
+tap 271 93                  # (another opponent, then 2 players: a new game, red first)
+wait 400
+tap 95 93
+wait 400
+tap 258 540                 # red 2,2 to 3,3 (a square x,y is at 122 + 68x, 200 + 68(7 - y))
+wait 200
+tap 326 472
+wait 700
+tap 462 336                 # white 5,5 to 4,4
+wait 200
+tap 394 404
+wait 700
+tap 326 472                 # red jumps it, to 5,5
+wait 200
+tap 462 336
+wait 900
+tap 530 268                 # white jumps back, 6,6 to 4,4
+wait 200
+tap 394 404
+wait 900
+tap 530 540                 # red 6,2 to 5,3
+wait 200
+tap 462 472
+wait 700
+tap 326 336                 # white 3,5 to 2,4
+wait 200
+tap 258 404
+wait 700
+tap 462 472                 # red's 5,3 picked: a jump is a must, its square dotted
+wait 400
+shot docs/screenshots/checkers.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 536 571                 # Sea battle, Medium: a dozen shots (the fleets are random: each run differs)
+wait 800
+expect sea
+tap 359 93
+wait 400
+tap 236 394                 # (a cell x,y of the board's waters is at 36 + 50x, 194 + 50y)
+wait 1500
+tap 286 444
+wait 1500
+tap 136 294
+wait 1500
+tap 386 544
+wait 1500
+tap 336 344
+wait 1500
+tap 186 494
+wait 1500
+tap 86 594
+wait 1500
+tap 436 244
+wait 1500
+tap 36 394
+wait 1500
+tap 486 444
+wait 1500
+tap 236 194
+wait 1500
+tap 286 644
+wait 1500
+shot docs/screenshots/sea.png
 tap 72 36                   # Back to Games
 wait 800
 expect games

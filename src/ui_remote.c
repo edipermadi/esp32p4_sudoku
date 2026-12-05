@@ -161,7 +161,7 @@ void sudoku_ui_screen_name(char *buf, size_t n)
     static const struct { lv_obj_t *(*scr)(void); const char *name; } S[] = {
         {screen_home, "home"}, {screen_list, "list"}, {screen_game, "game"}, {screen_stats, "stats"},
         {screen_settings, "settings"}, {screen_wifi, "wifi"}, {screen_profile, "players"}, {screen_history, "history"},
-        {screen_sysmon, "sysmon"}, {screen_files, "files"}, {screen_ambient, "sounds"}, {screen_games, "games"}, {screen_four, "four"}, {screen_reversi, "reversi"}, {screen_mines, "mines"}, {screen_pairs, "pairs"}, {screen_nono, "nonogram"}, {screen_dots, "dots"}, {screen_slide, "slide"}, {screen_lights, "lights"}, {screen_five, "five"}, {screen_mancala, "mancala"}, {screen_plays, "gameplays"}, {screen_trophy, "trophies"},
+        {screen_sysmon, "sysmon"}, {screen_files, "files"}, {screen_ambient, "sounds"}, {screen_games, "games"}, {screen_four, "four"}, {screen_reversi, "reversi"}, {screen_mines, "mines"}, {screen_pairs, "pairs"}, {screen_nono, "nonogram"}, {screen_dots, "dots"}, {screen_slide, "slide"}, {screen_lights, "lights"}, {screen_five, "five"}, {screen_mancala, "mancala"}, {screen_checkers, "checkers"}, {screen_sea, "sea"}, {screen_plays, "gameplays"}, {screen_trophy, "trophies"},
         {screen_replay, "replay"}, {screen_edit, "edit"},
     };
     lv_obj_t *act = lv_screen_active();
@@ -191,6 +191,7 @@ bool sudoku_ui_mini(void (*out)(const char *fmt, ...))
         {screen_four, four_ui_dump}, {screen_reversi, reversi_ui_dump}, {screen_mines, mines_ui_dump},
         {screen_pairs, pairs_ui_dump}, {screen_nono, nono_ui_dump}, {screen_dots, dots_ui_dump},
         {screen_slide, slide_ui_dump}, {screen_lights, lights_ui_dump}, {screen_five, five_ui_dump}, {screen_mancala, mancala_ui_dump},
+        {screen_checkers, checkers_ui_dump}, {screen_sea, sea_ui_dump},
     };
     lv_obj_t *act = lv_screen_active();
     for (size_t i = 0; i < sizeof(GAMES) / sizeof(GAMES[0]); i++) {

@@ -31,7 +31,8 @@
  *        @ref reversi_core); Mines' (@ref ui_mines, @ref mines_core); Pairs' (@ref ui_pairs, @ref pairs_core);
  *        Nonogram's (@ref ui_nono, @ref nono_core); Dots and Boxes' (@ref ui_dots, @ref dots_core); Sliding
  *        tiles' (@ref ui_slide, @ref slide_core); Lights Out's (@ref ui_lights, @ref lights_core); Five in a row's (@ref ui_five,
- *        @ref five_core); Mancala's (@ref ui_mancala, @ref mancala_core).
+ *        @ref five_core); Mancala's (@ref ui_mancala, @ref mancala_core); Checkers' (@ref ui_checkers, @ref checkers_core); Sea
+ *        battle's (@ref ui_sea, @ref sea_core).
  */
 
 /**

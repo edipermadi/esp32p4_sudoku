@@ -16,7 +16,7 @@ extern "C" {
  * @ingroup topic_games
  * @brief A card per mini game, two across (Four in a row: @ref ui_four; Reversi: @ref ui_reversi; Mines:
  *        @ref ui_mines; Pairs: @ref ui_pairs; Nonogram: @ref ui_nono; Dots and Boxes: @ref ui_dots; Sliding
- *        tiles: @ref ui_slide; Lights Out: @ref ui_lights; Five in a row: @ref ui_five; Mancala: @ref ui_mancala) in a list that scrolls, and a line saying nothing is kept. A game left half-played says so on its card.
+ *        tiles: @ref ui_slide; Lights Out: @ref ui_lights; Five in a row: @ref ui_five; Mancala: @ref ui_mancala; Checkers: @ref ui_checkers; Sea battle: @ref ui_sea) in a list that scrolls, and a line saying nothing is kept. A game left half-played says so on its card.
  * @{
  */
 
@@ -32,6 +32,8 @@ typedef struct {
     lv_event_cb_t lights;               /**< Lights Out's */
     lv_event_cb_t five;                 /**< Five in a row's */
     lv_event_cb_t mancala;              /**< Mancala's */
+    lv_event_cb_t checkers;             /**< Checkers' */
+    lv_event_cb_t sea;                  /**< Sea battle's */
 } games_ui_cbs_t;
 
 /**
