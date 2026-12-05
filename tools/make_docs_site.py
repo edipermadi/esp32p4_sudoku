@@ -63,6 +63,7 @@ MENU = [
     ("docs/features-settings-game.md", "features-settings-game.html", "Settings → Game"),
     ("docs/features-settings-data.md", "features-settings-data.html", "Settings → Data"),
     ("docs/features-system.md", "features-system.html", "Tools & system monitor"),
+    ("docs/features-sounds.md", "features-sounds.html", "Sounds"),
     ("docs/games/README.md", "features-games.html", "Games"),
     ("docs/how-to-play.md", "how-to-play.html", "How to play"),
     ("docs/data.md", "data.html", "Data & storage"),

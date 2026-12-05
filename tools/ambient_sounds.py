@@ -8,7 +8,7 @@ partition (partitions.csv) by `make sounds`, the release files and the web flash
 plays them as soon as it's flashed, with no card needed. This script downloads the 14 Ogg Vorbis
 loops from Blanket (github.com/rafaelmardojai/blanket, data/resources/sounds; licences in its
 SOUNDS_LICENSING.md: CC0, CC BY, CC BY-SA and public domain, credited on the Sounds screen and in
-docs/features-system.md), and with ffmpeg makes each one:
+docs/features-sounds.md), and with ffmpeg makes each one:
 
 - mono, 24 kHz (the speaker's own rate);
 - the same loudness (an RMS of -23 dBFS, the peaks kept under -1 dBFS), so a mix starts out even

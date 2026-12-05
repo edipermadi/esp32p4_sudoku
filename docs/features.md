@@ -18,7 +18,8 @@ Everything the game does, by topic. Saving, the microSD card and maintenance are
 | [Settings → Sound](features-settings-sound.md) | Sound effects, Gibberlink (remote control by sound) |
 | [Settings → Game](features-settings-game.md) | The timer, the mistake check, the no-notes challenge, left-handed, hints, the tour |
 | [Settings → Data](features-settings-data.md) | The microSD card, USB drive, firmware update, import, export, backup, factory reset |
-| [Tools & system monitor](features-system.md) | Files, the puzzle file preview, the picture and video viewer, Sounds (ambient sounds), the system monitor |
+| [Tools & system monitor](features-system.md) | Files, the puzzle file preview, the picture and video viewer, the system monitor |
+| [Sounds](features-sounds.md) | The ambient sound player: rain, storm, waves, a coffee shop ... (14 sounds) mixed, each at its own volume |
 | [Games](games/README.md) | The mini games: Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles, Lights Out, Five in a row, Mancala |
 
 | **Home** | **Puzzles** | **Game** |

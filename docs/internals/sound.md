@@ -31,7 +31,7 @@ Tuning the sounds: [Development](../development.md#tuning-the-sounds).
 
 ## Home → Sounds: ambient loops
 
-`src/ambient_core.c` (the screen: `src/ui_ambient.c`; what it does: [Tools & system monitor](../features-system.md#tools)).
+`src/ambient_core.c` (the screen: `src/ui_ambient.c`; what it does: [Sounds](../features-sounds.md)).
 
 - **The loops**: 14 mono Opus streams at 24 kHz in the `sounds` flash partition (`extras/sounds.bin`, made by `tools/ambient_sounds.py`: a header, a table of sounds, each sound's packets with a 2-byte length). `ambient_load()` reads the whole image into PSRAM at start-up, before the panel lights (the partition is past 16 MiB).
 - **Decoding**: the `ambient` task (core 0) decodes each playing sound with libopus (`src/opus/`, fixed point, CELT-only streams) into a ring of 1.4 s, 0.7 s at a time: libopus runs from flash, and smaller batches let the screen's drawing push its code out of the cache (0.2 s cost 3x). At a sound's end it resets the decoder and drops the pre-skip again, so the loop is sample-exact.
