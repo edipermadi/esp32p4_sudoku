@@ -489,3 +489,25 @@ bool is_reversi_in_progress(void)
 {
     return s_started && s_g.moves > 0 && reversi_result(&s_g) < 0;
 }
+
+/* (documented in ui_reversi.h) */
+void reversi_ui_dump(games_dump_fn out)
+{
+    static const char *const WHO[] = {"black", "white", "draw"};
+    const int r = reversi_result(&s_g);
+    const bool busy = s_flipping > 0 || s_busy || boards_turn();
+    out("MINI reversi mode=%s you=%s turn=%s result=%s black=%d white=%d last=%d busy=%d\n", games_mode_name(s_mode),
+        s_mode ? WHO[s_human] : "both", WHO[reversi_turn(&s_g)], r < 0 ? "going" : WHO[r], reversi_count(&s_g, 0),
+        reversi_count(&s_g, 1), s_g.last, busy);
+    const uint64_t legal = r < 0 ? reversi_moves(&s_g) : 0;
+    for (int row = 0; row < REVERSI_N; row++) {
+        char line[REVERSI_N + 1];
+        for (int c = 0; c < REVERSI_N; c++) {
+            const int sq = row * REVERSI_N + c, who = reversi_cell(&s_g, sq);
+            line[c] = who == 0 ? 'b' : who == 1 ? 'w' : (legal >> sq) & 1 ? '+' : '.';
+        }
+        line[REVERSI_N] = 0;
+        out("ROW %s\n", line);
+    }
+    games_dump_tap(out, s_disc[0], s_disc[1], s_disc[REVERSI_N]);
+}

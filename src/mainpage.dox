@@ -31,7 +31,8 @@
  * - **Games**: mini games, nothing of them kept: Four in a row and Reversi, for two players or against
  *   the board (Easy, Medium, Hard); Mines, dealt so logic alone clears it; and Pairs, with the
  *   avatars' emoji; Nonogram, each picture checked to need no guessing; Dots and Boxes, for two players or
- *   against the board; and Sliding tiles.
+ *   against the board; Sliding tiles; Lights Out, with a hint from the fewest presses; and Five in a row, for two
+ *   players or against the board.
  * - **Sounds**: ambient sounds to mix while solving or to fall asleep to (rain, waves, a fireplace ...: Blanket's
  *   loops, as Opus in their own flash partition, decoded on the board), installed from the card if missing.
  * - **System**: a Wi-Fi clock with time zones, light and dark themes, sound effects, a lock screen,
@@ -55,7 +56,7 @@
  * | @ref topic_trophies | achievements, daily and weekly leaderboards, records; the day and week shown, the results |
  * | @ref topic_players | players, colours, the avatar picker; the list, switching, adding, renaming, deleting |
  * | @ref topic_files | the card's folders and files; reading a folder, rename, the Recycle bin, a puzzle file's preview |
- * | @ref topic_games | the Games list, Four in a row's, Reversi's, Mines', Pairs', Nonogram's, Dots and Boxes' and Sliding tiles' screens; their rules, the board's player and the deal (@ref four_core, @ref reversi_core, @ref mines_core, @ref pairs_core, @ref nono_core, @ref dots_core, @ref slide_core) |
+ * | @ref topic_games | the Games list, Four in a row's, Reversi's, Mines', Pairs', Nonogram's, Dots and Boxes', Sliding tiles', Lights Out's and Five in a row's screens; their rules, the board's player and the deal (@ref four_core, @ref reversi_core, @ref mines_core, @ref pairs_core, @ref nono_core, @ref dots_core, @ref slide_core, @ref lights_core, @ref five_core) |
  * | @ref topic_sounds | the Sounds screen's tiles, volumes and Play / Pause; the loops read from flash, decoded (libopus) and mixed (@ref ambient_core), installed from the card (@ref ambient_install_core) |
  * | @ref topic_settings | the five Settings tabs; firmware update (@ref fw_update), the microSD card (@ref sd_card), factory reset (@ref device_ops), the USB drive (@ref usb_drive) |
  * | @ref topic_sysmon | the system monitor's tabs; the chip, CPU load, memory, storage, tasks, the last hour |
@@ -125,7 +126,7 @@
  *   built-in puzzles and their canonical hashes, the `.sdx` format, and the plain-C cores
  *   (@ref canon_core, @ref search_core, @ref learn_core, @ref game_core, @ref hint_core,
  *   @ref share_core, @ref daily_core, @ref import_parse, @ref saver_rain_core, @ref saver_attractor_core,
- *   @ref saver_boids_core, @ref saver_lissajous_core, @ref saver_pendulum_core, @ref saver_stars_core, @ref saver_mandel_core, @ref saver_fluid_core, @ref saver_ripple_core, @ref saver_galaxy_core, @ref saver_ising_core, @ref saver_cloth_core, @ref saver_maze3d_core, @ref four_core, @ref reversi_core, @ref mines_core, @ref pairs_core, @ref nono_core, @ref dots_core, @ref slide_core, @ref saver_automata_core, @ref saver_automata3d_core). Anything kept free
+ *   @ref saver_boids_core, @ref saver_lissajous_core, @ref saver_pendulum_core, @ref saver_stars_core, @ref saver_mandel_core, @ref saver_fluid_core, @ref saver_ripple_core, @ref saver_galaxy_core, @ref saver_ising_core, @ref saver_cloth_core, @ref saver_maze3d_core, @ref four_core, @ref reversi_core, @ref mines_core, @ref pairs_core, @ref nono_core, @ref dots_core, @ref slide_core, @ref lights_core, @ref five_core, @ref saver_automata_core, @ref saver_automata3d_core). Anything kept free
  *   of LVGL and the card
  *   can be added there.
  * - **On the board**: @ref devctl drives the real UI over USB-UART (touches, screenshots, files,

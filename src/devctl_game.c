@@ -1,7 +1,7 @@
 /**
  * @file devctl_game.c
  * @ingroup devctl
- * @brief state, fill: the game on screen, read as text and played by digits.
+ * @brief state, fill, mini: the game on screen, read as text and played by digits; the mini game on screen as text.
  */
 #include "devctl_internal.h"
 #include <stdio.h>
@@ -72,4 +72,14 @@ void devctl_fill(const char *line)
     }
     devctl_pump(SETTLE_MS);                            /* the board redraws (and the solve begins, if done) */
     devctl_reply("OK fill %d\n", placed);
+}
+
+/* (documented in devctl_internal.h) */
+void devctl_mini(void)
+{
+    if (!sudoku_ui_mini(serial_printf)) {
+        devctl_reply("ERR mini: no mini game on screen\n");
+        return;
+    }
+    devctl_reply("OK mini\n");
 }

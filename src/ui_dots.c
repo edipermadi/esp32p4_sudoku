@@ -488,3 +488,31 @@ bool is_dots_in_progress(void)
 {
     return s_started && s_g.moves > 0 && !is_dots_over(&s_g);
 }
+
+/* (documented in ui_dots.h) */
+void dots_ui_dump(games_dump_fn out)
+{
+    const int n = s_g.size, H = (n + 1) * n;
+    const bool over = is_dots_over(&s_g);
+    out("MINI dots mode=%s size=%d turn=%d score=%d:%d moves=%d result=%s busy=%d\n", games_mode_name(s_mode), n,
+        s_g.turn + 1, s_g.score[0], s_g.score[1], s_g.moves,
+        !over ? "going" : dots_winner(&s_g) == 2 ? "draw" : dots_winner(&s_g) ? "2" : "1", s_busy || boards_turn());
+    for (int r = 0; r <= 2 * n; r++) {              /* dots '+', lines '-' '|' drawn or '.' not, boxes '1' '2' or 'o' */
+        char line[2 * DOTS_MAX_SIZE + 2];
+        for (int c = 0; c <= 2 * n; c++) {
+            if (r % 2 == 0) {
+                line[c] = c % 2 == 0 ? '+' : is_dots_drawn(&s_g, (r / 2) * n + c / 2) ? '-' : '.';
+            } else if (c % 2 == 0) {
+                line[c] = is_dots_drawn(&s_g, H + (r / 2) * (n + 1) + c / 2) ? '|' : '.';
+            } else {
+                const int o = s_g.owner[(r / 2) * n + c / 2];
+                line[c] = o < 0 ? 'o' : (char)('1' + o);
+            }
+        }
+        line[2 * n + 1] = 0;
+        out("ROW %s\n", line);
+    }
+    lv_area_t a;                                    /* the dots: the top left one, the step to the next */
+    lv_obj_get_coords(s_board, &a);
+    out("TAP %d %d %d %d\n", a.x1 + MARGIN, a.y1 + MARGIN, s_step, s_step);
+}

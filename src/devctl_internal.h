@@ -9,7 +9,7 @@
  * | devctl_touch.c     | tap, long, swipe, press, move, release |
  * | devctl_screen.c    | shot, bench, screenoff, home, ui |
  * | devctl_files.c     | ls, get, put, mv, rm, mkdir, import |
- * | devctl_game.c      | state, fill |
+ * | devctl_game.c      | state, fill, mini |
  * | devctl_clock.c     | clock, settime |
  * | devctl_genbench.c  | genbench |
  * | devctl_sql.c       | sql |
@@ -179,6 +179,10 @@ bool devctl_files_cmd(char *line);
  * recursion on top.)
  */
 void devctl_state(void);
+/**
+ * @brief mini: the mini game on screen, as text (sudoku_ui_mini()).
+ */
+void devctl_mini(void);
 /**
  * @brief fill \<cell\> \<digit\> ...: digits into the game on screen (any separators, e.g. (12,5),(13,7)).
  * @param[in] line  the command line

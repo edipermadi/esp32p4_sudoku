@@ -339,3 +339,21 @@ bool is_slide_in_progress(void)
 {
     return s_started && s_g.moves > 0 && !is_slide_solved(&s_g);
 }
+
+/* (documented in ui_slide.h) */
+void slide_ui_dump(games_dump_fn out)
+{
+    out("MINI slide size=%d moves=%u inplace=%d solved=%d time=%u\n", s_g.n, (unsigned)s_g.moves, slide_in_place(&s_g),
+        is_slide_solved(&s_g), (unsigned)(s_ms / 1000));
+    for (int row = 0; row < s_g.n; row++) {
+        char line[SLIDE_MAX * 3 + 1];
+        int k = 0;
+        for (int c = 0; c < s_g.n; c++) {
+            k += snprintf(line + k, sizeof(line) - (size_t)k, c ? " %d" : "%d", s_g.tile[row * s_g.n + c]);
+        }
+        out("ROW %s\n", line);
+    }
+    lv_area_t a;                                    /* the cells: the top left one's centre, the pitch */
+    lv_obj_get_coords(s_frame, &a);
+    out("TAP %d %d %d %d\n", a.x1 + GAP + (s_pitch - GAP) / 2, a.y1 + GAP + (s_pitch - GAP) / 2, s_pitch, s_pitch);
+}

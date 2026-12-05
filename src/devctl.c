@@ -122,6 +122,10 @@ static void run(char *line)
         devctl_state();
         return;
     }
+    if (!strcmp(cmd, "mini")) {                    /* the mini game on screen, as text (serial only) */
+        devctl_mini();
+        return;
+    }
     if (!strcmp(cmd, "pz")) {                      /* pz <id> <i>/<n> <part>: a puzzle sent by sound (ui_share.c) */
         char o[96];
         sudoku_ui_puzzle_part(line + 2, o, sizeof(o));

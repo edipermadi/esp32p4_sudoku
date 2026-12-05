@@ -497,3 +497,32 @@ bool is_nono_in_progress(void)
     }
     return false;
 }
+
+/* (documented in ui_nono.h) */
+void nono_ui_dump(games_dump_fn out)
+{
+    const int n = s_g.n;
+    out("MINI nonogram size=%d solved=%d crossmode=%d time=%u busy=%d\n", n, s_solved, s_cross_mode,
+        (unsigned)(s_ms / 1000), s_making);
+    for (int k = 0; k < 2 * n; k++) {
+        const bool is_col = k >= n;
+        const int i = k % n, cnt = is_col ? s_g.col_cnt[i] : s_g.row_cnt[i];
+        char line[NONO_CLUES * 3 + 2];
+        int len = 0;
+        line[0] = 0;
+        for (int j = 0; j < cnt; j++) {
+            len += snprintf(line + len, sizeof(line) - (size_t)len, " %d", is_col ? s_g.col_clue[i][j] : s_g.row_clue[i][j]);
+        }
+        out("CLUE %s %d%s\n", is_col ? "col" : "row", i, cnt ? line : " 0");
+    }
+    for (int row = 0; row < n; row++) {
+        char line[NONO_MAX + 1];
+        for (int c = 0; c < n; c++) {
+            const int m = s_g.mark[row * n + c];
+            line[c] = m == NONO_FILL ? '#' : m == NONO_CROSS ? 'x' : '.';
+        }
+        line[n] = 0;
+        out("ROW %s\n", line);
+    }
+    games_dump_tap(out, s_cell[0], s_cell[1], s_cell[n]);
+}

@@ -30,7 +30,8 @@
  *        (@ref ui_four) and its rules and the board's player (@ref four_core); Reversi's (@ref ui_reversi,
  *        @ref reversi_core); Mines' (@ref ui_mines, @ref mines_core); Pairs' (@ref ui_pairs, @ref pairs_core);
  *        Nonogram's (@ref ui_nono, @ref nono_core); Dots and Boxes' (@ref ui_dots, @ref dots_core); Sliding
- *        tiles' (@ref ui_slide, @ref slide_core).
+ *        tiles' (@ref ui_slide, @ref slide_core); Lights Out's (@ref ui_lights, @ref lights_core); Five in a row's (@ref ui_five,
+ *        @ref five_core).
  */
 
 /**

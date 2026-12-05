@@ -412,3 +412,24 @@ bool is_mines_in_progress(void)
 {
     return s_started && s_g.state == MINES_PLAYING;
 }
+
+/* (documented in ui_mines.h) */
+void mines_ui_dump(games_dump_fn out)
+{
+    static const char *const LEVEL[] = {"easy", "medium", "hard"};
+    static const char *const STATE[] = {"ready", "playing", "won", "lost"};
+    out("MINI mines level=%s state=%s cols=%d rows=%d mines=%d left=%d flagmode=%d hint=%d time=%u busy=%d\n",
+        LEVEL[s_g.level], STATE[s_g.state], s_g.cols, s_g.rows, s_g.mines, mines_left(&s_g), s_flag_mode, s_hint,
+        (unsigned)(s_ms / 1000), s_dealing);
+    for (int row = 0; row < s_g.rows; row++) {
+        char line[32];
+        for (int c = 0; c < s_g.cols; c++) {
+            const int v = mines_view(&s_g, row * s_g.cols + c);
+            line[c] = v == MINES_HIDDEN ? '#' : v <= 8 ? (char)('0' + v) : v == MINES_FLAG ? 'F'
+                      : v == MINES_MINE ? '*' : v == MINES_BOOM ? 'X' : '!';
+        }
+        line[s_g.cols] = 0;
+        out("ROW %s\n", line);
+    }
+    games_dump_tap(out, s_cell[0], s_cell[1], s_cell[s_g.cols]);
+}

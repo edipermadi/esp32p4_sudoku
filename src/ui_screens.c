@@ -16,6 +16,8 @@ static void pairs_back_cb(lv_event_t *e);
 static void nono_back_cb(lv_event_t *e);
 static void dots_back_cb(lv_event_t *e);
 static void slide_back_cb(lv_event_t *e);
+static void lights_back_cb(lv_event_t *e);
+static void five_back_cb(lv_event_t *e);
 
 static bool s_dark = true;                          /**< the dark look is on (dark mode, or night mode now) */
 static lv_obj_t *scr_home;                          /**< the Home screen */
@@ -37,6 +39,8 @@ static lv_obj_t *scr_pairs;                         /**< the Pairs screen */
 static lv_obj_t *scr_nono;                        /**< the Nonogram screen */
 static lv_obj_t *scr_dots;                        /**< the Dots and Boxes screen */
 static lv_obj_t *scr_slide;                       /**< the Sliding tiles screen */
+static lv_obj_t *scr_lights;                      /**< the Lights Out screen */
+static lv_obj_t *scr_five;                        /**< the Five in a row screen */
 
 /**
  * @brief The system monitor's back button: Home.
@@ -93,7 +97,7 @@ void build_games(void)
 {
     scr_games = make_screen();
     static const games_ui_cbs_t CBS = {four_open_cb, reversi_open_cb, mines_open_cb, pairs_open_cb, nono_open_cb,
-                                       dots_open_cb, slide_open_cb
+                                       dots_open_cb, slide_open_cb, lights_open_cb, five_open_cb
                                       };
     games_ui_create(scr_games, games_back_cb, &CBS);
 }
@@ -232,6 +236,44 @@ void build_slide(void)
 }
 
 /**
+ * @brief The Lights Out screen's back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void lights_back_cb(lv_event_t *e)
+{
+    lights_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Lights Out screen (ui_lights.c).
+ */
+void build_lights(void)
+{
+    scr_lights = make_screen();
+    lights_ui_create(scr_lights, lights_back_cb);
+}
+
+/**
+ * @brief The Five in a row screen's back button: the Games screen (the game waits there).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void five_back_cb(lv_event_t *e)
+{
+    five_ui_set_shown(false);
+    games_open_cb(e);
+}
+
+/**
+ * @brief Builds the Five in a row screen (ui_five.c).
+ */
+void build_five(void)
+{
+    scr_five = make_screen();
+    five_ui_create(scr_five, five_back_cb);
+}
+
+/**
  * @brief Builds the Wi-Fi screen (ui_wifi.c).
  */
 void build_wifi(void)
@@ -279,6 +321,7 @@ void apply_theme(bool dark)
     lv_obj_t *old_ambient = scr_ambient, *old_games = scr_games, *old_four = scr_four;
     lv_obj_t *old_reversi = scr_reversi, *old_mines = scr_mines, *old_pairs = scr_pairs;
     lv_obj_t *old_nono = scr_nono, *old_dots = scr_dots, *old_slide = scr_slide;
+    lv_obj_t *old_lights = scr_lights, *old_five = scr_five;
     lv_obj_t *act = lv_screen_active();
 
     build_game();
@@ -323,6 +366,10 @@ void apply_theme(bool dark)
     splash_built(20);
     build_slide();
     splash_built(21);
+    build_lights();
+    splash_built(22);
+    build_five();
+    splash_built(23);
     if (game_id() != STORE_NO_GAME) {
         lv_obj_set_state(game_notes_btn(), LV_STATE_CHECKED, is_game_notes_mode());
         lv_obj_set_hidden(game_pause_ovl(), !is_game_paused());
@@ -333,7 +380,7 @@ void apply_theme(bool dark)
     refresh_list();
     refresh_home();
     refresh_stats();
-    splash_built(22);
+    splash_built(24);
     lv_obj_t *to = act && act == old_game     ? scr_game
                    : act && act == old_stats    ? scr_stats
                    : act && act == old_wifi     ? scr_wifi
@@ -348,6 +395,8 @@ void apply_theme(bool dark)
                    : act && act == old_nono     ? scr_nono
                    : act && act == old_dots     ? scr_dots
                    : act && act == old_slide    ? scr_slide
+                   : act && act == old_lights   ? scr_lights
+                   : act && act == old_five     ? scr_five
                    : act && act == old_profile  ? scr_profile
                    : act && act == old_history  ? scr_history
                    : act && act == old_plays    ? screen_plays()
@@ -382,6 +431,12 @@ void apply_theme(bool dark)
     }
     if (to == scr_slide) {
         slide_ui_set_shown(true);
+    }
+    if (to == scr_lights) {
+        lights_ui_set_shown(true);
+    }
+    if (to == scr_five) {
+        five_ui_set_shown(true);
     }
 
     /* the old screens may be running this very event: delete them later */
@@ -432,6 +487,12 @@ void apply_theme(bool dark)
     }
     if (old_slide) {
         lv_obj_delete_async(old_slide);
+    }
+    if (old_lights) {
+        lv_obj_delete_async(old_lights);
+    }
+    if (old_five) {
+        lv_obj_delete_async(old_five);
     }
     if (old_profile) {
         lv_obj_delete_async(old_profile);
@@ -528,5 +589,11 @@ lv_obj_t *screen_dots(void) { return scr_dots; }
 
 /** @return the Sliding tiles screen */
 lv_obj_t *screen_slide(void) { return scr_slide; }
+
+/** @return the Lights Out screen */
+lv_obj_t *screen_lights(void) { return scr_lights; }
+
+/** @return the Five in a row screen */
+lv_obj_t *screen_five(void) { return scr_five; }
 /* (documented in ui_settings.h) */
 void screen_set_settings(lv_obj_t *v) { scr_settings = v; }

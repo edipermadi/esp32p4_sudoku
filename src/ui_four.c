@@ -444,3 +444,22 @@ bool is_four_in_progress(void)
 {
     return s_started && s_g.moves > 0 && four_result(&s_g) < 0;
 }
+
+/* (documented in ui_four.h) */
+void four_ui_dump(games_dump_fn out)
+{
+    static const char *const WHO[] = {"red", "yellow", "draw"};
+    const int r = four_result(&s_g);
+    out("MINI four mode=%s turn=%s result=%s moves=%d busy=%d\n", games_mode_name(s_mode), WHO[four_turn(&s_g)],
+        r < 0 ? "going" : WHO[r], s_g.moves, s_falling || s_busy || boards_turn());
+    for (int row = FOUR_ROWS - 1; row >= 0; row--) {
+        char line[FOUR_COLS + 1];
+        for (int c = 0; c < FOUR_COLS; c++) {
+            const int who = four_cell(&s_g, c, row);
+            line[c] = who < 0 ? '.' : (char)((who ? 'y' : 'r') - (is_four_win_cell(&s_g, c, row) ? 32 : 0));
+        }
+        line[FOUR_COLS] = 0;
+        out("ROW %s\n", line);
+    }
+    games_dump_tap(out, s_hole[0][FOUR_ROWS - 1], s_hole[1][FOUR_ROWS - 1], s_hole[0][FOUR_ROWS - 2]);
+}

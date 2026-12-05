@@ -16,7 +16,7 @@ extern "C" {
  * @ingroup topic_games
  * @brief A card per mini game, two across (Four in a row: @ref ui_four; Reversi: @ref ui_reversi; Mines:
  *        @ref ui_mines; Pairs: @ref ui_pairs; Nonogram: @ref ui_nono; Dots and Boxes: @ref ui_dots; Sliding
- *        tiles: @ref ui_slide), and a line saying nothing is kept. A game left half-played says so on its card.
+ *        tiles: @ref ui_slide; Lights Out: @ref ui_lights; Five in a row: @ref ui_five) in a list that scrolls, and a line saying nothing is kept. A game left half-played says so on its card.
  * @{
  */
 
@@ -29,6 +29,8 @@ typedef struct {
     lv_event_cb_t nono;                 /**< Nonogram's */
     lv_event_cb_t dots;                 /**< Dots and Boxes' */
     lv_event_cb_t slide;                /**< Sliding tiles' */
+    lv_event_cb_t lights;               /**< Lights Out's */
+    lv_event_cb_t five;                 /**< Five in a row's */
 } games_ui_cbs_t;
 
 /**
@@ -43,6 +45,24 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t 
  * @brief The page is loaded: the cards' lines brought up to date.
  */
 void games_ui_refresh(void);
+
+/** @brief Where a mini game's dump goes (devctl "mini": serial_printf()). */
+typedef void (*games_dump_fn)(const char *fmt, ...);
+/**
+ * @brief A mini game's dump's TAP line: the screen point of its first cell's centre, and the steps to the next
+ *        column and the next row (from the cells' own places).
+ * @param[in] out  where it goes
+ * @param[in] cell  the first cell (row 0, column 0)
+ * @param[in] right  the cell to its right (NULL: one column)
+ * @param[in] down  the cell under it (NULL: one row)
+ */
+void games_dump_tap(games_dump_fn out, lv_obj_t *cell, lv_obj_t *right, lv_obj_t *down);
+/**
+ * @brief An opponent tab's name, for a dump.
+ * @param[in] mode  0 two players, 1..3 the board at Easy..Hard
+ * @return "2p", "easy", "medium" or "hard"
+ */
+const char *games_mode_name(int mode);
 
 /** @} */
 

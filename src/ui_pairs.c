@@ -384,3 +384,28 @@ bool is_pairs_in_progress(void)
 {
     return s_started && (s_g.moves > 0 || s_g.up[0] >= 0) && !is_pairs_done(&s_g);
 }
+
+/* (documented in ui_pairs.h) */
+void pairs_ui_dump(games_dump_fn out)
+{
+    const int cards = pairs_cards(&s_g);
+    const bool miss = s_g.up[0] >= 0 && s_g.up[1] >= 0 && s_g.face[s_g.up[0]] != s_g.face[s_g.up[1]];
+    out("MINI pairs cols=%d rows=%d players=%d turn=%d moves=%u found=%d/%d score=%d:%d done=%d miss=%d\n", s_g.cols,
+        s_g.rows, s_g.players, s_g.turn + 1, (unsigned)s_g.moves, s_g.found, cards / 2, s_g.score[0], s_g.score[1],
+        is_pairs_done(&s_g), miss);
+    for (int row = 0; row < s_g.rows; row++) {
+        char line[PAIRS_MAX * 5];
+        int k = 0;
+        for (int c = 0; c < s_g.cols; c++) {
+            const int i = row * s_g.cols + c;
+            if (!is_pairs_up(&s_g, i)) {
+                k += snprintf(line + k, sizeof(line) - (size_t)k, c ? " ?" : "?");
+            } else {
+                k += snprintf(line + k, sizeof(line) - (size_t)k, "%s%d%s", c ? " " : "", s_g.face[i],
+                              s_g.owner[i] >= 0 ? "*" : "");
+            }
+        }
+        out("ROW %s\n", line);
+    }
+    games_dump_tap(out, s_card[0], s_g.cols > 1 ? s_card[1] : NULL, s_g.rows > 1 ? s_card[s_g.cols] : NULL);
+}

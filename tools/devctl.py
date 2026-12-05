@@ -45,6 +45,12 @@ Commands (on the command line, or one per line in a script; # starts a comment):
     state                   the game on screen as text: a STATE line (name, variant,
                             solved, time, mistakes ...) and a BOARD line, 81 characters
                             row by row: 1-9 given, a-i entered (a = 1), . empty, # off the board
+    mini                    the mini game on screen as text (Games > any): a MINI line (the game,
+                            whose turn, the score, busy=1 while taps are ignored ...), a ROW line
+                            per row of its board, top first (CLUE lines too for a nonogram), and
+                            TAP X Y DX DY: the top-left cell's centre on the screen and the step
+                            to the next column and row, to tap a cell from a script; only what
+                            the screen shows (no hidden mines or face-down cards)
     fill CELL:DIGIT ...     enter digits in the game shown, as if typed (cells 0-80, row by
                             row; any separators: "fill 12:5 13:7" or "fill (12,5), (13,7)");
                             all or nothing: a given, a cell off the board or no game -> ERR
@@ -847,6 +853,19 @@ def run(board, words):
             if line.startswith("OK state"):
                 break
             if line.startswith(("STATE", "BOARD")):
+                print(line)
+    elif cmd == "mini":                             # the mini game on screen, as text
+        board.ser.write(b"mini\n")
+        end = time.time() + 10
+        while time.time() < end:
+            line = board.readline(5)
+            if line is None:
+                break
+            if line.startswith("ERR"):
+                sys.exit(line)
+            if line.startswith("OK mini"):
+                break
+            if line.startswith(("MINI", "ROW", "CLUE", "TAP")):
                 print(line)
     elif cmd == "fill":
         board.ser.write((" ".join(words) + "\n").encode())

@@ -337,7 +337,129 @@ tap 183 558                 # Sliding tiles: 4 x 4, a fresh shuffle (each one di
 wait 800
 expect slide
 shot docs/screenshots/slide.png
-tap 72 36                   # Back to Games, then Home
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 537 558                 # Lights Out: 5 x 5, a fresh deal (each one differs)
+wait 800
+expect lights
+shot docs/screenshots/lights.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 182 675                 # Five in a row (a card under the others: the list scrolls), 2 players: the game
+wait 800                    # black won against Hard, replayed; the opponent tabs start it afresh, black first
+expect five
+tap Hard
+wait 400
+tap 2 players
+wait 400
+tap 360 440                 # black H8 (two taps: the first marks the point)
+wait 200
+tap 360 440
+wait 300
+tap 360 368
+wait 200
+tap 360 368
+wait 300
+tap 396 440
+wait 200
+tap 396 440
+wait 300
+tap 288 440
+wait 200
+tap 288 440
+wait 300
+tap 396 404
+wait 200
+tap 396 404
+wait 300
+tap 324 404
+wait 200
+tap 324 404
+wait 300
+tap 396 332
+wait 200
+tap 396 332
+wait 300
+tap 396 368
+wait 200
+tap 396 368
+wait 300
+tap 432 368
+wait 200
+tap 432 368
+wait 300
+tap 324 476
+wait 200
+tap 324 476
+wait 300
+tap 468 404
+wait 200
+tap 468 404
+wait 300
+tap 252 476
+wait 200
+tap 252 476
+wait 300
+tap 216 512
+wait 200
+tap 216 512
+wait 300
+tap 504 440
+wait 200
+tap 504 440
+wait 300
+tap 432 404
+wait 200
+tap 432 404
+wait 300
+tap 504 404
+wait 200
+tap 504 404
+wait 300
+tap 504 332
+wait 200
+tap 504 332
+wait 300
+tap 468 368
+wait 200
+tap 468 368
+wait 300
+tap 324 260
+wait 200
+tap 324 260
+wait 300
+tap 360 296
+wait 200
+tap 360 296
+wait 300
+tap 468 332
+wait 200
+tap 468 332
+wait 300
+tap 504 296
+wait 200
+tap 504 296
+wait 300
+tap 432 332
+wait 200
+tap 432 332
+wait 300
+tap 360 332
+wait 200
+tap 360 332
+wait 300
+tap 540 332
+wait 200
+tap 540 332
+wait 300
+wait 500
+shot docs/screenshots/five.png
+tap 72 36                   # Back to Games
+wait 800
+expect games
+tap 72 36                   # Back to Home
 wait 800
 expect games
 tap 72 36

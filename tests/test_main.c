@@ -56,6 +56,8 @@
 #include "nono_core.h"
 #include "dots_core.h"
 #include "slide_core.h"
+#include "lights_core.h"
+#include "five_core.h"
 
 static int s_checks, s_failed;
 
@@ -4898,6 +4900,234 @@ static void test_slide(void)
 }
 
 /**
+ * @brief The cells pressed, applied to a grid's lights.
+ * @param[in] on  the lights
+ * @param[in] presses  the cells pressed, a bit each
+ * @param[in] n  the side
+ * @return the lights after
+ */
+static uint64_t lights_apply(uint64_t on, uint64_t presses, int n)
+{
+    for (int c = 0; c < n * n; c++) {
+        on ^= (presses >> c) & 1 ? lights_mask(c, n) : 0;
+    }
+    return on;
+}
+
+/**
+ * @brief Lights Out (lights_core.c): the fewest presses against every set of presses on 3 x 3 and 4 x 4, the
+ *        patterns that can be cleared, the deal, pressing.
+ */
+static void test_lights(void)
+{
+    /* 3 x 3 and 4 x 4: every set of presses tried; the lights it leaves, the fewest presses that leave them */
+    static uint8_t fewest[1 << 16];
+    for (int n = 3; n <= 4; n++) {
+        const int cells = n * n;
+        memset(fewest, 0xFF, sizeof(fewest));
+        int reached = 0;
+        for (uint32_t x = 0; x < (1u << cells); x++) {
+            const uint64_t on = lights_apply(0, x, n);
+            const int k = __builtin_popcount(x);
+            reached += fewest[on] == 0xFF;
+            fewest[on] = (uint8_t)(k < fewest[on] ? k : fewest[on]);
+        }
+        CHECK(reached == (n == 3 ? 512 : 4096));        /* 3 x 3: every pattern; 4 x 4: one in sixteen */
+        int right = 0, refused = 0;
+        for (uint32_t on = 0; on < (1u << cells); on++) {
+            uint64_t p = 1;
+            const bool ok = lights_solve(on, n, &p);
+            if (fewest[on] == 0xFF) {
+                refused += !ok && p == 0;
+            } else {
+                right += ok && lights_apply(on, p, n) == 0 && __builtin_popcountll(p) == fewest[on];
+            }
+        }
+        CHECK(right == reached && refused == (1 << cells) - reached);
+    }
+    /* 5 x 5 to 7 x 7: random patterns; what is solved clears, and 5 x 5 clears one in four */
+    uint32_t s = 12345;
+    for (int n = 5; n <= 7; n++) {
+        int ok = 0, cleared = 0;
+        for (int k = 0; k < 4000; k++) {
+            s = s * 1103515245u + 12345u;
+            uint64_t on = s;
+            s = s * 1103515245u + 12345u;
+            on = (on << 32 | s) & ((1ull << (n * n)) - 1);
+            uint64_t p;
+            if (lights_solve(on, n, &p)) {
+                ok++;
+                cleared += lights_apply(on, p, n) == 0;
+            }
+        }
+        CHECK(cleared == ok);
+        CHECK(n == 5 ? ok > 800 && ok < 1200 : ok == 4000);
+    }
+    /* deals: can be cleared, best is the fewest presses, at least n; pressing; restart */
+    for (int lv = LIGHTS_3; lv <= LIGHTS_7; lv++) {
+        for (uint32_t seed = 1; seed <= 100; seed++) {
+            lights_t g;
+            lights_init(&g, (lights_level_t)lv, seed * 2654435761u);
+            const int n = g.n;
+            uint64_t p;
+            CHECK(n == 3 + lv && g.presses == 0 && !is_lights_solved(&g) && g.on == g.start);
+            CHECK(g.on >> (n * n) == 0 && lights_solve(g.on, n, &p) && __builtin_popcountll(p) == g.best);
+            CHECK(g.best >= n && lights_lit(&g) == __builtin_popcountll(g.on));
+            CHECK(!lights_press(&g, -1) && !lights_press(&g, n * n) && g.presses == 0);
+            int pressed = 0;
+            for (int c = 0; c < n * n; c++) {
+                if ((p >> c) & 1) {
+                    CHECK(lights_press(&g, c));
+                    pressed++;
+                }
+            }
+            CHECK(is_lights_solved(&g) && g.presses == pressed && !lights_press(&g, 0));
+            lights_restart(&g);
+            CHECK(g.on == g.start && g.presses == 0);
+        }
+    }
+    /* a press: a corner switches three, the middle five */
+    CHECK(lights_mask(0, 5) == (1ull | 2ull | 1ull << 5));
+    CHECK(__builtin_popcountll(lights_mask(12, 5)) == 5 && __builtin_popcountll(lights_mask(48, 7)) == 3);
+}
+
+/**
+ * @brief Puts stones on a board in turn, from a list of points.
+ * @param[out] g  the game (black first)
+ * @param[in] pts  the points, "r,c" pairs ("7,7 7,8 ..."), -1 ends it
+ * @return false if a stone couldn't go down
+ */
+static bool five_moves(five_t *g, const int *pts)
+{
+    five_init(g, 0);
+    for (int i = 0; pts[i] >= 0; i += 2) {
+        if (!five_play(g, pts[i] * FIVE_N + pts[i + 1])) {
+            return false;
+        }
+    }
+    return true;
+}
+
+/**
+ * @brief One game between two of the board's levels.
+ * @param[in] black  black's level
+ * @param[in] white  white's level
+ * @param[in] seed  the game's seed
+ * @param[out] max_nodes  gets the most positions a move took (may be NULL)
+ * @return five_result() at the end
+ */
+static int five_match(five_level_t black, five_level_t white, uint32_t seed, uint32_t *max_nodes)
+{
+    five_t g;
+    five_init(&g, 0);
+    uint32_t most = 0;
+    while (five_result(&g) < 0) {
+        uint32_t nodes;
+        const int lv = five_turn(&g) ? white : black;
+        const int m = five_best_move(&g, (five_level_t)lv, seed + g.moves * 7919u, &nodes);
+        most = nodes > most ? nodes : most;
+        if (!five_play(&g, m)) {
+            return -2;
+        }
+    }
+    if (max_nodes) {
+        *max_nodes = most;
+    }
+    return five_result(&g);
+}
+
+/**
+ * @brief Five in a row (five_core.c): a five each way (and six), Undo, the winning line, a draw; the board's
+ *        player takes a five, blocks one, blocks an open three, finds a win by fours, and each level beats the
+ *        one below.
+ */
+static void test_five(void)
+{
+    five_t g;
+    /* fives across, down and both slants; a line of four isn't one; six is */
+    static const int across[] = {7, 3, 0, 0, 7, 4, 0, 1, 7, 5, 0, 2, 7, 6, 0, 3, 7, 7, -1};
+    CHECK(five_moves(&g, across) && five_result(&g) == 0 && g.moves == 9);
+    CHECK(is_five_win_cell(&g, 7 * 15 + 3) && is_five_win_cell(&g, 7 * 15 + 7) && !is_five_win_cell(&g, 0));
+    CHECK(!is_five_playable(&g, 100) && !five_play(&g, 100));
+    CHECK(five_undo(&g) == 7 * 15 + 7 && five_result(&g) == -1 && five_turn(&g) == 0 && five_cell(&g, 7 * 15 + 3) == 0);
+    static const int down[] = {14, 14, 0, 0, 13, 14, 1, 0, 12, 14, 2, 0, 11, 14, 3, 0, 9, 9, 4, 0, -1};
+    CHECK(five_moves(&g, down) && five_result(&g) == 1 && is_five_win_cell(&g, 4 * 15));
+    static const int slant[] = {0, 0, 0, 14, 1, 1, 1, 13, 2, 2, 2, 12, 3, 3, 3, 11, 4, 4, -1};
+    CHECK(five_moves(&g, slant) && five_result(&g) == 0 && is_five_win_cell(&g, 2 * 15 + 2));
+    static const int back[] = {5, 5, 0, 14, 6, 4, 1, 14, 7, 3, 2, 14, 8, 2, 3, 14, 9, 1, -1};
+    CHECK(five_moves(&g, back) && five_result(&g) == 0 && is_five_win_cell(&g, 9 * 15 + 1));
+    static const int six[] = {7, 1, 0, 0, 7, 2, 0, 1, 7, 4, 0, 2, 7, 5, 0, 3, 7, 6, 14, 14, 7, 3, -1};
+    CHECK(five_moves(&g, six) && five_result(&g) == 0 && is_five_win_cell(&g, 7 * 15 + 1)
+          && is_five_win_cell(&g, 7 * 15 + 6));
+    static const int edge[] = {0, 11, 1, 0, 0, 12, 1, 1, 0, 13, 1, 2, 0, 14, 1, 3, 1, 4, -1};
+    CHECK(five_moves(&g, edge) && five_result(&g) == -1);     /* (four at the edge, no wrap to the next row) */
+    /* white first; a full board with no five is a draw */
+    five_init(&g, 1);
+    CHECK(five_turn(&g) == 1 && five_play(&g, 0) && five_cell(&g, 0) == 1 && five_turn(&g) == 0);
+    five_init(&g, 0);
+    for (int r = 0; r < 15; r++) {
+        for (int c = 0; c < 15; c++) {
+            const int want = ((c + 2 * r) / 2) & 1;     /* (pairs, shifted a point a row: no five in any line) */
+            g.cell[r * 15 + c] = (uint8_t)(want + 1);
+            g.hist[g.moves++] = (uint8_t)(r * 15 + c);
+        }
+    }
+    CHECK(five_result(&g) == 2 && five_best_move(&g, FIVE_HARD, 1, NULL) == -1);
+
+    /* the board's player */
+    for (int lv = FIVE_EASY; lv <= FIVE_HARD; lv++) {
+        for (uint32_t s = 1; s <= 8; s++) {
+            /* black to move with four in a row open at 7,8: takes it (white's four elsewhere waits) */
+            static const int win[] = {7, 4, 2, 2, 7, 5, 2, 3, 7, 6, 2, 4, 7, 7, 2, 5, -1};
+            CHECK(five_moves(&g, win) && five_best_move(&g, (five_level_t)lv, s, NULL) % 15 % 5 == 3);
+            const int m = five_best_move(&g, (five_level_t)lv, s, NULL);
+            CHECK(m == 7 * 15 + 8 || m == 7 * 15 + 3);
+            if (lv > FIVE_EASY) {
+                /* white blocks black's four (closed at one end) */
+                static const int block[] = {7, 4, 7, 3, 7, 5, 0, 0, 7, 6, 14, 14, 7, 7, -1};
+                CHECK(five_moves(&g, block) && five_best_move(&g, (five_level_t)lv, s, NULL) == 7 * 15 + 8);
+                /* white blocks black's open three (at either end) */
+                static const int three[] = {7, 6, 6, 6, 7, 7, 6, 7, 7, 8, -1};
+                CHECK(five_moves(&g, three));
+                const int b = five_best_move(&g, (five_level_t)lv, s, NULL);
+                CHECK(b == 7 * 15 + 5 || b == 7 * 15 + 9 || b == 7 * 15 + 4 || b == 7 * 15 + 10);
+            }
+        }
+    }
+    /* Hard finds a win by fours: black's broken fours lead to a double four */
+    static const int vcf[] = {7, 7, 0, 0, 7, 8, 0, 14, 7, 9, 14, 0, 8, 10, 14, 14, 9, 10, 0, 7,
+                              10, 10, 14, 7, 7, 4, 7, 11, -1
+                             };
+    CHECK(five_moves(&g, vcf) && five_result(&g) == -1 && five_turn(&g) == 0);
+    {
+        five_t h = g;
+        int moves = 0;
+        while (five_result(&h) < 0 && moves < 12) {    /* Hard as black, Medium as white: black wins fast */
+            const int m = five_best_move(&h, five_turn(&h) ? FIVE_MEDIUM : FIVE_HARD, 3, NULL);
+            CHECK(five_play(&h, m));
+            moves++;
+        }
+        CHECK(five_result(&h) == 0 && moves <= 11);
+    }
+    /* the levels: each beats the one below (both colours) */
+    int med_vs_easy = 0, hard_vs_med = 0, games = 0;
+    uint32_t most = 0;
+    for (uint32_t s = 1; s <= 4; s++) {
+        uint32_t n1, n2;
+        med_vs_easy += five_match(FIVE_MEDIUM, FIVE_EASY, s, NULL) == 0;
+        med_vs_easy += five_match(FIVE_EASY, FIVE_MEDIUM, s, NULL) == 1;
+        hard_vs_med += five_match(FIVE_HARD, FIVE_MEDIUM, s, &n1) == 0;
+        hard_vs_med += five_match(FIVE_MEDIUM, FIVE_HARD, s, &n2) == 1;
+        most = n1 > most ? n1 : most;
+        most = n2 > most ? n2 : most;
+        games += 2;
+    }
+    printf("      five: Medium beat Easy %d of %d, Hard beat Medium %d of %d, most positions a move %u\n",
+           med_vs_easy, games, hard_vs_med, games, (unsigned)most);
+    CHECK(med_vs_easy >= games - 1 && hard_vs_med * 2 > games);
+}
+
+/**
  * @brief The 3D maze (the screen saver): each maze is perfect (every cell reached, one way between any two:
  *        as many passages as cells less one), walled all round; the exit is the dead end farthest from the
  *        start, its wall the only glowing one; the right-hand walk steps between neighbouring open cells and
@@ -5202,6 +5432,8 @@ int main(int argc, char **argv)
         {"nonogram", test_nono},
         {"dots and boxes", test_dots},
         {"sliding tiles", test_slide},
+        {"lights out", test_lights},
+        {"five in a row", test_five},
     };
     sudoku_geom_init();
     int failed_tests = 0;

@@ -39,6 +39,8 @@
 #include "ui_nono.h"
 #include "ui_dots.h"
 #include "ui_slide.h"
+#include "ui_lights.h"
+#include "ui_five.h"
 #include "timezones.h"
 #include "stats_db.h"
 #include "gameplays_core.h"
@@ -1021,6 +1023,8 @@ lv_obj_t *screen_pairs(void);
 lv_obj_t *screen_nono(void);
 lv_obj_t *screen_dots(void);
 lv_obj_t *screen_slide(void);
+lv_obj_t *screen_lights(void);
+lv_obj_t *screen_five(void);
 lv_obj_t *screen_wifi(void);
 lv_obj_t *settings_lock_dd(void);
 lv_obj_t *settings_pin_btn(void);
@@ -1536,6 +1540,16 @@ void dots_open_cb(lv_event_t *e);
  */
 void slide_open_cb(lv_event_t *e);
 /**
+ * @brief Games > Lights Out.
+ * @param[in] e  the event
+ */
+void lights_open_cb(lv_event_t *e);
+/**
+ * @brief Games > Five in a row.
+ * @param[in] e  the event
+ */
+void five_open_cb(lv_event_t *e);
+/**
  * @brief Wakes the screen from the screen saver or dark, as a tap on it would (the BOOT button).
  * @return false: it wasn't off
  */
@@ -1571,6 +1585,8 @@ void build_pairs(void);
 void build_nono(void);
 void build_dots(void);
 void build_slide(void);
+void build_lights(void);
+void build_five(void);
 void build_files(void);
 void notice_del_cb(lv_timer_t *t);
 /** @brief Shows the lock screen (under the screen saver's cover; ui_lock.c). @param[in] force the lock button on Home: even with the lock Off, as Swipe */

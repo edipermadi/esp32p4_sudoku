@@ -172,6 +172,12 @@ typedef struct {
  * @return false: no game on screen
  */
 bool sudoku_ui_state(sudoku_ui_state_t *st, char board[82]);
+/**
+ * @brief The mini game on screen as text (its MINI, ROW, CLUE and TAP lines: docs/devctl-protocol.md).
+ * @param[in] out  where the lines go (printf-like)
+ * @return false: no mini game on screen (nothing written)
+ */
+bool sudoku_ui_mini(void (*out)(const char *fmt, ...));
 
 /**
  * @brief Where the board is, for scripts (devctl "screen").

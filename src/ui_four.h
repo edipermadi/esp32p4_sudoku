@@ -6,6 +6,7 @@
 #pragma once
 #include <stdbool.h>
 #include <lvgl.h>
+#include "ui_games.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -41,6 +42,14 @@ void four_ui_set_shown(bool shown);
  * @return true if so
  */
 bool is_four_in_progress(void);
+
+/**
+ * @brief The game as text, for scripts (devctl "mini"): a MINI line (the game and its state), ROW lines (the
+ *        board, top to bottom), a TAP line (where its first cell is on the screen, the steps to the next);
+ *        nothing the screen doesn't show. The format: docs/devctl-protocol.md.
+ * @param[in] out  where the lines go
+ */
+void four_ui_dump(games_dump_fn out);
 
 /** @} */
 

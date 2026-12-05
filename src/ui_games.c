@@ -1,7 +1,7 @@
 /**
  * @file ui_games.c
  * @ingroup ui_games
- * @brief The Games screen: a card per mini game, two across.
+ * @brief The Games screen: a card per mini game, two across, in a list that scrolls.
  */
 #include "ui_games.h"
 #include "ui_internal.h"
@@ -12,6 +12,8 @@
 #include "ui_nono.h"
 #include "ui_dots.h"
 #include "ui_slide.h"
+#include "ui_lights.h"
+#include "ui_five.h"
 #include "avatar_store.h"
 
 static lv_obj_t *s_four_sub;            /**< Four in a row's card's second line */
@@ -21,9 +23,13 @@ static lv_obj_t *s_pairs_sub;           /**< Pairs' */
 static lv_obj_t *s_nono_sub;            /**< Nonogram's */
 static lv_obj_t *s_dots_sub;            /**< Dots and Boxes' */
 static lv_obj_t *s_slide_sub;           /**< Sliding tiles' */
+static lv_obj_t *s_lights_sub;          /**< Lights Out's */
+static lv_obj_t *s_five_sub;            /**< Five in a row's */
 
 #define CARD_W ((SCR_W - 36) / 2)       /**< a card's width: two across */
 #define CARD_H 128                      /**< its height */
+#define LIST_Y 72                       /**< the cards' list's top (it scrolls) */
+#define GAMES  9                        /**< the cards */
 #define ICON   42                       /**< an icon's side */
 
 /**
@@ -68,16 +74,16 @@ static void icon_text(lv_obj_t *icon, const lv_font_t *font, const char *text, l
 /**
  * @brief A game's card (two across): its icon at the top left (card_icon()), its name beside it, two lines
  *        under them.
- * @param[in] scr  the screen
+ * @param[in] list  the cards' list
  * @param[in] k  which card, 0.. (left to right, top to bottom)
  * @param[in] name  the game's name
  * @param[in] cb  a tap
  * @return the lines under the name (games_ui_refresh() sets them)
  */
-static lv_obj_t *card(lv_obj_t *scr, int k, const char *name, lv_event_cb_t cb)
+static lv_obj_t *card(lv_obj_t *list, int k, const char *name, lv_event_cb_t cb)
 {
-    lv_obj_t *b = make_btn(scr, 12 + (k % 2) * (CARD_W + 12), 80 + (k / 2) * (CARD_H + 10), CARD_W, CARD_H, NULL,
-                           NULL, cb, NULL);
+    lv_obj_t *b = make_btn(list, 12 + (k % 2) * (CARD_W + 12), 80 - LIST_Y + (k / 2) * (CARD_H + 10), CARD_W, CARD_H,
+                           NULL, NULL, cb, NULL);
     lv_obj_t *n = make_label(b, &lv_font_montserrat_24, C_TEXT);
     lv_label_set_text(n, name);
     lv_obj_set_width(n, CARD_W - 120);
@@ -97,23 +103,29 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t 
     lv_obj_t *t = make_label(scr, &lv_font_montserrat_28, C_TEXT);
     lv_label_set_text(t, "Games");
     lv_obj_set_pos(t, 150, 20);
+    lv_obj_t *list = lv_obj_create(scr);     /* the cards, scrolling under the title */
+    lv_obj_remove_style_all(list);
+    lv_obj_set_size(list, SCR_W, SCR_W - LIST_Y);    /* (the screen is square) */
+    lv_obj_set_pos(list, 0, LIST_Y);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_AUTO);
 
-    s_four_sub = card(scr, 0, "Four in a row", cbs->four);       /* a red and a yellow disc */
+    s_four_sub = card(list, 0, "Four in a row", cbs->four);       /* a red and a yellow disc */
     lv_obj_t *b = lv_obj_get_parent(s_four_sub);
     card_icon(b, 0, C_RED, true, C_CARD);
     card_icon(b, 1, lv_color_hex(0xF5C518), true, C_CARD);
 
-    s_reversi_sub = card(scr, 1, "Reversi", cbs->reversi);       /* a black and a white disc */
+    s_reversi_sub = card(list, 1, "Reversi", cbs->reversi);       /* a black and a white disc */
     b = lv_obj_get_parent(s_reversi_sub);
     card_icon(b, 0, lv_color_hex(0x202020), true, lv_color_hex(0x2E8B57));
     card_icon(b, 1, lv_color_hex(0xF4F4F4), true, lv_color_hex(0x2E8B57));
 
-    s_mines_sub = card(scr, 2, "Mines", cbs->mines);             /* a tile with a flag, a tile with a bomb */
+    s_mines_sub = card(list, 2, "Mines", cbs->mines);             /* a tile with a flag, a tile with a bomb */
     b = lv_obj_get_parent(s_mines_sub);
     icon_text(card_icon(b, 0, C_ACCENT, false, C_CARD), &font_icons_24, SYMBOL_FLAG, lv_color_white());
     icon_text(card_icon(b, 1, C_ACCENT, false, C_CARD), &font_icons_24, SYMBOL_BOMB, lv_color_white());
 
-    s_pairs_sub = card(scr, 3, "Pairs", cbs->pairs);             /* a card face down, one face up */
+    s_pairs_sub = card(list, 3, "Pairs", cbs->pairs);             /* a card face down, one face up */
     b = lv_obj_get_parent(s_pairs_sub);
     icon_text(card_icon(b, 0, C_ACCENT, false, C_CARD), &lv_font_montserrat_24, "?", lv_color_white());
     lv_obj_t *up = card_icon(b, 1, C_CARD2, false, C_CARD);
@@ -123,12 +135,12 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t 
         lv_obj_center(im);
     }
 
-    s_nono_sub = card(scr, 4, "Nonogram", cbs->nono);            /* a cell filled, a cell crossed */
+    s_nono_sub = card(list, 4, "Nonogram", cbs->nono);            /* a cell filled, a cell crossed */
     b = lv_obj_get_parent(s_nono_sub);
     card_icon(b, 0, C_ACCENT, false, C_CARD);
     icon_text(card_icon(b, 1, C_CARD2, false, C_CARD), &lv_font_montserrat_24, LV_SYMBOL_CLOSE, C_MUTED);
 
-    s_dots_sub = card(scr, 5, "Dots and Boxes", cbs->dots);      /* a box won by each player */
+    s_dots_sub = card(list, 5, "Dots and Boxes", cbs->dots);      /* a box won by each player */
     b = lv_obj_get_parent(s_dots_sub);
     for (int i = 0; i < 2; i++) {
         lv_obj_t *box = card_icon(b, i, lv_color_hex(i ? 0x8E6BD8 : 0xF08C2E), false, C_CARD);
@@ -137,17 +149,28 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t 
         lv_obj_set_style_border_color(box, lv_color_hex(i ? 0x8E6BD8 : 0xF08C2E), 0);
     }
 
-    s_slide_sub = card(scr, 6, "Sliding tiles", cbs->slide);     /* tile 1 in place, tile 2 not */
+    s_slide_sub = card(list, 6, "Sliding tiles", cbs->slide);     /* tile 1 in place, tile 2 not */
     b = lv_obj_get_parent(s_slide_sub);
     icon_text(card_icon(b, 0, C_ACCENT, false, C_CARD), &lv_font_montserrat_24, "1", lv_color_white());
     icon_text(card_icon(b, 1, C_CARD2, false, C_CARD), &lv_font_montserrat_24, "2", C_TEXT);
 
-    lv_obj_t *foot = make_wrap_text(scr, &lv_font_montserrat_16, C_MUTED,
+    s_lights_sub = card(list, 7, "Lights Out", cbs->lights);     /* a light on, a light off */
+    b = lv_obj_get_parent(s_lights_sub);
+    card_icon(b, 0, lv_color_hex(0xF5C518), false, C_CARD);
+    card_icon(b, 1, C_CARD2, false, C_CARD);
+
+    s_five_sub = card(list, 8, "Five in a row", cbs->five);      /* a black and a white stone */
+    b = lv_obj_get_parent(s_five_sub);
+    card_icon(b, 0, lv_color_hex(0x1C1C1C), true, lv_color_hex(0xDCB468));
+    card_icon(b, 1, lv_color_hex(0xF6F6F2), true, lv_color_hex(0xDCB468));
+
+    lv_obj_t *foot = make_wrap_text(list, &lv_font_montserrat_16, C_MUTED,
                                     "Just for fun: nothing is kept, no statistics or trophies. A game left half-played "
                                     "waits until the board is switched off.");
     lv_obj_set_width(foot, SCR_W - 48);
     lv_obj_set_style_text_align(foot, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_align(foot, LV_ALIGN_BOTTOM_MID, 0, -24);
+    lv_obj_set_pos(foot, 24, 80 - LIST_Y + (GAMES + 1) / 2 * (CARD_H + 10) + 14);   /* (under the last row) */
+    lv_obj_set_style_margin_bottom(foot, 24, 0);
     games_ui_refresh();
 }
 
@@ -174,4 +197,41 @@ void games_ui_refresh(void)
     card_text(s_nono_sub, is_nono_in_progress(), "Fill the cells the numbers ask for, and a picture appears");
     card_text(s_dots_sub, is_dots_in_progress(), "Close boxes to win them: two players, or against the board");
     card_text(s_slide_sub, is_slide_in_progress(), "Slide the numbered tiles back in order: 3 x 3 to 5 x 5");
+    card_text(s_lights_sub, is_lights_in_progress(), "A tap switches a light and its neighbours: turn them all off");
+    card_text(s_five_sub, is_five_in_progress(), "Five stones in a line wins: two players, or against the board");
+}
+
+/**
+ * @brief An object's centre on the screen.
+ * @param[in] o  the object
+ * @param[out] x  gets it
+ * @param[out] y  ...
+ */
+static void obj_centre(lv_obj_t *o, int *x, int *y)
+{
+    lv_area_t a;
+    lv_obj_get_coords(o, &a);
+    *x = (a.x1 + a.x2) / 2;
+    *y = (a.y1 + a.y2) / 2;
+}
+
+/* (documented in ui_games.h) */
+void games_dump_tap(games_dump_fn out, lv_obj_t *cell, lv_obj_t *right, lv_obj_t *down)
+{
+    int x, y, xr = 0, yr = 0, xd = 0, yd = 0;
+    obj_centre(cell, &x, &y);
+    if (right) {
+        obj_centre(right, &xr, &yr);
+    }
+    if (down) {
+        obj_centre(down, &xd, &yd);
+    }
+    out("TAP %d %d %d %d\n", x, y, right ? xr - x : 0, down ? yd - y : 0);
+}
+
+/* (documented in ui_games.h) */
+const char *games_mode_name(int mode)
+{
+    static const char *const NAME[] = {"2p", "easy", "medium", "hard"};
+    return mode >= 0 && mode <= 3 ? NAME[mode] : "?";
 }
