@@ -359,7 +359,7 @@ const char *store_lock_pin(void);
 void store_set_lock_pin(const char *pin);
 
 /** @brief Screen saver (Settings > Display): what shows at the screen timeout until a touch; Dark saves
- * power instead (sudoku.db's setting saver_clock: 0 to 27). */
+ * power instead (sudoku.db's setting saver_clock: 0 to 31). */
 typedef enum {
     SAVER_MODE_DARK = 0,                    /**< nothing: dark at once, saving power */
     SAVER_MODE_CLOCK = 1,                   /**< a dim clock moving about */
@@ -392,6 +392,7 @@ typedef enum {
     SAVER_MODE_ISING = 28,                  /**< the Ising model of a magnet, in 3Blue1Brown's blue and gold */
     SAVER_MODE_CLOTH = 29,                  /**< a sudoku board as cloth blowing in the wind, in 3Blue1Brown's colours */
     SAVER_MODE_MAZE3D = 30,                 /**< a walk through a random 3D maze, in 3Blue1Brown's blues */
+    SAVER_MODE_SNAKE = 31,                  /**< a snake eating emoji fruit until it fills the screen */
     SAVER_MODE_COUNT                        /**< how many */
 } store_saver_t;
 /**

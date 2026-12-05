@@ -219,12 +219,14 @@ static void run(char *line)
     } else if (!strcmp(cmd, "saver")) {            /* saver <n> [exit]: that screen saver now, Settings unchanged */
         char extra[16] = "";
         sscanf(line, "%*s %*d %15s", extra);
-        const bool exit = !strcmp(extra, "exit");  /* (the 3D maze: straight to its exit, a look at the end) */
-        if (extra[0] && (!exit || a[0] != SAVER_MODE_MAZE3D)) {
-            devctl_reply("ERR saver: only the 3D maze (%d) takes \"exit\"\n", SAVER_MODE_MAZE3D);
+        const bool exit = !strcmp(extra, "exit");  /* (a look at the end: the 3D maze's exit, the snake full) */
+        if (extra[0] && (!exit || (a[0] != SAVER_MODE_MAZE3D && a[0] != SAVER_MODE_SNAKE))) {
+            devctl_reply("ERR saver: only the 3D maze (%d) and the snake (%d) take \"exit\"\n", SAVER_MODE_MAZE3D,
+                         SAVER_MODE_SNAKE);
             return;
         }
-        saver_maze3d_shortcut(exit);
+        saver_maze3d_shortcut(exit && a[0] == SAVER_MODE_MAZE3D);
+        saver_snake_shortcut(exit && a[0] == SAVER_MODE_SNAKE);
         if (n < 1 || !devctl_saver(a[0])) {
             devctl_reply("ERR saver: give a saver number, 0..%d\n", SAVER_MODE_COUNT - 1);
             return;

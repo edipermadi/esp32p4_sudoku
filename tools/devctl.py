@@ -42,6 +42,7 @@ Commands (on the command line, or one per line in a script; # starts a comment):
                             2 Life ...) without changing the one Settings chose; one showing
                             is swapped for it; the next tap wakes the screen. "saver 30 exit":
                             the 3D maze walks straight to its exit (a look at the doors, space)
+                            ("saver 31 exit": the snake starts nearly full, a look at its end)
     state                   the game on screen as text: a STATE line (name, variant,
                             solved, time, mistakes ...) and a BOARD line, 81 characters
                             row by row: 1-9 given, a-i entered (a = 1), . empty, # off the board

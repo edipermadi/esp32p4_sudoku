@@ -114,6 +114,13 @@ bool sudoku_ui_screen_saver(int mode);
  * @param[in] on  do (false: walk it as usual)
  */
 void saver_maze3d_shortcut(bool on);
+/**
+ * @brief The next snake screen saver shown starts its first snake 4 cells short of filling the
+ *        grid (a quick look at the ending: the full snake, its dead face). For serial control (devctl's "saver 31
+ *        exit"); taken once.
+ * @param[in] on  do (false: start as usual)
+ */
+void saver_snake_shortcut(bool on);
 
 /**
  * @brief Enters digits in the game on screen, as if typed on the pad (moves, undo, the replay,

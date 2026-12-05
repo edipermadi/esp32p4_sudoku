@@ -1725,6 +1725,15 @@ bool saver_maze3d_start(lv_obj_t *parent);
 /** @brief The 3D maze screen saver stops: its picture goes (nothing if it isn't on). */
 void saver_maze3d_stop(void);
 /**
+ * @brief The snake screen saver starts (ui_saver_snake.c): a snake eating emoji fruit, each at a random empty
+ *        cell, growing till it fills the grid; then a new one.
+ * @param[in] parent  the screen saver's cover
+ * @return false if there was no memory for it
+ */
+bool saver_snake_start(lv_obj_t *parent);
+/** @brief The snake screen saver stops (nothing if it isn't on; its objects go with the cover's). */
+void saver_snake_stop(void);
+/**
  * @brief A cellular automaton screen saver starts (ui_saver_automata.c: Game of Life, Brian's Brain,
  *        Langton's ant and the rest): its rule on a grid of dots on the savers' picture.
  * @param[in] parent  the screen saver's cover

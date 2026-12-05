@@ -48,6 +48,7 @@
 #include "saver_ising_core.h"
 #include "saver_cloth_core.h"
 #include "saver_maze3d_core.h"
+#include "saver_snake_core.h"
 #include "saver_galaxy_core.h"
 #include "four_core.h"
 #include "reversi_core.h"
@@ -5355,6 +5356,76 @@ static void test_mancala(void)
 }
 
 /**
+ * @brief The snake screen saver (saver_snake_core.c): from many seeds the snake eats until it fills the grid, never
+ *        running into itself; the fruit always on an empty cell; each segment linked to the next; the same seed the
+ *        same game. Prints the steps a game takes.
+ */
+static void test_snake(void)
+{
+    uint32_t most = 0, least = 0xFFFFFFFFu, total = 0;
+    bool ok_all = true;
+    for (uint32_t seed = 1; seed <= 30; seed++) {
+        CHECK(snake_start(seed * 2654435761u));
+        CHECK(snake_len() == SNAKE_START);
+        uint32_t steps = 0;
+        bool ok = true;
+        int fx, fy;
+        while (ok && snake_len() < SNAKE_CELLS && steps < 2000000) {
+            snake_fruit(&fx, &fy);
+            ok = fx >= 0 && !snake_at(fx, fy, NULL, NULL);          /* the fruit on an empty cell */
+            const int len = snake_len(), ev = snake_step();
+            steps++;
+            ok = ok && (ev & SNAKE_MOVED) && snake_len() == len + ((ev & SNAKE_ATE) ? 1 : 0);
+            int hx, hy, nx, ny;
+            snake_cell(0, &hx, &hy);
+            snake_cell(1, &nx, &ny);
+            ok = ok && abs(hx - nx) + abs(hy - ny) == 1 && snake_at(hx, hy, NULL, NULL) == 2;
+            if (steps % 97 == 0) {                                  /* the body: each segment linked to the next */
+                int cells = 0;
+                for (int y = 0; y < SNAKE_N; y++) {
+                    for (int x = 0; x < SNAKE_N; x++) {
+                        cells += snake_at(x, y, NULL, NULL) != 0;
+                    }
+                }
+                ok = ok && cells == snake_len();
+                for (int i = 0; ok && i + 1 < snake_len(); i++) {
+                    int ax, ay, bx, by, links;
+                    snake_cell(i, &ax, &ay);
+                    snake_cell(i + 1, &bx, &by);
+                    const int d = bx > ax ? 0 : by > ay ? 1 : bx < ax ? 2 : 3;
+                    snake_at(ax, ay, NULL, &links);
+                    ok = abs(ax - bx) + abs(ay - by) == 1 && (links >> d & 1);
+                }
+            }
+        }
+        snake_fruit(&fx, &fy);
+        CHECKF(ok && snake_len() == SNAKE_CELLS && fx < 0 && snake_step() == 0, "snake: seed %u, %u steps, length %d",
+               seed, steps, snake_len());
+        ok_all = ok_all && ok;
+        most = steps > most ? steps : most;
+        least = steps < least ? steps : least;
+        total += steps;
+    }
+    printf("      snake: %d cells filled in %u to %u steps (%u on average)\n", SNAKE_CELLS, least, most, total / 30);
+    /* the same seed: the same game */
+    int a[50], b[50];
+    for (int run = 0; run < 2; run++) {
+        snake_start(42);
+        for (int i = 0; i < 50 * 37; i++) {
+            snake_step();
+            if (i % 37 == 0) {
+                int x, y;
+                snake_cell(0, &x, &y);
+                (run ? b : a)[i / 37] = y * SNAKE_N + x;
+            }
+        }
+    }
+    CHECK(ok_all && !memcmp(a, b, sizeof(a)));
+    snake_free();
+    CHECK(snake_step() == 0 && snake_at(0, 0, NULL, NULL) == 0);
+}
+
+/**
  * @brief The 3D maze (the screen saver): each maze is perfect (every cell reached, one way between any two:
  *        as many passages as cells less one), walled all round; the exit is the dead end farthest from the
  *        start, its wall the only glowing one; the right-hand walk steps between neighbouring open cells and
@@ -5696,6 +5767,7 @@ int main(int argc, char **argv)
         {"Ising magnet (screen saver)", test_ising},
         {"Cloth (screen saver)", test_cloth},
         {"3D maze (screen saver)", test_maze3d},
+        {"snake (screen saver)", test_snake},
         {"four in a row", test_four},
         {"reversi", test_reversi},
         {"mines", test_mines},
