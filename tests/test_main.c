@@ -49,6 +49,8 @@
 #include "saver_cloth_core.h"
 #include "saver_maze3d_core.h"
 #include "saver_snake_core.h"
+#include "saver_hourglass_core.h"
+#include "saver_galton_core.h"
 #include "saver_galaxy_core.h"
 #include "four_core.h"
 #include "reversi_core.h"
@@ -6080,6 +6082,149 @@ static void test_snake(void)
 }
 
 /**
+ * @brief The hourglass (the screen saver, saver_hourglass_core.c): the glass is symmetric about the neck, 3 cells
+ *        wide there, its walls never shallower than 45 degrees; the sand starts in the top bulb and drains through
+ *        the neck, no grain made or lost, until none is left above it and none moves; the changes listed are
+ *        the cells that changed; turned over, all of it is in the top bulb again; the same seed, the same run.
+ */
+static void test_hourglass(void)
+{
+    bool walls = hourglass_half_width(HG_MID) == HG_NECK_W && hourglass_half_width(HG_TOP - 1) < 0
+                 && hourglass_half_width(HG_BOTTOM + 1) < 0;
+    for (int y = HG_TOP; y < HG_BOTTOM; y++) {
+        walls &= abs(hourglass_half_width(y) - hourglass_half_width(y + 1)) <= 1
+                 && hourglass_half_width(y) == hourglass_half_width(2 * HG_MID - y);
+    }
+    CHECK(walls);
+    CHECK(hourglass_start(7));
+    const int grains = hourglass_grains();
+    CHECK(grains > 2000 && hourglass_above() == grains);
+    static uint8_t before[HG_N * HG_N];
+    uint32_t sum = 0, steps = 0, drained = 0;
+    for (int turn = 0; turn < 2; turn++) {
+        bool kept = true, listed_ok = true;
+        steps = 0;
+        int moved;
+        do {
+            for (int i = 0; i < HG_N * HG_N; i++) {
+                before[i] = hourglass_cell(i % HG_N, i / HG_N);
+            }
+            hourglass_changes_clear();
+            moved = hourglass_step();
+            steps++;
+            int n, count = 0, above = 0, diff = 0;
+            const uint16_t *chg = hourglass_changes(&n);
+            for (int i = 0; i < HG_N * HG_N; i++) {
+                const uint8_t c = hourglass_cell(i % HG_N, i / HG_N);
+                count += c != HG_EMPTY && c != HG_GLASS;
+                above += c != HG_EMPTY && c != HG_GLASS && i < HG_MID * HG_N;
+                diff += c != before[i];
+                kept &= (c == HG_GLASS) == (before[i] == HG_GLASS);
+            }
+            for (int k = 0; k < n; k++) {           /* (each listed cell changed or was left and filled again) */
+                listed_ok &= chg[k] < HG_N * HG_N;
+            }
+            listed_ok &= n >= diff && n <= 2 * moved;
+            kept &= count == grains && above == hourglass_above();
+        } while ((moved || hourglass_above()) && steps < 6000);
+        CHECKF(kept && listed_ok && !hourglass_above() && steps < 6000, "hourglass: turn %d, %u steps", turn, steps);
+        drained = steps;
+        hourglass_flip();
+        CHECK(hourglass_above() == grains);
+    }
+    printf("      hourglass: %d grains drained in %u steps (%.1f s at %d a second)\n", grains, drained,
+           (double)drained / HG_RATE, HG_RATE);
+    for (int run = 0; run < 2; run++) {             /* (the same seed, the same run) */
+        hourglass_start(11);
+        for (int k = 0; k < 300; k++) {
+            hourglass_step();
+        }
+        uint32_t h = 2166136261u;
+        for (int i = 0; i < HG_N * HG_N; i++) {
+            h = (h ^ hourglass_cell(i % HG_N, i / HG_N)) * 16777619u;
+        }
+        sum = run ? sum ^ h : h;
+    }
+    CHECK(sum == 0);
+    hourglass_free();
+    CHECK(hourglass_grains() == 0 && hourglass_cell(0, 0) == HG_GLASS && hourglass_step() == 0);
+}
+
+/**
+ * @brief The Galton board (the screen saver, saver_galton_core.c): the bins fill as a binomial would (over 20
+ *        runs: mean the middle bin, variance near GT_ROWS / 4), every ball stays between the walls and settles
+ *        in its bin's place, the bins count them all; then the floor opens, they all fall out and a new run
+ *        starts; the bell curve is highest in the middle and symmetric; the same seed, the same run.
+ */
+static void test_galton(void)
+{
+    double m1 = 0, m2 = 0;
+    long total = 0;
+    bool inside = true, placed = true, counted = true, cycle = true;
+    for (uint32_t seed = 1; seed <= 20; seed++) {
+        CHECK(galton_start(seed));
+        int ev = 0, steps = 0;
+        while (!(ev & GT_EV_OPEN) && steps < 20000) {
+            ev = galton_step();
+            steps++;
+            int n;
+            const gt_ball_t *b = galton_balls(&n);
+            for (int i = 0; i < n; i++) {
+                inside &= b[i].x >= GT_CX - GT_HALF && b[i].x <= GT_CX + GT_HALF && b[i].y <= GT_FLOOR;
+            }
+        }
+        int n, sum = 0;
+        const gt_ball_t *b = galton_balls(&n);
+        for (int i = 0; i < n; i++) {               /* (before it opened: each in its place) */
+            float sx, sy;
+            galton_slot(b[i].bin, b[i].slot, &sx, &sy);
+            placed &= b[i].where == GT_FALLING && b[i].bin >= 0 && fabsf(b[i].x - sx) < 1 && b[i].y <= sy + 40;
+        }
+        for (int k = 0; k < GT_BINS; k++) {
+            const int c = galton_bin_count(k);
+            sum += c;
+            m1 += (double)c * (k - GT_BINS / 2);
+            m2 += (double)c * (k - GT_BINS / 2) * (k - GT_BINS / 2);
+        }
+        total += sum;
+        counted &= sum == n && n > GT_BALLS * 3 / 4;
+        steps = 0;
+        while (!(ev & GT_EV_RESTART) && steps < 2000) {
+            ev = galton_step();
+            steps++;
+        }
+        galton_balls(&n);
+        cycle &= (ev & GT_EV_RESTART) && n == 0;
+    }
+    const double mean = m1 / (double)total, var = m2 / (double)total - mean * mean;
+    printf("      galton: %ld balls, mean %+.3f bins, variance %.3f (binomial %.2f)\n", total, mean, var,
+           GT_ROWS / 4.0);
+    CHECKF(fabs(mean) < 0.15 && fabs(var - GT_ROWS / 4.0) < 0.4, "galton: mean %.3f variance %.3f", mean, var);
+    CHECK(inside && placed && counted && cycle);
+    CHECK(galton_expected(GT_CX) > galton_expected(GT_CX + GT_GAP)
+          && fabsf(galton_expected(GT_CX - 100) - galton_expected(GT_CX + 100)) < 1e-3f
+          && galton_expected(GT_CX + GT_HALF) < 3);
+    float sig[2];
+    for (int run = 0; run < 2; run++) {             /* (the same seed, the same run) */
+        galton_start(5);
+        for (int k = 0; k < 500; k++) {
+            galton_step();
+        }
+        int n;
+        const gt_ball_t *b = galton_balls(&n);
+        sig[run] = 0;
+        for (int i = 0; i < n; i++) {
+            sig[run] += b[i].x * (float)(i + 1) + b[i].y;
+        }
+    }
+    CHECK(sig[0] == sig[1]);
+    galton_free();
+    int n;
+    galton_balls(&n);
+    CHECK(n == 0 && galton_step() == 0);
+}
+
+/**
  * @brief The 3D maze (the screen saver): each maze is perfect (every cell reached, one way between any two:
  *        as many passages as cells less one), walled all round; the exit is the dead end farthest from the
  *        start, its wall the only glowing one; the right-hand walk steps between neighbouring open cells and
@@ -6423,6 +6568,8 @@ int main(int argc, char **argv)
         {"Cloth (screen saver)", test_cloth},
         {"3D maze (screen saver)", test_maze3d},
         {"snake (screen saver)", test_snake},
+        {"hourglass (screen saver)", test_hourglass},
+        {"Galton board (screen saver)", test_galton},
         {"four in a row", test_four},
         {"reversi", test_reversi},
         {"mines", test_mines},

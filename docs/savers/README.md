@@ -25,6 +25,8 @@ Each screen saver has a page of its own, in the order Settings lists them:
 - [Cloth](cloth.md): a sudoku board as cloth blowing in the wind
 - [3D maze](3d-maze.md): a walk through a maze to its exit, out into space
 - [Snake](snake.md): a snake eating fruit and vegetables until it fills the screen
+- [Hourglass](hourglass.md): falling sand, the glass turned over each minute
+- [Galton board](galton-board.md): balls through pegs filling a bell curve
 - [Life](life.md): Conway's Game of Life
 - [Brian's Brain](brians-brain.md): a cellular automaton of streaming spaceships
 - [Langton's ant](langtons-ant.md): an ant that builds a highway out of chaos
@@ -60,5 +62,7 @@ Each screen saver has a page of its own, in the order Settings lists them:
 | ![The Mandelbrot screen saver](../screenshots/saver-mandel.png) | ![The liquid mixing screen saver](../screenshots/saver-fluid.png) | ![The water ripples screen saver](../screenshots/saver-ripple.png) |
 | **[Galaxy collision](galaxy-collision.md)** | **[Ising magnet](ising-magnet.md)** | **[Cloth](cloth.md)** |
 | ![The galaxy collision screen saver](../screenshots/saver-galaxy.png) | ![The Ising magnet screen saver](../screenshots/saver-ising.png) | ![The cloth screen saver](../screenshots/saver-cloth.png) |
-| **[3D maze](3d-maze.md)** | **[Snake](snake.md)** | |
-| ![The 3D maze screen saver](../screenshots/saver-maze3d.png) | ![The snake screen saver](../screenshots/saver-snake.png) | |
+| **[3D maze](3d-maze.md)** | **[Snake](snake.md)** | **[Hourglass](hourglass.md)** |
+| ![The 3D maze screen saver](../screenshots/saver-maze3d.png) | ![The snake screen saver](../screenshots/saver-snake.png) | ![The hourglass screen saver](../screenshots/saver-hourglass.png) |
+| **[Galton board](galton-board.md)** | | |
+| ![The Galton board screen saver](../screenshots/saver-galton.png) | | |

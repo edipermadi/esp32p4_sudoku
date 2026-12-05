@@ -14,4 +14,4 @@ Each step, the snake picks its next cell like this (`snake_step()` and `next_cel
 
 Choose it under **Settings → Display → Screen saver** ("Snake"). It is number 31 in `sudoku.db` (`saver_clock`), and devctl's `saver 31` shows it at once.
 
-[← 3D maze](3d-maze.md) · [Life →](life.md)
+[← 3D maze](3d-maze.md) · [Hourglass →](hourglass.md)

@@ -1739,6 +1739,24 @@ bool saver_ising_start(lv_obj_t *parent);
 /** @brief The Ising magnet screen saver stops: its picture and memory go (nothing if it isn't on). */
 void saver_ising_stop(void);
 /**
+ * @brief The hourglass screen saver starts (ui_saver_hourglass.c): falling sand in a glass on the savers'
+ *        picture, HG_RATE steps a second; drained, it turns over as the next minute begins.
+ * @param[in] parent  the screen saver's cover
+ * @return false if there was no memory for it
+ */
+bool saver_hourglass_start(lv_obj_t *parent);
+/** @brief The hourglass screen saver stops: its picture and memory go (nothing if it isn't on). */
+void saver_hourglass_stop(void);
+/**
+ * @brief The Galton board screen saver starts (ui_saver_galton.c): balls dropped through pegs into bins on the
+ *        savers' picture, filling up to the bell curve, 30 steps a second; then the bins empty and again.
+ * @param[in] parent  the screen saver's cover
+ * @return false if there was no memory for it
+ */
+bool saver_galton_start(lv_obj_t *parent);
+/** @brief The Galton board screen saver stops: its picture and memory go (nothing if it isn't on). */
+void saver_galton_stop(void);
+/**
  * @brief The cloth screen saver starts (ui_saver_cloth.c): a built-in puzzle's board as cloth hung from its top
  *        edge and blown by the wind, 25 frames a second; every 90 seconds it blows away and the next is hung.
  * @param[in] parent  the screen saver's cover

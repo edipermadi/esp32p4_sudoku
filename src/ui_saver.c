@@ -8,7 +8,8 @@
  *        (ui_saver_pendulum.c), a starfield flown through (ui_saver_stars.c), a zoom into the Mandelbrot set
  *        (ui_saver_mandel.c), liquids stirred and mixing (ui_saver_fluid.c), raindrops
  *        rippling a pool (ui_saver_ripple.c), two galaxies colliding (ui_saver_galaxy.c), a magnet's spins (ui_saver_ising.c), a sudoku board as cloth in the wind (ui_saver_cloth.c), a walk through a 3D maze (ui_saver_maze3d.c), a snake eating fruit
- *        till it fills the screen (ui_saver_snake.c), a cellular automaton
+ *        till it fills the screen (ui_saver_snake.c), an hourglass of falling sand (ui_saver_hourglass.c), a
+ *        Galton board filling a bell curve (ui_saver_galton.c), a cellular automaton
  *        (ui_saver_automata.c: Game of Life, Brian's Brain, Langton's ant and eight more), or a 3D
  *        cellular automaton in a turning cube (ui_saver_automata3d.c: Crystal growth, Diamond growth,
  *        Pyroclastic, Builder 1). After "Screen saver for" minutes (or at once, for Dark) the screen goes
@@ -119,6 +120,10 @@ static bool saver_show_start(uint8_t mode)
         return saver_maze3d_start(s_saver);
     case SAVER_MODE_SNAKE:
         return saver_snake_start(s_saver);
+    case SAVER_MODE_HOURGLASS:
+        return saver_hourglass_start(s_saver);
+    case SAVER_MODE_GALTON:
+        return saver_galton_start(s_saver);
     case SAVER_MODE_ANT:
         return saver_automata_start(s_saver, AUTO_R_ANT);
     case SAVER_MODE_BRAIN:
@@ -180,6 +185,8 @@ static void saver_show_stop(void)
     saver_cloth_stop();
     saver_maze3d_stop();
     saver_snake_stop();
+    saver_hourglass_stop();
+    saver_galton_stop();
     saver_automata_stop();
     saver_automata3d_stop();
     if (s_saver) {

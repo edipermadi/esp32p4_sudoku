@@ -250,6 +250,11 @@ src/ui_saver_maze3d.c   the 3D maze screen saver: each panel material's colour f
 src/ui_saver_snake.c    the snake screen saver: the grid and snake drawn in one object (striped segments joined
                         by bands, the head's eyes; only the changed cells redrawn), the fruit and vegetable emoji popping up,
                         faster as it grows, gold when full, then a new snake
+src/ui_saver_hourglass.c the hourglass screen saver: the grains as 4 px squares in their layers' shades, the
+                        glass, plates and posts; the changed cells drawn with the pen; drained, turned over as
+                        the clock's next minute begins
+src/ui_saver_galton.c   the Galton board screen saver: shaded ball and peg sprites, the board and settled balls
+                        in a background picture, the moving balls' boxes put back from it and drawn again
 src/ui_saver_mandel.c   the Mandelbrot screen saver: a worker task makes the next level while the shown one is
                         scaled up frame by frame; the zoom keeps the worker's pace; fades between dives
 src/ui_saver_automata.c the cellular automata screen savers (Game of Life, Brian's Brain, Langton's ant and the
@@ -281,6 +286,11 @@ src/saver_maze3d_core.c a 3D maze without LVGL: a backtracker or Prim's maze on 
 src/saver_snake_core.c  the snake screen saver without LVGL: a Hamiltonian cycle over the grid (the top row, a
                         zigzag, back up the first column), shortcuts along it toward the fruit that keep free
                         cells before the tail, the fruit at a random empty cell, the cells each step changes
+src/saver_hourglass_core.c an hourglass without LVGL: a falling sand automaton (from the bottom row up, a left
+                        cell shut until the next step) in a smoothstep glass no shallower than 45 degrees; turned
+                        over by mirroring the rows; the cells each step changes
+src/saver_galton_core.c a Galton board without LVGL: balls under gravity, a coin toss and a hop at each row's
+                        first peg, steered into packed places in their bins; held, emptied, again; the bell curve
 src/saver_mandel_core.c a Mandelbrot zoom without LVGL: levels (keys) each twice as deep, a quarter of each from
                         the one before, inside spots skipped; the autopilot; a frame scaled from a key; past
                         level 10, perturbation: the middle in 128-bit fixed point (Q5.123), its orbit worked
