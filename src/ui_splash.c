@@ -45,6 +45,7 @@ static const struct {
     {"sliding tiles", 3},
     {"lights out", 3},
     {"five in a row", 3},
+    {"mancala", 3},
     {"screens' contents", 59},          /* (the refreshes after them) */
 };
 #define SPLASH_BUILD_N ((int)(sizeof(SPLASH_BUILD) / sizeof(SPLASH_BUILD[0])))   /**< the steps */

@@ -14,6 +14,7 @@
 #include "ui_slide.h"
 #include "ui_lights.h"
 #include "ui_five.h"
+#include "ui_mancala.h"
 #include "avatar_store.h"
 
 static lv_obj_t *s_four_sub;            /**< Four in a row's card's second line */
@@ -25,11 +26,12 @@ static lv_obj_t *s_dots_sub;            /**< Dots and Boxes' */
 static lv_obj_t *s_slide_sub;           /**< Sliding tiles' */
 static lv_obj_t *s_lights_sub;          /**< Lights Out's */
 static lv_obj_t *s_five_sub;            /**< Five in a row's */
+static lv_obj_t *s_mancala_sub;         /**< Mancala's */
 
 #define CARD_W ((SCR_W - 36) / 2)       /**< a card's width: two across */
 #define CARD_H 128                      /**< its height */
 #define LIST_Y 72                       /**< the cards' list's top (it scrolls) */
-#define GAMES  9                        /**< the cards */
+#define GAMES  10                       /**< the cards */
 #define ICON   42                       /**< an icon's side */
 
 /**
@@ -164,6 +166,11 @@ void games_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb, const games_ui_cbs_t 
     card_icon(b, 0, lv_color_hex(0x1C1C1C), true, lv_color_hex(0xDCB468));
     card_icon(b, 1, lv_color_hex(0xF6F6F2), true, lv_color_hex(0xDCB468));
 
+    s_mancala_sub = card(list, 9, "Mancala", cbs->mancala);     /* two pits with their counts */
+    b = lv_obj_get_parent(s_mancala_sub);
+    icon_text(card_icon(b, 0, lv_color_hex(0x9A6A30), false, C_CARD), &lv_font_montserrat_24, "4", lv_color_white());
+    icon_text(card_icon(b, 1, lv_color_hex(0x9A6A30), false, C_CARD), &lv_font_montserrat_24, "7", lv_color_white());
+
     lv_obj_t *foot = make_wrap_text(list, &lv_font_montserrat_16, C_MUTED,
                                     "Just for fun: nothing is kept, no statistics or trophies. A game left half-played "
                                     "waits until the board is switched off.");
@@ -199,6 +206,7 @@ void games_ui_refresh(void)
     card_text(s_slide_sub, is_slide_in_progress(), "Slide the numbered tiles back in order: 3 x 3 to 5 x 5");
     card_text(s_lights_sub, is_lights_in_progress(), "A tap switches a light and its neighbours: turn them all off");
     card_text(s_five_sub, is_five_in_progress(), "Five stones in a line wins: two players, or against the board");
+    card_text(s_mancala_sub, is_mancala_in_progress(), "Sow seeds round the board, capture, fill your store");
 }
 
 /**

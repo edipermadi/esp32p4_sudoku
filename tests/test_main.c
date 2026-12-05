@@ -58,6 +58,7 @@
 #include "slide_core.h"
 #include "lights_core.h"
 #include "five_core.h"
+#include "mancala_core.h"
 
 static int s_checks, s_failed;
 
@@ -5128,6 +5129,133 @@ static void test_five(void)
 }
 
 /**
+ * @brief The seeds on a Mancala board, pits and stores.
+ * @param[in] g  the game
+ * @return how many
+ */
+static int mancala_total(const mancala_t *g)
+{
+    int k = 0;
+    for (int i = 0; i < MANCALA_CELLS; i++) {
+        k += g->pos.pit[i];
+    }
+    return k;
+}
+
+/**
+ * @brief One Mancala game between two of the board's levels.
+ * @param[in] l0  player 0's level
+ * @param[in] l1  player 1's level
+ * @param[in] first  who begins
+ * @param[in] seed  the game's seed
+ * @param[out] max_nodes  gets the most positions a move took (may be NULL)
+ * @return mancala_result() at the end, -2 if a move was refused or the seeds didn't add up
+ */
+static int mancala_match(mancala_level_t l0, mancala_level_t l1, int first, uint32_t seed, uint32_t *max_nodes)
+{
+    mancala_t g;
+    mancala_init(&g, first);
+    uint32_t most = 0;
+    while (mancala_result(&g) < 0) {
+        uint32_t nodes;
+        const int m = mancala_best_move(&g, mancala_turn(&g) ? l1 : l0, seed + g.moves * 7919u, &nodes);
+        most = nodes > most ? nodes : most;
+        if (!mancala_play(&g, m, NULL) || mancala_total(&g) != MANCALA_ALL) {
+            return -2;
+        }
+    }
+    if (max_nodes) {
+        *max_nodes = most;
+    }
+    return mancala_result(&g);
+}
+
+/**
+ * @brief Mancala (mancala_core.c): sowing (the other store skipped), another turn, a capture, the end's sweep,
+ *        Undo, the seeds always adding up; the board's player takes another turn and a capture, and each level
+ *        beats the one below.
+ */
+static void test_mancala(void)
+{
+    mancala_t g;
+    mancala_sow_t sow;
+    mancala_init(&g, 0);
+    CHECK(mancala_turn(&g) == 0 && mancala_result(&g) == -1 && mancala_total(&g) == 48 && g.pos.pit[6] == 0);
+    CHECK(!is_mancala_playable(&g, 7) && !is_mancala_playable(&g, 6) && !mancala_play(&g, 13, NULL));
+    /* pit 2's four seeds: 3, 4, 5 and the store: another turn */
+    CHECK(mancala_play(&g, 2, &sow) && sow.n == 4 && sow.path[3] == 6 && sow.again && mancala_turn(&g) == 0);
+    CHECK(g.pos.pit[2] == 0 && g.pos.pit[6] == 1 && g.pos.pit[5] == 5 && g.last == 2);
+    /* pit 5's five seeds: the store, then 7..10; the turn passes */
+    CHECK(mancala_play(&g, 5, &sow) && !sow.again && sow.path[0] == 6 && sow.path[4] == 10 && mancala_turn(&g) == 1);
+    CHECK(mancala_undo(&g) && mancala_turn(&g) == 0 && g.pos.pit[5] == 5 && mancala_undo(&g) && g.pos.pit[2] == 4);
+    CHECK(!mancala_undo(&g) && g.moves == 0);
+    /* a big pit goes round, skipping the other store */
+    mancala_init(&g, 0);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[0] = 20;
+    g.pos.pit[9] = 28;
+    CHECK(mancala_play(&g, 0, &sow) && sow.n == 20 && mancala_total(&g) == 48);
+    for (int i = 0; i < sow.n; i++) {
+        CHECK(sow.path[i] != 13);
+    }
+    CHECK(g.pos.pit[13] == 0 && g.pos.pit[0] == 1);         /* (13 pits a round: 20 seeds reach pit 0 again) */
+    /* a capture: the last seed in empty pit 3, pit 9 opposite holds 5 */
+    mancala_init(&g, 0);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[1] = 2;
+    g.pos.pit[0] = 1;
+    g.pos.pit[9] = 5;
+    g.pos.pit[11] = 3;
+    g.pos.pit[6] = 10;
+    g.pos.pit[13] = 27;
+    CHECK(mancala_total(&g) == 48 && mancala_play(&g, 1, &sow) && sow.capture == 9 && sow.captured == 6);
+    CHECK(g.pos.pit[3] == 0 && g.pos.pit[9] == 0 && g.pos.pit[6] == 16 && mancala_turn(&g) == 1 && !sow.ended);
+    /* the end: player 1's last seeds sown, its row empty: player 0's row swept into its store */
+    mancala_init(&g, 1);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[12] = 1;
+    g.pos.pit[2] = 3;
+    g.pos.pit[6] = 20;
+    g.pos.pit[13] = 24;
+    CHECK(mancala_play(&g, 12, &sow) && sow.ended && g.pos.pit[13] == 25 && g.pos.pit[6] == 23);
+    CHECK(mancala_result(&g) == 1 && !is_mancala_playable(&g, 2) && mancala_best_move(&g, MANCALA_HARD, 1, NULL) == -1);
+    /* the board's player: takes another turn at the start (pit 2), and a capture worth more than anything else */
+    for (int lv = MANCALA_MEDIUM; lv <= MANCALA_HARD; lv++) {
+        mancala_init(&g, 0);
+        const int m = mancala_best_move(&g, (mancala_level_t)lv, 5, NULL);
+        CHECK(m == 2 || m == 5 || m == 4);                /* (2 plays again; strong players often open 2 or 5) */
+        mancala_init(&g, 0);
+        memset(g.pos.pit, 0, sizeof(g.pos.pit));
+        g.pos.pit[0] = 1;
+        g.pos.pit[4] = 1;
+        g.pos.pit[11] = 12;
+        g.pos.pit[7] = 1;
+        g.pos.pit[6] = 16;
+        g.pos.pit[13] = 17;
+        CHECK(mancala_total(&g) == 48 && mancala_best_move(&g, (mancala_level_t)lv, 5, NULL) == 0);   /* takes 13 */
+    }
+    /* the levels: each beats the one below (each beginning half the games); the seeds always add up */
+    int med = 0, hard = 0, games = 0, bad = 0;
+    uint32_t most = 0;
+    for (uint32_t s = 1; s <= 10; s++) {
+        for (int first = 0; first < 2; first++) {
+            int r = mancala_match(MANCALA_MEDIUM, MANCALA_EASY, first, s, NULL);
+            med += r == 0;
+            bad += r == -2;
+            uint32_t n = 0;
+            r = mancala_match(MANCALA_HARD, MANCALA_MEDIUM, first, s, &n);
+            hard += r == 0;
+            bad += r == -2;
+            most = n > most ? n : most;
+            games++;
+        }
+    }
+    printf("      mancala: Medium beat Easy %d of %d, Hard beat Medium %d of %d, most positions a move %u\n", med,
+           games, hard, games, (unsigned)most);
+    CHECK(bad == 0 && med * 4 >= games * 3 && hard * 3 >= games * 2);
+}
+
+/**
  * @brief The 3D maze (the screen saver): each maze is perfect (every cell reached, one way between any two:
  *        as many passages as cells less one), walled all round; the exit is the dead end farthest from the
  *        start, its wall the only glowing one; the right-hand walk steps between neighbouring open cells and
@@ -5434,6 +5562,7 @@ int main(int argc, char **argv)
         {"sliding tiles", test_slide},
         {"lights out", test_lights},
         {"five in a row", test_five},
+        {"mancala", test_mancala},
     };
     sudoku_geom_init();
     int failed_tests = 0;
