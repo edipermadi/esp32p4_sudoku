@@ -22,7 +22,7 @@ python3 tools/devctl.py --port /dev/ttyACM0 --script docs/screenshots.txt
   ```
 
 - The tool then switches the port to `--baud` (921600 by default) for the transfer; a screenshot takes well under a second. It is sent run-length coded (720 × 720 RGB565, runs of up to 256 equal pixels), then compressed (zlib), as numbered base64 lines with a CRC, so log lines from the firmware can't spoil it; a garbled one is asked for again.
-- `docs/screenshots.txt` makes the pictures in the [README](../README.md) and in these docs (50 of them, about 3 minutes; `tour.png` is taken by hand): it only looks at screens (opens Easy #1 without playing it, opens New puzzle and Learn and cancels them, changes nothing) and writes `docs/screenshots/*.png`. It expects one recorded solve, for Gameplays and the replay (the Home menu always has its two pages); the board's other state (players, solves, the date) shows in the pictures as it is.
+- `docs/screenshots.txt` makes the pictures in the [README](../README.md) and in these docs (51 of them, about 3 minutes; `tour.png` is taken by hand): it only looks at screens (opens Easy #1 without playing it, opens New puzzle and Learn and cancels them, changes nothing) and writes `docs/screenshots/*.png`. It expects one recorded solve, for Gameplays and the replay (the Home menu always has its two pages); the board's other state (players, solves, the date) shows in the pictures as it is.
 - The protocol, for other tools: send a command line, wait for `OK <command>` (or `ERR ...`). `shot` answers `SHOT BEGIN 720 720`, lines `S <n> <base64>`, `SHOT END <bytes> <crc32 hex>`, then `OK shot`.
 
 The wire protocol (lines, answers, the screenshot and file formats, a minimal client) is in [devctl-protocol.md](devctl-protocol.md).

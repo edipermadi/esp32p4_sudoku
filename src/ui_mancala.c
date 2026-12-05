@@ -66,6 +66,7 @@ static int s_gen;                       /**< bumped by Undo / New game / the tab
 static mancala_t s_job;                 /**< the position it searches */
 static mancala_level_t s_job_level;     /**< at what strength */
 static int64_t s_asked_us;              /**< when it was asked (THINK_MS) */
+static volatile int s_think_ms = -1;    /**< the last search's time, ms (-1: none yet; devctl mini) */
 
 /* the screen */
 static lv_obj_t *s_board;               /**< the board (drawn by mc_draw_cb()) */
@@ -112,6 +113,7 @@ static void think_task(void *arg)
     const int pit = mancala_best_move(&s_job, s_job_level, esp_random(), &nodes);
     printf("mancala: %s move %d, %u positions, %d ms, stack left %u\n", MODE_MAP[s_job_level + 1], pit,
            (unsigned)nodes, (int)((esp_timer_get_time() - t0) / 1000), (unsigned)uxTaskGetStackHighWaterMark(NULL));
+    s_think_ms = (int)((esp_timer_get_time() - t0) / 1000);
     s_ai_pit = pit;
     s_done = true;
     s_busy = false;
@@ -596,9 +598,9 @@ bool is_mancala_in_progress(void)
 void mancala_ui_dump(games_dump_fn out)
 {
     const int r = mancala_result(&s_g);
-    out("MINI mancala mode=%s turn=%d result=%s store=%d:%d moves=%u last=%d again=%d busy=%d\n",
+    out("MINI mancala mode=%s turn=%d result=%s store=%d:%d moves=%u last=%d again=%d busy=%d think=%d\n",
         games_mode_name(s_mode), mancala_turn(&s_g) + 1, r < 0 ? "going" : r == 2 ? "draw" : r ? "2" : "1",
-        s_g.pos.pit[6], s_g.pos.pit[13], (unsigned)s_g.moves, s_g.last, s_again, is_sowing() || s_busy || boards_turn());
+        s_g.pos.pit[6], s_g.pos.pit[13], (unsigned)s_g.moves, s_g.last, s_again, is_sowing() || s_busy || boards_turn(), s_think_ms);
     char line[48];
     int k = 0;
     for (int c = 0; c < MANCALA_PITS; c++) {        /* the top row as shown: pits 12 .. 7 */

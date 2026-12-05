@@ -14,7 +14,7 @@
 #define MEDIUM_DEPTH  6                 /**< Medium's moves ahead */
 #define HARD_MAX_DEPTH 40               /**< Hard's deepest */
 #ifndef HARD_NODES
-#define HARD_NODES    400000u           /**< Hard's node budget (about a second on the board) */
+#define HARD_NODES    400000u           /**< Hard's node budget (0.5 s a move on the board on average, 0.8 s at most) */
 #endif
 
 /**

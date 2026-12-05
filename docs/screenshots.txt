@@ -459,10 +459,44 @@ shot docs/screenshots/five.png
 tap 72 36                   # Back to Games
 wait 800
 expect games
-tap 72 36                   # Back to Home
+swipe 360 600 360 200 400   # the list's end
+wait 800
+tap 537 570                 # Mancala, 2 players: twelve moves of an opening (each sown seed by seed)
+wait 800
+expect mancala
+tap Hard                    # (the tabs start a new game, player 1 first)
+wait 300
+tap 2 players
+wait 300
+tap 320 404                 # player 1: pit 3, the last seed in the store: again
+wait 2500
+tap 160 404
+wait 2500
+tap 160 288                 # player 2
+wait 2500
+tap 480 404
+wait 2500
+tap 480 288
+wait 2500
+tap 160 288
+wait 2500
+tap 400 288
+wait 2500
+tap 160 404
+wait 2500
+tap 160 288
+wait 2500
+tap 560 288
+wait 2500
+tap 240 404
+wait 2500
+tap 480 288
+wait 2500
+shot docs/screenshots/mancala.png
+tap 72 36                   # Back to Games
 wait 800
 expect games
-tap 72 36
+tap 72 36                   # Back to Home
 wait 800
 expect home2
 tap 206 260                 # Settings (opens on Network; the network's name is hidden there)

@@ -25,7 +25,7 @@ extern "C" {
  * The board's player (mancala_best_move()) searches the moves ahead (negamax with alpha-beta pruning; a move
  * that gives another turn is searched as the same player's), scoring by the stores and the seeds on each side:
  * Easy looks one move ahead and picks any move a third of the time, Medium six moves ahead, Hard deeper and
- * deeper within a node budget (about a second on the board). Plain C: no LVGL, nothing kept (the tests run it
+ * deeper within a node budget (about half a second on the board, under one). Plain C: no LVGL, nothing kept (the tests run it
  * on the computer).
  *
  * Pits are numbered counter-clockwise: 0..5 player 0's row (from its left), 6 its store, 7..12 player 1's row
