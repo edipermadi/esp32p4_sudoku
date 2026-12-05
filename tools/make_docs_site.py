@@ -8,6 +8,10 @@ Turns README.md and the Markdown under docs/ into HTML pages for GitHub Pages:
     OUT_DIR/<page>.html                 docs/<page>.md
     OUT_DIR/variants.html               docs/variants/README.md, and
     OUT_DIR/variant-<name>.html         docs/variants/<name>.md (in the order its table links them)
+    OUT_DIR/features-settings-screensaver.html  docs/savers/README.md, and
+    OUT_DIR/saver-<name>.html           docs/savers/<name>.md (in the order it links them)
+    OUT_DIR/features-games.html         docs/games/README.md, and
+    OUT_DIR/game-<name>.html            docs/games/<name>.md (in the order it links them)
     OUT_DIR/variant-<name>-step-NN.html docs/variants/<name>/step-NN.md (its walkthrough, a page per step)
     OUT_DIR/internals.html              docs/internals/README.md, and
     OUT_DIR/internals-<name>.html       docs/internals/<name>.md (likewise)
@@ -53,12 +57,12 @@ MENU = [
     ("docs/features-settings.md", "features-settings.html", "Home & settings"),
     ("docs/features-settings-network.md", "features-settings-network.html", "Settings → Network"),
     ("docs/features-settings-display.md", "features-settings-display.html", "Settings → Display"),
-    ("docs/features-settings-screensaver.md", "features-settings-screensaver.html", "Settings → Screen saver"),
+    ("docs/savers/README.md", "features-settings-screensaver.html", "Settings → Screen saver"),
     ("docs/features-settings-sound.md", "features-settings-sound.html", "Settings → Sound"),
     ("docs/features-settings-game.md", "features-settings-game.html", "Settings → Game"),
     ("docs/features-settings-data.md", "features-settings-data.html", "Settings → Data"),
     ("docs/features-system.md", "features-system.html", "Tools & system monitor"),
-    ("docs/features-games.md", "features-games.html", "Games"),
+    ("docs/games/README.md", "features-games.html", "Games"),
     ("docs/how-to-play.md", "how-to-play.html", "How to play"),
     ("docs/data.md", "data.html", "Data & storage"),
     ("docs/building.md", "building.html", "Building"),
@@ -69,7 +73,8 @@ MENU = [
     ("docs/devctl-protocol.md", "devctl-protocol.html", "devctl protocol"),
 ]
 SECTIONS = {"docs/variants/README.md": "variant-", "docs/internals/README.md": "internals-",
-            "docs/internals/db/README.md": "db-"}
+            "docs/internals/db/README.md": "db-", "docs/savers/README.md": "saver-",
+            "docs/games/README.md": "game-"}
 DOWNLOADS = ["docs/variant-examples.sdx"]
 # pages with a diagram load Mermaid (pinned), in the page's light or dark look
 MERMAID = """<script type="module">

@@ -1,0 +1,40 @@
+// The 3D maze screen saver's walker: new_maze(), decide() and maze3d_step() in saver_maze3d_core.c
+digraph maze3d {
+    graph [bgcolor="white", fontname="Helvetica", fontsize=11, nodesep=0.3, ranksep=0.35, pad=0.2];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#EEF3FB", color="#5B7DB1", margin="0.15,0.05"];
+    edge  [fontname="Helvetica", fontsize=10, color="#555555", arrowsize=0.7];
+
+    start  [shape=oval, fillcolor="#E3F2E1", color="#4A8A44", label="New maze: 20 × 20 to 30 × 30 cells,\ndug by a backtracker or Prim's method (half each)"];
+    place  [label="The walker at a random cell, facing its first\nopen passage; the exit is the dead end\nfarthest from it (a breadth-first search)"];
+    fadein [label="Fade in, a pause (0.7 s)"];
+    exit   [shape=diamond, style=filled, fillcolor="#FFF4DC", color="#C48A1A", label="At the exit's cell?"];
+    led    [shape=diamond, style=filled, fillcolor="#FFF4DC", color="#C48A1A", label="Led along the shortest way?\n(devctl's \"saver 30 exit\" only)"];
+    route  [label="The way to the route's next cell", fillcolor="#F2F2F2", color="#999999"];
+    hand   [label="Right hand on the wall: the first open way of\nright, ahead, left, back"];
+    ahead  [shape=diamond, style=filled, fillcolor="#FFF4DC", color="#C48A1A", label="Is that way ahead?"];
+    turn   [label="Turn on the spot to face it\n(1 s a quarter turn, 2 s turning back)"];
+    move   [label="Step into the next cell (0.9 s)"];
+    trail  [label="Footprints on the trail: into the cell,\nthrough the passage, out of the cell left"];
+    near   [label="Walk up to the airlock doors"];
+    doors  [label="The doors slide apart on space (2.5 s)"];
+    out    [label="Walk out through them (2.5 s)"];
+    space  [label="Float in space for 2 minutes: look round\nslowly, bob; a planet drifts into view"];
+    fade   [shape=oval, fillcolor="#E3F2E1", color="#4A8A44", label="Fade out (1.5 s)"];
+    why    [label="Why it always gets out: the maze has exactly one way\nbetween any two cells (no loops), so a hand kept on\nthe wall goes down every corridor and back, and\nreaches every cell, the exit among them", fillcolor="#F2F2F2", color="#999999"];
+
+    start -> place -> fadein -> exit;
+    exit -> near [label="yes"];
+    exit -> led [label="no"];
+    led -> route [label="yes"];
+    led -> hand [label="no"];
+    route -> ahead;
+    hand -> ahead;
+    ahead -> move [label="yes"];
+    ahead -> turn [label="no"];
+    turn -> move [label="then on\nthrough it"];
+    move -> trail;
+    trail -> exit [label="at the next cell"];
+    near -> doors -> out -> space -> fade;
+    fade -> start [label="the next maze"];
+    hand -> why [style=dotted, arrowhead=none];
+}

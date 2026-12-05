@@ -13,12 +13,12 @@ Everything the game does, by topic. Saving, the microSD card and maintenance are
 | [Home & settings](features-settings.md) | The home screen, Incognito, the BOOT button as Back, and Settings at a glance |
 | [Settings → Network](features-settings-network.md) | Wi-Fi and the clock, time zone |
 | [Settings → Display](features-settings-display.md) | Dark, night and colour-blind modes, accent colours, digit size, screen timeout, lock screen |
-| [Settings → Display → Screen saver](features-settings-screensaver.md) | The screen savers: clocks, animations in 3Blue1Brown's colours, cellular automata 2D and 3D, the 3D maze, the snake |
+| [Settings → Display → Screen saver](savers/README.md) | The screen savers: clocks, animations in 3Blue1Brown's colours, cellular automata 2D and 3D, the 3D maze, the snake |
 | [Settings → Sound](features-settings-sound.md) | Sound effects, Gibberlink (remote control by sound) |
 | [Settings → Game](features-settings-game.md) | The timer, the mistake check, the no-notes challenge, left-handed, hints, the tour |
 | [Settings → Data](features-settings-data.md) | The microSD card, USB drive, firmware update, import, export, backup, factory reset |
 | [Tools & system monitor](features-system.md) | Files, the puzzle file preview, the picture and video viewer, Sounds (ambient sounds), the system monitor |
-| [Games](features-games.md) | The mini games: Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles, Lights Out, Five in a row, Mancala |
+| [Games](games/README.md) | The mini games: Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles, Lights Out, Five in a row, Mancala |
 
 | **Home** | **Puzzles** | **Game** |
 |---|---|---|

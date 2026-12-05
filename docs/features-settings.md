@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Features](features.md) · [How to play](how-to-play.md) · [Data & storage](data.md) · [Building](building.md) · [Development](development.md) · [Remote control](devctl.md)
 
-The home screen and Settings, its tabs each on a page of their own (below); the tools (Files, Sounds, the system monitor) are in [Tools & system monitor](features-system.md), the mini games in [Games](features-games.md).
+The home screen and Settings, its tabs each on a page of their own (below); the tools (Files, Sounds, the system monitor) are in [Tools & system monitor](features-system.md), the mini games in [Games](games/README.md).
 
 ## Home screen
 

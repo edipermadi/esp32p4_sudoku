@@ -1,0 +1,37 @@
+// The snake screen saver's steps: snake_step() and next_cell() in saver_snake_core.c, timed by ui_saver_snake.c
+digraph snake {
+    graph [bgcolor="white", fontname="Helvetica", fontsize=11, nodesep=0.3, ranksep=0.35, pad=0.2];
+    node  [fontname="Helvetica", fontsize=11, shape=box, style="rounded,filled", fillcolor="#EEF3FB", color="#5B7DB1", margin="0.15,0.05"];
+    edge  [fontname="Helvetica", fontsize=10, color="#555555", arrowsize=0.7];
+
+    start  [shape=oval, fillcolor="#E3F2E1", color="#4A8A44", label="New snake: 3 cells at the start of the cycle\n(a route through all 256 cells and back),\na fruit at a random empty cell"];
+    tick   [label="Wait for the next step\n(140 ms, down to 30 ms as it grows)"];
+    cyc    [label="Next cell: the head's next cell\non the cycle"];
+    short  [shape=diamond, style=filled, fillcolor="#FFF4DC", color="#C48A1A", label="A neighbour of the head that is free,\nfurther along the cycle, not past the fruit,\nand leaves at least 3 free cells\nbefore the tail?"];
+    take   [label="Shortcut: the next cell is the\nfarthest such neighbour"];
+    eat    [shape=diamond, style=filled, fillcolor="#FFF4DC", color="#C48A1A", label="Is the fruit\nin the next cell?"];
+    tail   [label="The tail moves off its cell"];
+    head   [label="The head moves into the next cell"];
+    grow   [label="The head moves into the next cell:\none cell longer"];
+    fruit  [label="A new fruit (one of 38 emoji)\nat a random empty cell"];
+    full   [shape=diamond, style=filled, fillcolor="#FFF4DC", color="#C48A1A", label="Does the snake fill\nall 256 cells?"];
+    draw   [label="Redraw only the cells\nthe step changed"];
+    gold   [shape=oval, fillcolor="#FBF0D0", color="#C48A1A", label="Full: the snake turns gold,\ncrossed eyes and a wavy mouth, for 5 s"];
+    why    [label="Why it never traps itself: the body always lies\nalong the cycle in order, tail to head, so the cells\nahead of the head on the cycle are free up to the tail;\na shortcut only skips free cells and keeps that true", fillcolor="#F2F2F2", color="#999999"];
+
+    start -> tick -> cyc -> short;
+    short -> take [label="yes"];
+    short -> eat [label="no"];
+    take -> eat;
+    eat -> tail [label="no"];
+    tail -> head;
+    eat -> grow [label="yes"];
+    grow -> fruit;
+    head -> full;
+    fruit -> full;
+    full -> draw [label="no"];
+    draw -> tick [label="next step"];
+    full -> gold [label="yes"];
+    gold -> start;
+    short -> why [style=dotted, arrowhead=none];
+}

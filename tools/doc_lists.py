@@ -23,7 +23,7 @@ Where the lists come from:
     src/generator.h         sudoku_variant_t: the VAR_* names, to read the two tables above
 
 Checked, not written (their text is hand-made): docs/variants/README.md's table has a row per variant in order,
-docs/features-puzzles.md describes each variant under "Variants by category", and every variant has its page.
+docs/variants/README.md describes each variant under "Variants by category", and every variant has its page.
 """
 import argparse
 import os
@@ -191,11 +191,11 @@ def checks():
         miss = [p for _, p in want if p not in got]
         out.append("docs/variants/README.md: its table isn't one row per variant in order%s" % (
             " (missing: %s)" % ", ".join(miss) if miss else ""))
-    puzzles = read("docs/features-puzzles.md")
-    cat = puzzles[puzzles.index("## Variants by category"):] if "## Variants by category" in puzzles else puzzles
+    index = read("docs/variants/README.md")
+    cat = index[index.index("## Variants by category"):] if "## Variants by category" in index else ""
     for i in range(1, len(NAMES)):
-        if not re.search(r"^- \*\*\[[^]]*\]\(variants/%s\.md\)\*\*" % re.escape(page(i)), cat, re.M):
-            out.append("docs/features-puzzles.md: no entry for %s under Variants by category" % NAMES[i])
+        if not re.search(r"^- \*\*\[[^]]*\]\(%s\.md\)\*\*" % re.escape(page(i)), cat, re.M):
+            out.append("docs/variants/README.md: no entry for %s under Variants by category" % NAMES[i])
     return out
 
 
