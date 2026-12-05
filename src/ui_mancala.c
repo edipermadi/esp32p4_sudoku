@@ -7,6 +7,9 @@
 #include "ui_mancala.h"
 #include "ui_internal.h"
 #include "mancala_core.h"
+#include "avatars.h"
+#include "avatar_store.h"
+#include "avatar_search_core.h"
 #include "esp_random.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -35,7 +38,13 @@ static void refresh(void);
 #define POLL_MS  40                     /**< the board's move and the sowing looked at */
 #define THINK_MS 450                    /**< the board's move shown no sooner than this after the last */
 #define WOOD     0xC8964E               /**< the board */
-#define HOLLOW   0x9A6A30               /**< a pit and a store */
+#define HOLLOW_T 0x6A4418               /**< a pit's and a store's top (in its own shadow: concave, lit from above) */
+#define HOLLOW_B 0xB2803E               /**< ... its bottom (catching the light) */
+#define RIM_DARK 0x8E6230               /**< the wood's edge over a hollow (shadow) */
+#define RIM_LIT  0xE6BD7C               /**< ... under it (the lip, lit) */
+#define TEAM_1   0x2F7BD9               /**< player 1's colour (blue): its row's and its store's counts */
+#define TEAM_2   0xD9433A               /**< player 2's (red) */
+#define FACE_PX  30                     /**< a row's emoji, px (the set's are AVATAR_SIZE) */
 
 /** the opponent tabs: mode 0 is two players, 1..3 the board at MANCALA_EASY..MANCALA_HARD */
 static const char *const MODE_MAP[] = {"2 players", "Easy", "Medium", "Hard", ""};
@@ -73,6 +82,10 @@ static lv_obj_t *s_board;               /**< the board (drawn by mc_draw_cb()) *
 static lv_obj_t *s_status;              /**< "Your turn", "The board wins 30 - 18" ... */
 static lv_obj_t *s_undo;                /**< Undo */
 static lv_obj_t *s_tabs;                /**< the opponent tabs */
+static lv_obj_t *s_row[2];              /**< each player's row's name (player 1's under the board), emoji and text */
+static lv_obj_t *s_row_face[2];         /**< ... its emoji */
+static lv_obj_t *s_row_text[2];         /**< ... its text */
+static int s_face[2] = {-1, -1};        /**< each player's emoji (an avatar; the board's the robot), -1: none */
 static lv_timer_t *s_timer;             /**< poll(), while the page is shown */
 
 /**
@@ -150,6 +163,52 @@ static void show_now(void)
 }
 
 /**
+ * @brief An avatar found by its name (avatar_words(): the name, then ':').
+ * @param[in] name  "robot"
+ * @return the avatar, -1 if none is called that
+ */
+static int avatar_named(const char *name)
+{
+    const size_t n = strlen(name);
+    for (int i = 0; i < AVATAR_WORD_COUNT; i++) {
+        const char *w = avatar_words(i);
+        if (!strncmp(w, name, n) && (w[n] == ':' || !w[n])) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+/**
+ * @brief A face at random: an avatar of the first group (Smileys & Emotion) with "face" in its name.
+ * @param[in] not  an avatar not to pick (the other player's), -1: any
+ * @return the avatar
+ */
+static int random_face(int not)
+{
+    const int end = avatar_group_first(1);
+    int pick = 0, seen = 0;
+    for (int i = 0; i < end; i++) {
+        const char *w = avatar_words(i), *colon = strchr(w, ':');
+        const char *f = strstr(w, "face");
+        if (i != not && f && (!colon || f < colon) && esp_random() % (uint32_t)++seen == 0) {
+            pick = i;                           /* (one of them, each as likely: reservoir sampling) */
+        }
+    }
+    return pick;
+}
+
+/**
+ * @brief Each player's emoji for this game: against the board a face for you and the robot for it, between two
+ *        players a face each (two different ones).
+ */
+static void pick_faces(void)
+{
+    s_face[0] = random_face(-1);
+    s_face[1] = vs_board() ? avatar_named("robot") : random_face(s_face[0]);
+}
+
+/**
  * @brief A new game, the other player beginning (player 1 the first time).
  */
 static void new_game(void)
@@ -157,6 +216,7 @@ static void new_game(void)
     s_first = s_started ? s_first ^ 1 : 0;
     s_started = true;
     mancala_init(&s_g, s_first);
+    pick_faces();
     s_again = false;
     s_gen++;
     s_done = false;
@@ -303,9 +363,25 @@ static void mc_draw_cb(lv_event_t *e)
         y += co.y1;
         const bool store = pit == 6 || pit == 13;
         const int hw = store ? STORE_W / 2 : PIT_R, hh = store ? BOARD_H / 2 - 12 : PIT_R;
+        /* a hollow, lit from above: the wood's edge dark over it and lit under it (the lip), and inside the top
+           in shadow, the bottom in the light */
         lv_draw_rect_dsc_init(&d);
         d.radius = store ? STORE_W / 2 : LV_RADIUS_CIRCLE;
-        d.bg_color = lv_color_hex(HOLLOW);
+        d.bg_color = lv_color_hex(RIM_DARK);
+        const lv_area_t up = {x - hw - 2, y - hh - 3, x + hw + 2, y + hh};
+        lv_draw_rect(layer, &d, &up);
+        d.bg_color = lv_color_hex(RIM_LIT);
+        const lv_area_t down = {x - hw - 2, y - hh, x + hw + 2, y + hh + 3};
+        lv_draw_rect(layer, &d, &down);
+        d.bg_color = lv_color_hex(HOLLOW_T);
+        d.bg_grad.dir = LV_GRAD_DIR_VER;
+        d.bg_grad.stops_count = 2;
+        d.bg_grad.stops[0].color = lv_color_hex(HOLLOW_T);
+        d.bg_grad.stops[0].opa = LV_OPA_COVER;
+        d.bg_grad.stops[0].frac = 0;
+        d.bg_grad.stops[1].color = lv_color_hex(HOLLOW_B);
+        d.bg_grad.stops[1].opa = LV_OPA_COVER;
+        d.bg_grad.stops[1].frac = 255;
         d.border_width = pit == s_hot ? 4 : 0;
         d.border_color = C_ACCENT;
         const lv_area_t a = {x - hw, y - hh, x + hw, y + hh};
@@ -331,13 +407,17 @@ static void mc_draw_cb(lv_event_t *e)
             const lv_area_t s = {sx - SEED_R, sy - SEED_R, sx + SEED_R, sy + SEED_R};
             lv_draw_rect(layer, &d, &s);
         }
+        /* the count on a pill of its player's colour: blue player 1 (the bottom row, the right store), red player 2 */
         char t[8];
         snprintf(t, sizeof(t), "%d", n);
-        if (store) {
-            draw_text(layer, t, x, y - hh + 22, &lv_font_montserrat_28, lv_color_white());
-        } else {
-            draw_text(layer, t, x, pit < 6 ? y + PIT_R + 20 : y - PIT_R - 20, &lv_font_montserrat_22, lv_color_white());
-        }
+        const int ty = store ? y - hh + 24 : pit < 6 ? y + PIT_R + 20 : y - PIT_R - 20;
+        const int pw = store ? 30 : 22, ph = store ? 19 : 15;
+        lv_draw_rect_dsc_init(&d);
+        d.radius = LV_RADIUS_CIRCLE;
+        d.bg_color = lv_color_hex(pit < 7 ? TEAM_1 : TEAM_2);
+        const lv_area_t pill = {x - pw, ty - ph, x + pw, ty + ph};
+        lv_draw_rect(layer, &d, &pill);
+        draw_text(layer, t, x, ty, store ? &lv_font_montserrat_28 : &lv_font_montserrat_22, lv_color_white());
     }
 }
 
@@ -387,6 +467,20 @@ static void refresh(void)
         snprintf(text, sizeof(text), "Player %d wins, %d - %d!", r + 1, r ? b : a, r ? a : b);
     }
     lv_label_set_text(s_status, text);
+    for (int who = 0; who < 2; who++) {         /* the rows' names: the player to move's bright */
+        const char *name = vs_board() ? (who ? "The board" : "You") : who ? "Player 2" : "Player 1";
+        snprintf(text, sizeof(text), "%s  -  store on the %s", name, who ? "left" : "right");
+        lv_label_set_text(s_row_text[who], text);
+        const bool on = r < 0 && mancala_turn(&s_g) == who;
+        lv_obj_set_style_text_color(s_row_text[who], on ? C_TEXT : C_MUTED, 0);
+        lv_obj_set_style_opa(s_row[who], on || r >= 0 ? LV_OPA_COVER : LV_OPA_60, 0);
+        if (is_avatars_ready() && s_face[who] >= 0) {
+            lv_image_set_src(s_row_face[who], avatar_image(s_face[who]));
+            lv_obj_remove_flag(s_row_face[who], LV_OBJ_FLAG_HIDDEN);
+        } else {
+            lv_obj_add_flag(s_row_face[who], LV_OBJ_FLAG_HIDDEN);   /* (the emoji not in the flash) */
+        }
+    }
     lv_obj_set_state(s_undo, LV_STATE_DISABLED, !can_undo() || is_sowing());
 }
 
@@ -500,18 +594,29 @@ static void mc_mode_cb(lv_event_t *e)
 }
 
 /**
- * @brief A row's name under or over it.
+ * @brief A player's row's name, over or under it: its emoji and its text, centred (refresh() fills them in).
  * @param[in] scr  the screen
+ * @param[in] who  0: player 1 (under the board), 1: player 2 (over it)
  * @param[in] y  its middle
- * @return the label
  */
-static lv_obj_t *row_label(lv_obj_t *scr, int y)
+static void row_label(lv_obj_t *scr, int who, int y)
 {
-    lv_obj_t *l = make_label(scr, &lv_font_montserrat_18, C_MUTED);
-    lv_obj_set_width(l, SCR_W);
-    lv_obj_set_style_text_align(l, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(l, 0, y - 11);
-    return l;
+    lv_obj_t *row = lv_obj_create(scr);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_size(row, SCR_W, FACE_PX + 4);
+    lv_obj_set_pos(row, 0, y - (FACE_PX + 4) / 2);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(row, 10, 0);
+    lv_obj_remove_flag(row, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *im = lv_image_create(row);
+    lv_image_set_scale(im, 256 * FACE_PX / AVATAR_SIZE);
+    lv_obj_set_size(im, FACE_PX, FACE_PX);
+    lv_image_set_inner_align(im, LV_IMAGE_ALIGN_CENTER);
+    lv_obj_add_flag(im, LV_OBJ_FLAG_HIDDEN);
+    s_row[who] = row;
+    s_row_face[who] = im;
+    s_row_text[who] = make_label(row, &lv_font_montserrat_18, C_MUTED);
 }
 
 /* (documented in ui_mancala.h) */
@@ -523,6 +628,9 @@ void mancala_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb)
     }
     if (!s_started) {
         new_game();
+    }
+    if (s_face[0] < 0) {
+        pick_faces();
     }
     if (is_sowing()) {
         show_now();
@@ -546,8 +654,8 @@ void mancala_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb)
     lv_obj_set_style_text_align(s_status, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_pos(s_status, 0, 128);
 
-    lv_label_set_text(row_label(scr, BOARD_Y - 20), "Player 2's row  -  store on the left");
-    lv_label_set_text(row_label(scr, BOARD_Y + BOARD_H + 22), "Player 1's row  -  store on the right");
+    row_label(scr, 1, BOARD_Y - 19);
+    row_label(scr, 0, BOARD_Y + BOARD_H + 22);
 
     s_board = lv_obj_create(scr);
     lv_obj_remove_style_all(s_board);
