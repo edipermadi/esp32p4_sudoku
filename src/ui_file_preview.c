@@ -99,7 +99,8 @@ static void pv_draw_cb(lv_event_t *e)
         }
     }
     /* Killer cages: a dashed line just inside each cage edge, the sum in its first cell */
-    if (s_pv_var == VAR_KILLER || s_pv_var == VAR_SUMLESS || s_pv_var == VAR_PRODUCT || s_pv_var == VAR_CALC) {
+    if (s_pv_var == VAR_KILLER || s_pv_var == VAR_SUMLESS || s_pv_var == VAR_PRODUCT || s_pv_var == VAR_CALC ||
+            s_pv_var == VAR_DOUBLER) {
         lv_draw_line_dsc_t d;
         lv_draw_line_dsc_init(&d);
         d.color = C_ACCENT;

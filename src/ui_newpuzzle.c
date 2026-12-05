@@ -121,6 +121,7 @@ static const uint16_t GEN_EXPECT_MS[VAR_COUNT][GEN_LEVELS] = {
     {22, 63, 452, 5429},   /* Ratio Dots (2026-12-04) */
     {94, 311, 384, 417},   /* Percent Sudoku (2026-12-04) */
     {16, 1766, 3767, 2966}, /* Clockface (2026-12-04) */
+    {624, 2450, 3825, 2223}, /* Doublers (2026-12-05) */
 };
 static lv_timer_t *gen_timer;           /**< the progress bar's poll while a puzzle is made (NULL: none) */
 static volatile bool gen_done;          /**< the generator is done */
@@ -198,7 +199,7 @@ static void gen_poll_cb(lv_timer_t *t)
     uint16_t id;
     const uint8_t *regions = is_jigsaw_variant(gen_var_req) ? gen_board->region : NULL;
     const char *cages = gen_var_req == VAR_KILLER || gen_var_req == VAR_SUMLESS || gen_var_req == VAR_PRODUCT ||
-                        gen_var_req == VAR_CALC ||
+                        gen_var_req == VAR_CALC || gen_var_req == VAR_DOUBLER ||
                         gen_var_req == VAR_REGIONS || gen_var_req == VAR_QUAD || gen_var_req == VAR_LK ||
                         gen_var_req == VAR_MATHRAX || gen_var_req == VAR_CLONE || gen_var_req == VAR_DIFF ||
                         gen_var_req == VAR_PRODDOT || gen_var_req == VAR_RATIO ? gen_cages : NULL;

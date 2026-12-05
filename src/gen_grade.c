@@ -295,6 +295,201 @@ bool gen_cage_logic(logic_t *L)
     return false;
 }
 
+/** @brief Doublers: a cage being tried every way (dbl_ways()) */
+typedef struct {
+    const logic_t *L;                   /**< the techniques' state */
+    int n;                              /**< the cage's cells */
+    int cells[9];                       /**< which */
+    uint32_t ubits[9];                  /**< each one's row, column and box (a bit each: 0..26) */
+    uint16_t taken;                     /**< the digits doublers outside the cage hold */
+    uint8_t pick[9];                    /**< the way being tried: each cell's digit */
+    uint8_t twice[9];                   /**< and whether it's a doubler */
+    uint16_t fit[9];                    /**< gets, per cell, the digits some way gives it */
+    uint8_t how[9];                     /**< gets, per cell, bit 0: some way leaves it plain; bit 1: some way doubles it */
+} dbl_ways_t;
+
+/**
+ * @brief Doublers: tries every way to fill the rest of a cage (from cell at) that adds up to what's left, notes each
+ * @param[in,out] w  the cage
+ * @param[in] at  the next cell
+ * @param[in] left  what's left of its sum
+ * @param[in] used  the digits taken in it
+ * @param[in] units  the rows, columns and boxes its doublers so far are in
+ * @param[in] ddig  their digits
+ */
+static void dbl_ways(dbl_ways_t *w, int at, int left, uint16_t used, uint32_t units, uint16_t ddig)
+{
+    const int rest = w->n - at;
+    if (left < rest * (rest + 1) / 2 || left > rest * (19 - rest)) {
+        return;                                     /* (the rest can't make it: smallest digits once, biggest twice) */
+    }
+    if (at == w->n) {
+        for (int i = 0; i < w->n; i++) {
+            w->fit[i] |= (uint16_t)(1u << w->pick[i]);
+            w->how[i] |= (uint8_t)(1u << w->twice[i]);
+        }
+        return;
+    }
+    const logic_t *L = w->L;
+    const int c = w->cells[at];
+    const uint16_t digits = L->v[c] ? (uint16_t)(1u << L->v[c]) : (uint16_t)(L->cand[c] & ~used);
+    for (int d = 1; d <= 9; d++) {
+        if (!(digits >> d & 1) || (used >> d & 1)) {
+            continue;
+        }
+        w->pick[at] = (uint8_t)d;
+        if (L->dbl[c] != LDBL_YES) {
+            w->twice[at] = 0;
+            dbl_ways(w, at + 1, left - d, (uint16_t)(used | 1u << d), units, ddig);
+        }
+        if (L->dbl[c] != LDBL_NO && !(units & w->ubits[at]) && !((ddig | w->taken) >> d & 1)) {
+            w->twice[at] = 1;
+            dbl_ways(w, at + 1, left - 2 * d, (uint16_t)(used | 1u << d), units | w->ubits[at],
+                     (uint16_t)(ddig | 1u << d));
+        }
+    }
+}
+
+/**
+ * @brief Doublers: notes what's known of a cell (a doubler or not)
+ * @param[in,out] L  the techniques' state
+ * @param[in] c  the cell
+ * @param[in] state  LDBL_YES or LDBL_NO
+ */
+static void dbl_know(logic_t *L, int c, int state)
+{
+    if (L->dbl[c] != LDBL_OPEN && L->dbl[c] != state) {
+        L->broken = true;
+    }
+    L->dbl[c] = (uint8_t)state;
+}
+
+/* (documented in gen_internal.h) */
+bool gen_dbl_logic(logic_t *L)
+{
+    const sudoku_geom_t *G = L->G;
+    if (!G->doublers) {
+        return false;
+    }
+    uint16_t ddig = 0;                              /* the doublers' digits, where known */
+    for (int c = 0; c < 81; c++) {
+        if (L->dbl[c] == LDBL_YES && L->v[c]) {
+            ddig |= (uint16_t)(1u << L->v[c]);
+        }
+    }
+    for (int c = 0; c < 81; c++) {                  /* a doubler: no other in its units; no other with its digit */
+        if (L->dbl[c] == LDBL_YES) {
+            for (int j = 0; j < 3; j++) {
+                const int u = G->cu[c][j];
+                for (int k = 0; k < 9; k++) {
+                    const int o = G->unit[u][k];
+                    if (o != c && L->dbl[o] != LDBL_NO) {
+                        dbl_know(L, o, LDBL_NO);
+                        return true;
+                    }
+                }
+            }
+            if (!L->v[c] && (L->cand[c] & ddig)) {
+                eliminate(L, c, (uint16_t)(L->cand[c] & ddig));
+                return true;
+            }
+        } else if (L->dbl[c] == LDBL_OPEN && L->v[c] && (ddig >> L->v[c] & 1)) {
+            dbl_know(L, c, LDBL_NO);
+            return true;
+        }
+    }
+    for (int u = 0; u < 27; u++) {                  /* a row, column or box with one cell left that can be its doubler */
+        int open = 0, at = -1;
+        bool has = false;
+        for (int k = 0; k < 9; k++) {
+            const int o = G->unit[u][k];
+            has |= L->dbl[o] == LDBL_YES;
+            if (L->dbl[o] == LDBL_OPEN) {
+                open++;
+                at = o;
+            }
+        }
+        if (has) {
+            continue;
+        }
+        if (!open) {
+            L->broken = true;
+            return true;
+        }
+        if (open == 1) {
+            dbl_know(L, at, LDBL_YES);
+            return true;
+        }
+    }
+    for (int k = 0; k < G->ncages; k++) {           /* each cage, every way */
+        static dbl_ways_t w;
+        memset(&w, 0, sizeof(w));
+        w.L = L;
+        w.n = G->cage_n[k];
+        bool open = false;
+        for (int i = 0; i < w.n; i++) {
+            const int c = G->cage_cell[k][i];
+            w.cells[i] = c;
+            w.ubits[i] = (1u << G->cu[c][0]) | (1u << G->cu[c][1]) | (1u << G->cu[c][2]);
+            open |= !L->v[c] || L->dbl[c] == LDBL_OPEN;
+        }
+        if (!open) {
+            continue;
+        }
+        for (int c = 0; c < 81; c++) {
+            if (L->dbl[c] == LDBL_YES && L->v[c] && G->cage_of[c] != k) {
+                w.taken |= (uint16_t)(1u << L->v[c]);
+            }
+        }
+        dbl_ways(&w, 0, G->cage_sum[k], 0, 0, 0);
+        for (int i = 0; i < w.n; i++) {             /* first its doublers (or cells that can't be one) */
+            const int c = w.cells[i];
+            if (L->dbl[c] != LDBL_OPEN || w.how[i] == 3) {
+                continue;
+            }
+            if (!w.how[i]) {
+                L->broken = true;                   /* (no way at all) */
+                return true;
+            }
+            dbl_know(L, c, w.how[i] == 2 ? LDBL_YES : LDBL_NO);
+            return true;
+        }
+        uint16_t allowed = 0;                       /* then its digits */
+        bool changed = false;
+        for (int i = 0; i < w.n; i++) {
+            allowed |= L->v[w.cells[i]] ? 0 : w.fit[i];    /* (what its empty cells can be) */
+            changed |= eliminate(L, w.cells[i], (uint16_t)(L->cand[w.cells[i]] & ~w.fit[i]));
+        }
+        if (changed) {
+            int known[9], nk = 0;                   /* (the hint names the cage's doublers known so far) */
+            for (int i = 0; i < w.n; i++) {
+                if (L->dbl[w.cells[i]] == LDBL_YES) {
+                    known[nk++] = w.cells[i];
+                }
+            }
+            trace_cells(TECH_CAGE, k, -1, -1, allowed, 0, known, nk);
+            return true;
+        }
+    }
+    return false;
+}
+
+/* (documented in gen_internal.h) */
+void gen_dbl_known(logic_t *L)
+{
+    static logic_t keep;                            /* (off the caller's stack: it's big) */
+    for (int i = 0; i < 400 && !L->broken; i++) {
+        keep = *L;
+        if (!gen_dbl_logic(L)) {
+            return;
+        }
+        if (memcmp(keep.cand, L->cand, sizeof(L->cand)) || memcmp(keep.v, L->v, sizeof(L->v))) {
+            *L = keep;                              /* (a digit's step: not this one's) */
+            return;
+        }
+    }
+}
+
 /* (documented in gen_internal.h) */
 bool gen_159_logic(logic_t *L)
 {
@@ -1591,8 +1786,8 @@ int gen_technique_tier(const sudoku_geom_t *G, const uint8_t givens[81])
         if (gen_singles(&L)) {
             continue;
         }
-        if (G->ncages && gen_cage_logic(&L)) {
-            continue;    /* Killer: cage sums count as the simple step */
+        if (G->doublers ? gen_dbl_logic(&L) : G->ncages && gen_cage_logic(&L)) {
+            continue;    /* Killer: cage sums count as the simple step (Doublers: and where its doublers are) */
         }
         if (G->consec_on && gen_consec_logic(&L)) {
             continue;    /* Consecutive: so do the bars */
@@ -1698,6 +1893,9 @@ int gen_easy_min_clues(const sudoku_geom_t *G)
     }
     if (G->idx159) {
         return 30;
+    }
+    if (G->doublers) {
+        return 10;    /* (Doublers: the hidden doublers make its sums say less than Killer's) */
     }
     if (G->ncages) {
         return 8;

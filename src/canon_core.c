@@ -138,6 +138,7 @@ uint8_t canon_symmetries(int variant)
     case VAR_REGIONS:
     case VAR_PRODUCT:
     case VAR_CALC:
+    case VAR_DOUBLER:
     case VAR_KROPKI:                    /* (its dots turned too) */
     case VAR_XV:                        /* (its marks turned too) */
         return 0xFF;
@@ -216,7 +217,7 @@ bool is_canon_layout(int variant)
     return is_jigsaw_variant(variant) || variant == VAR_KILLER || variant == VAR_SUMLESS || variant == VAR_REGIONS ||
            variant == VAR_PRODUCT || variant == VAR_CALC || is_mark_variant(variant) || is_line_variant(variant) || is_clue_variant(variant) ||
            variant == VAR_QUAD || variant == VAR_MATHRAX || variant == VAR_CLONE || variant == VAR_S9 ||
-           variant == VAR_BATTEN || variant == VAR_CLOCK;
+           variant == VAR_BATTEN || variant == VAR_CLOCK || variant == VAR_DOUBLER;
 }
 
 /**
@@ -623,7 +624,8 @@ uint64_t canon_hash_geom(const sudoku_geom_t *G, const uint8_t givens[81])
         return hash_copy(variant, best, sizeof(best));
     }
     const bool prod = variant == VAR_PRODUCT, calc = variant == VAR_CALC;
-    const bool killer = variant == VAR_KILLER || prod || calc;   /* (sums, products: their digits as they are) */
+    const bool killer = variant == VAR_KILLER || variant == VAR_DOUBLER || prod || calc;   /* (sums, products: their digits
+                                                                                         * as they are) */
     const bool cages = !is_jigsaw_variant(variant);   /* Killer, Sumless, Product, Extra Regions: cages (CAGE_NONE: none) */
     const int n = G->n;                             /* (Jigsaw 7x7: turned as a 7x7, its cells at the top left) */
     /* a copy: the givens (renumbered in reading order; Killer's and Product Killer's as they are), each cell's region

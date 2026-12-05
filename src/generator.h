@@ -220,6 +220,9 @@
  *   VAR_CLOCK    Clockface: Classic rules, and a circle where four cells meet: going clockwise round
  *                it, a white circle's digits increase (from the smallest), a black circle's decrease
  *                (no circle: nothing said)
+ *   VAR_DOUBLER  Doublers: Killer cages, and in each row, column and box one cell is a doubler: its digit counts
+ *                twice in its cage's sum; the nine doublers hold different digits; none is marked (finding them is
+ *                the puzzle)
  *
  * The functions take the board's geometry (sudoku_geom_t): sudoku_geom()
  * for the fixed variants, sudoku_geom_jigsaw() for a Jigsaw region map,
@@ -371,6 +374,7 @@ typedef enum {
     VAR_RATIO,                          /**< Ratio Dots */
     VAR_PERCENT,                        /**< Percent Sudoku */
     VAR_CLOCK,                          /**< Clockface */
+    VAR_DOUBLER,                        /**< Doublers */
     VAR_COUNT                           /**< how many */
 } sudoku_variant_t;
 
@@ -392,7 +396,7 @@ typedef enum {
  *         "Jigsaw 6x6", "Jigsaw 8x8", "Weak Palindrome", "Calcudoku Killer", "Jigsaw 5x5", "Prime Sudoku",
  *         "Count Circles", "Kropki Lines", "Difference Dots", "High-Low", "Toroidal Sudoku",
  *         "Local Min/Max", "Miracle", "Same Difference Lines", "Product Dots", "Anti-XV", "Jigsaw X",
- *         "Ratio Dots", "Percent Sudoku", "Clockface"
+ *         "Ratio Dots", "Percent Sudoku", "Clockface", "Doublers"
  */
 const char *variant_name(int variant);
 
@@ -597,6 +601,8 @@ typedef struct {
     uint8_t bf_clue[18];                /**< per row (0..8) and column (9..17): its sum + 1 (a sum can be 0), 0: no clue */
     bool percent;                       /**< Percent Sudoku: the anti-diagonal and windows 0 and 3 are units */
     bool clockface;                     /**< Clockface: the circles are rules (no circle: nothing said) */
+    bool doublers;                      /**< Doublers: one cell per row, column and box (nine different digits) counts
+                                         *   twice in its cage's sum (cage_sum); which ones isn't given */
     uint8_t clk[81];                    /**< Clockface: a circle at the cell's bottom-right corner (its 2x2 block with the
                                          *   cells right, below and down-right): CLOCK_NONE, CLOCK_CW (white: the digits
                                          *   increase clockwise) or CLOCK_CCW (black: anticlockwise); rows and columns
@@ -798,6 +804,14 @@ static inline bool is_calc_pair(int op, int val, int a, int b)
  * @return false if the text isn't one
  */
 bool sudoku_geom_killer_text(const char *text, sudoku_geom_t *out);
+/**
+ * @brief A Doublers board from its cages as text: "sum:cell,cell,...;..." (as sudoku_geom_killer_text(), each sum
+ * counting the cage's doublers twice, up to 90; every cell caged: they add up to 450). sudoku_cages_text() writes it.
+ * @param[in] text  the cages
+ * @param[out] out  gets the board
+ * @return false if the text isn't one
+ */
+bool sudoku_geom_doubler_text(const char *text, sudoku_geom_t *out);
 /**
  * @brief A Product Killer board from its cages as text: "product:cell,cell,...;..." (as
  * sudoku_geom_killer_text(), each number the product of the cage's digits, up to 60480).
@@ -1765,6 +1779,15 @@ enum {
 int sudoku_fits_why(const sudoku_geom_t *g, const uint8_t vals[81], int cell, int d);
 
 /**
+ * @brief Doublers: where a solved board's doublers are (one per row, column and box, nine different digits, that make
+ *        every cage's sum).
+ * @param[in] g  the board (a Doublers one)
+ * @param[in] solution  its digits, all 81
+ * @param[out] dbl  gets 1 at each doubler, 0 elsewhere
+ * @return false if no doublers make the sums (or it isn't a Doublers board)
+ */
+bool sudoku_doublers(const sudoku_geom_t *g, const uint8_t solution[81], uint8_t dbl[81]);
+/**
  * @brief Solves `cells` (81, row-major, 0 = empty) into `out`. False if the givens
  * break a rule or there is no solution. Milliseconds on the ESP32-P4. (UI task.)
  * @param[in] g  the board
@@ -1871,7 +1894,7 @@ typedef struct {
     int cell1;               /**< pairs: the first cell; XY-Wing: a pincer's digits (bit mask) */
     int cell2;               /**< pairs: the second cell; XY-Wing: the other pincer's digits */
     /** triple, X-Wing, Swordfish, XY-Wing: the cells that make it (XY-Wing: the
-     *  pivot first, then the two pincers) */
+     *  pivot first, then the two pincers); cage on a Doublers board: its doublers known so far */
     int ncells;
     uint8_t cells[9];        /**< those cells */
 } sudoku_tech_t;

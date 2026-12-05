@@ -112,7 +112,15 @@ typedef struct {
     uint16_t cand[81];                  /**< each empty cell's candidates (bit d = d) */
     int empty;                          /**< the empty cells */
     bool broken;                        /**< a cell has no candidate left (no solution this way) */
+    uint8_t dbl[81];                    /**< Doublers: what's known of each cell, LDBL_* */
 } logic_t;
+
+/** @name Doublers: what the techniques know of a cell (logic_t.dbl)
+ *  @{ */
+#define LDBL_OPEN 0                     /**< not known yet */
+#define LDBL_YES  1                     /**< its units' doubler */
+#define LDBL_NO   2                     /**< not a doubler */
+/** @} */
 
 /** @name gen_solver.c
  *  @{ */
@@ -394,6 +402,22 @@ bool gen_batten_logic(logic_t *L);
  */
 bool gen_clock_logic(logic_t *L);
 /**
+ * @brief A technique: Doublers. Its rows, columns and boxes: a doubler found rules out the rest of its units (and the
+ *        other cells with its digit); a unit with one cell left that can be its doubler gets it there. Its cages:
+ *        every way to fill one (different digits, each cell once or twice, at most one doubler per row, column and
+ *        box, the doublers' digits all different) that makes its sum: a digit, or a doubler (or a plain cell), no way
+ *        has is ruled out. Used instead of gen_cage_logic() on a Doublers board.
+ * @param[in,out] L  the techniques' state
+ * @return true if it found something (a candidate gone, or a cell known to be a doubler or not)
+ */
+bool gen_dbl_logic(logic_t *L);
+/**
+ * @brief Doublers: gen_dbl_logic()'s steps for as long as they only find doublers (or cells that aren't), no digit;
+ *        the hints take those as known before looking for the next digit.
+ * @param[in,out] L  the techniques' state
+ */
+void gen_dbl_known(logic_t *L);
+/**
  * @brief A technique: Count Circles: per digit, the circles holding it and those that still can. With all its
  *        circles there, no other empty circle is it; a digit not yet in circles with too few circles left that can
  *        hold it, or no room left beside the digits that are, isn't in any; one in circles with exactly enough
@@ -497,6 +521,16 @@ bool gen_fish(logic_t *L, int size);
  *         (or only some sums are 0)
  */
 bool gen_geom_killer(const uint8_t cage_of[81], const uint8_t *sums, int ncages, sudoku_geom_t *out);
+/**
+ * @brief Builds a Doublers board: Killer cages whose sums count each row's, column's and box's doubler twice.
+ * @param[in] cage_of  each cell's cage (0..ncages-1, CAGE_NONE: none)
+ * @param[in] sums  each cage's sum, doublers counted twice
+ * @param[in] ncages  the cages
+ * @param[out] out  gets the board
+ * @return false if a cage is empty, has more than 9 cells or a sum it can't make, or (every cell caged) the sums
+ *         don't add up to 450
+ */
+bool gen_geom_doubler(const uint8_t cage_of[81], const uint8_t *sums, int ncages, sudoku_geom_t *out);
 /**
  * @brief Builds a Product Killer board: a classic board plus cages, each with the product of its digits.
  * @param[in] cage_of  the cage of each cell (CAGE_NONE: none)
@@ -810,6 +844,17 @@ bool gen_killer_cages(const uint8_t full[81], int max_size, uint32_t *rng, sudok
  * @return false: fewer than 4 cages left
  */
 bool gen_sumless_cages(const uint8_t full[81], uint32_t *rng, sudoku_geom_t *out);
+/**
+ * @brief Doublers: nine doublers picked at random over the full grid (one per row, column and box, nine different
+ *        digits), then cages drawn as for Killer, each summing its digits with its doublers' twice
+ * @param[in] full  the solution
+ * @param[in] max_size  the cage size aimed at, as gen_killer_cages()
+ * @param[in,out] rng  the random state
+ * @param[out] dbl  gets 1 at each doubler
+ * @param[out] out  gets the board
+ * @return false: no cages
+ */
+bool gen_doubler_cages(const uint8_t full[81], int max_size, uint32_t *rng, uint8_t dbl[81], sudoku_geom_t *out);
 /**
  * @brief Product Killer: cages drawn over the full grid as for Killer, each with the product of its digits
  * @param[in] full  the solution

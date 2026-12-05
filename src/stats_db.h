@@ -202,6 +202,7 @@ typedef enum {
     KIND_RATIO,                          /**< Ratio Dots */
     KIND_PERCENT,                        /**< Percent Sudoku */
     KIND_CLOCK,                          /**< Clockface */
+    KIND_DOUBLER,                        /**< Doublers */
     KIND_COUNT                           /**< how many kinds */
 } stats_kind_t;
 /**

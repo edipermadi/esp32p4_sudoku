@@ -33,6 +33,8 @@ static const uint8_t PIC_BETWEEN[] = {0, 1, 2, 3, 0xFF};    /**< (3) 6 5 (8) */
 static const uint8_t PIC_GROUPS[] = {0, 1, 2, 3, 4, 0xFF};  /**< Entropic 2 9 4 1 8; Modular 1 5 3 7 2; Parity 3 8 1 6 7 */
 static const uint8_t PIC_SLOW[] = {0, 1, 6, 7, 0xFF};       /**< 2 4, then 4 again across the boxes' corner, 7 */
 static const uint8_t PIC_CAGES[] = {11, 0, 1, 0xFE, 8, 2, 3, 6, 0xFE, 0xFF};   /**< 9 + 2 = 11, and an empty 8 */
+static const uint8_t PIC_DOUBLER[] = {24, 0, 1, 2, 0xFE, 8, 3, 7, 0xFE, 0xFF};   /**< 9 + 9 + 2 + 4 = 24 (the 9 a
+                                                                                 *   doubler), and an empty 8 */
 static const uint8_t PIC_SUMLESS[] = {0, 1, 2, 5, 0xFE, 0xFF};   /**< a cage over the box border, no sum */
 static const uint8_t PIC_PILL[] = {0, 1, 2, 3, 4, 0xFF};    /**< (1 2) 3 4 5: 12 = 3 + 4 + 5 */
 static const uint8_t PIC_AVG[] = {0, 1, 2, 3, 0xFF};       /**< (5) 3 8 4: 3 + 8 + 4 = 3 x 5 */
@@ -170,6 +172,7 @@ static const rules_pic_t RULES_PIC[VAR_COUNT] = {
     [VAR_TEN] = {3, 2, 0, 0, "371" "945", NULL, NULL, NULL, NULL, NULL, PIC_TEN, NULL, -1, 0, NULL, NULL, LINE_TEN},
     [VAR_159] = {9, 1, 0, 0, "321465798", "100010001", NULL, NULL, NULL, NULL, NULL, NULL, -1},
     [VAR_PRODUCT] = {4, 2, 0, 0, "34.." "....", NULL, NULL, NULL, NULL, NULL, NULL, PIC_PROD, -1},
+    [VAR_DOUBLER] = {.w = 4, .h = 2, .digits = "924." "....", .tint = "1000" "0000", .cages = PIC_DOUBLER, .left_clue = -1},
     [VAR_CALC] = {.w = 4, .h = 2, .digits = "3482" "6159", .cages = PIC_CALC, .left_clue = -1, .cage_labels = PIC_CALC_LABELS},
     [VAR_ANTIDIAG] = {
         5, 5, 0, 0, "3...7" ".7.3." "..3.." ".1.7." "7...3", "10001" "01010" "00100" "01010" "10001",
@@ -260,6 +263,10 @@ static const char *const RULES_TEXT[VAR_COUNT] = {
     [VAR_KILLER] = "Classic rules, plus cages (dashed outlines): the digits in a cage add up to the small number "
     "in its corner, and no digit repeats in a cage. Hold a cell to see which digits can make up "
     "its cage.",
+    [VAR_DOUBLER] = "Killer rules (cages whose digits add up to the number in the corner, none repeated), but in "
+    "each row, column and box one cell is a doubler: its digit counts twice in its cage. The nine doublers hold "
+    "different digits. They aren't marked: finding them is the puzzle. Here the 9 is one (tinted only in this "
+    "picture): 9 + 9 + 2 + 4 = 24. Hold a cell to colour it, or to see the ways its cage can add up.",
     [VAR_KNIGHT] = "Classic rules, and two cells a chess knight's move apart never hold the same digit: the 5 "
     "here means none of the crossed cells can be 5.",
     [VAR_EVENODD] = "Classic rules, and some cells are marked: a shaded cell holds an even digit (2, 4, 6, 8), a "

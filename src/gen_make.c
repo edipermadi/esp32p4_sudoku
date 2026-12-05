@@ -66,7 +66,8 @@ static void dig(const sudoku_geom_t *G, const uint8_t full[81], uint8_t out[81],
     /* Jigsaw and Killer: a uniqueness check that takes too long keeps the
      * clue (near the minimum, the plain search can take thousands of times longer) */
     const uint32_t node_limit = G->variant == VAR_CLASSIC ? 0 : is_jigsaw_variant(G->variant) ? 4000
-                                : G->variant == VAR_BETWEEN ? 1500 : 6000;   /* (Between: its counts are slow, cut them short) */
+                                : G->variant == VAR_BETWEEN ? 1500 : G->doublers ? 3000 : 6000;   /* (Between, Doublers: their
+                                * counts are slow, cut them short) */
     for (int k = 0; k < no && clues > stop; k++) {
         sudoku_gen_yield();
         int a = order[k], b = single ? a : (n - 1 - a / 9) * 9 + (n - 1 - a % 9);
@@ -338,9 +339,11 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
     const bool nroom = variant == VAR_NROOMS, skysum = variant == VAR_SKYSUM, b9 = variant == VAR_B9;
     const bool n9 = variant == VAR_N9, clone = variant == VAR_CLONE, s9 = variant == VAR_S9;
     const bool bf = variant == VAR_BF, batten = variant == VAR_BATTEN, clockf = variant == VAR_CLOCK;
+    const bool doubler = variant == VAR_DOUBLER;
     const bool own = jigsaw || killer || marks || thermo || sandwich || edges || quad || lines || sky || lk || xsum || fort ||
                      pal || rsum || frame || zip || betw || grp || outs || ross || nroom || skysum || ends || sumless || dcons || prodk || calc || xregions || pill || psky ||
-                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax || pdots || ratio || clockf;
+                     mrx || b9 || n9 || clone || s9 || bf || batten || circ || diffs || minmax || pdots || ratio || clockf ||
+                     doubler;
     if (sandwich) {
         gen_bread_tables();
     }
@@ -386,6 +389,13 @@ bool sudoku_generate(int variant, gen_level_t level, uint32_t seed, uint8_t give
             gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
             if (!gen_killer_cages(full, level >= GEN_HARD ? 5 : 3, &rng, jig)) {
                 continue;
+            }
+        } else if (doubler) {                       /* a grid, its doublers, then cages drawn over it */
+            gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);
+            uint8_t dbl[81];
+            if (!gen_doubler_cages(full, level >= GEN_HARD ? 4 : 3, &rng, dbl, jig) ||
+                    gen_count_bounded(jig, full, 2, 0) != 1) {
+                continue;                           /* (the full grid must place its doublers one way only) */
             }
         } else if (pill) {                          /* a grid, then arrows from two-cell pills */
             gen_random_full_grid(sudoku_geom(VAR_CLASSIC), full, &rng, 0);

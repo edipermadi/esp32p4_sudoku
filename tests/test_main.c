@@ -591,10 +591,31 @@ static bool is_solved_ok(const sudoku_geom_t *g, const uint8_t givens[81], const
             return false;
         }
     }
-    for (int k = 0; k < g->ncages; k++) {           /* Killer: the cage sums */
+    uint8_t dbl[81] = {0};                          /* Doublers: its doublers, checked one per row, column, box */
+    if (g->doublers) {
+        unsigned rows = 0, cols = 0, boxes = 0, digits = 0;
+        if (!sudoku_doublers(g, sol, dbl)) {
+            return false;
+        }
+        for (int c = 0; c < 81; c++) {
+            if (dbl[c]) {
+                if ((rows >> (c / 9) & 1) || (cols >> (c % 9) & 1) || (boxes >> g->region[c] & 1) || (digits >> sol[c] & 1)) {
+                    return false;
+                }
+                rows |= 1u << (c / 9);
+                cols |= 1u << (c % 9);
+                boxes |= 1u << g->region[c];
+                digits |= 1u << sol[c];
+            }
+        }
+        if (rows != 0x1FF || cols != 0x1FF || boxes != 0x1FF) {
+            return false;
+        }
+    }
+    for (int k = 0; k < g->ncages; k++) {           /* Killer: the cage sums (Doublers: its doublers twice) */
         int sum = 0;
         for (int j = 0; j < g->cage_n[k]; j++) {
-            sum += sol[g->cage_cell[k][j]];
+            sum += sol[g->cage_cell[k][j]] * (1 + dbl[g->cage_cell[k][j]]);
         }
         if (g->cage_sum[k] && sum != g->cage_sum[k]) {   /* (Sumless Killer: none) */
             return false;
@@ -688,6 +709,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_SUMLESS:
     case VAR_PRODUCT:
     case VAR_CALC:
+    case VAR_DOUBLER:
     case VAR_REGIONS:
         sudoku_cages_text(g, cages, len);
         break;
@@ -1232,7 +1254,7 @@ static void test_canon(void)
                 }
             }
             const bool turned = !lines && !is_jigsaw_variant(v) && v != VAR_KILLER && v != VAR_SUMLESS && v != VAR_REGIONS &&
-                                v != VAR_PRODUCT && v != VAR_CALC;   /* (marks, circles, outside clues: turn_layout()) */
+                                v != VAR_PRODUCT && v != VAR_CALC && v != VAR_DOUBLER;   /* (marks, circles, outside clues: turn_layout()) */
             uint16_t calc_vals[CAGES_MAX];          /* (Calcudoku Killer: each cage's number) */
             for (int k = 0; k < board.ncages; k++) {
                 calc_vals[k] = board.cage_op[k] == MX_PROD ? board.cage_prod[k] : board.cage_op[k] == MX_SUM
@@ -1242,6 +1264,7 @@ static void test_canon(void)
                                : marks ? sudoku_geom_marks(v, mt, &tb) : is_jigsaw_variant(v) ? sudoku_geom_jigsaw_of(v, map, &tb)
                                : v == VAR_PRODUCT ? gen_geom_product(cage_of, board.cage_prod, board.ncages, &tb)
                                : v == VAR_CALC ? gen_geom_calc(cage_of, board.cage_op, calc_vals, board.ncages, &tb)
+                               : v == VAR_DOUBLER ? gen_geom_doubler(cage_of, board.cage_sum, board.ncages, &tb)
                                : gen_geom_killer(cage_of, board.cage_sum, board.ncages, &tb);
             tb.variant = (uint8_t)v;                /* (Extra Regions: built as a Sumless Killer, as its text is) */
             CHECKF(built, "%s: turn %d: the board turned", variant_name(v), t);
@@ -2364,6 +2387,116 @@ static void test_batten(void)
     v[9] = 5;
     v[11] = 1;                                      /* 7 6 / 4 1: a checkerboard without a mark */
     CHECK(game_conflicts(&b, v, out) > 0 && out[1] && out[2] && out[10] && out[11]);
+}
+
+/* Doublers: its text read back (and refused when the sums can't be), the doublers of a solution (one per row, column
+ * and box, nine digits), a full cage short of its sum by a doubler (and by one that can't be), the logic never ruling
+ * out the solution's digits or doublers, the cage hints (naming the doublers known), the canonical hash under turns */
+static void test_doublers(void)
+{
+    static sudoku_geom_t b, back;
+    CHECK(strcmp(variant_name(VAR_DOUBLER), "Doublers") == 0);
+    CHECK(!sudoku_geom_doubler_text("2:0,1;3:2", &b));        /* (two different digits make 3 at least) */
+    CHECK(sudoku_geom_doubler_text("4:0,1;3:2", &b) && b.doublers && b.variant == VAR_DOUBLER && b.ncages == 2 &&
+          b.cage_sum[0] == 4);
+    CHECK(!sudoku_geom_doubler_text("19:0", &b));             /* (9 twice is the most a cell makes) */
+    uint8_t g[81], sol[81], dbl[81];
+    gen_level_t got;
+    int hint_kinds = 0;
+    for (uint32_t seed = 1; seed <= 12; seed++) {
+        const gen_level_t lv = (gen_level_t)(seed % 4);
+        CHECKF(sudoku_generate(VAR_DOUBLER, lv, 900u + seed, g, &b, &got), "Doublers seed %u: made", seed);
+        int total = 0;
+        for (int k = 0; k < b.ncages; k++) {
+            total += b.cage_sum[k];
+        }
+        CHECKF(total == 450, "Doublers seed %u: the sums add up to 450 (%d)", seed, total);
+        char text[1024];
+        CHECK(sudoku_cages_text(&b, text, sizeof(text)) && sudoku_geom_doubler_text(text, &back) &&
+              is_same_layout(&b, &back));
+        CHECK(sudoku_solve(&b, g, sol) && sudoku_doublers(&b, sol, dbl));
+        unsigned rows = 0, cols = 0, boxes = 0, digits = 0;
+        int n = 0;
+        for (int c = 0; c < 81; c++) {
+            if (dbl[c]) {
+                n++;
+                rows |= 1u << (c / 9);
+                cols |= 1u << (c % 9);
+                boxes |= 1u << b.region[c];
+                digits |= 1u << sol[c];
+            }
+        }
+        CHECKF(n == 9 && rows == 0x1FF && cols == 0x1FF && boxes == 0x1FF && digits == 0x3FE,
+               "Doublers seed %u: nine doublers, one per row, column and box, nine digits", seed);
+        bool out[81];
+        CHECKF(game_conflicts(&b, sol, out) == 0, "Doublers seed %u: the solution breaks no rule", seed);
+        uint8_t v[81];                              /* a doubler's cage, its doubler and a plain cell swapped */
+        memcpy(v, sol, 81);
+        for (int c = 0; c < 81; c++) {
+            if (!dbl[c]) {
+                continue;
+            }
+            const int k = b.cage_of[c];
+            int o = -1;
+            for (int i = 0; i < b.cage_n[k] && o < 0; i++) {
+                const int x = b.cage_cell[k][i];
+                o = x != c && !dbl[x] && sol[x] != sol[c] ? x : -1;
+            }
+            if (o >= 0) {                           /* the same digits, the doubled one elsewhere: the sum's off */
+                v[c] = sol[o];
+                v[o] = sol[c];
+                CHECKF(game_conflicts(&b, v, out) > 0 && out[c] && out[o], "Doublers seed %u: a cage made wrong is "
+                       "marked", seed);
+                break;
+            }
+        }
+        static logic_t L;                           /* the logic: never the solution's digits or doublers out */
+        gen_logic_load(&L, &b, g);
+        bool sound = true;
+        for (int step = 0; step < 3000 && L.empty && !L.broken && sound; step++) {
+            if (!gen_singles(&L) && !gen_dbl_logic(&L) && !gen_locked_candidates(&L) && !gen_pairs(&L)) {
+                break;
+            }
+            for (int c = 0; c < 81 && sound; c++) {
+                sound = (L.v[c] ? L.v[c] == sol[c] : (L.cand[c] >> sol[c] & 1) != 0) &&
+                        (L.dbl[c] == LDBL_OPEN || (L.dbl[c] == LDBL_YES) == (dbl[c] != 0));
+            }
+        }
+        CHECKF(sound && !L.broken, "Doublers seed %u: the logic keeps the solution", seed);
+        CHECKF(lv == GEN_EXPERT || got == GEN_EXPERT || L.empty == 0, "Doublers seed %u: the logic solves a %s (%d left, broken %d)",
+               seed, gen_level_name(got), L.empty, L.broken);
+        sudoku_step_t st;                           /* the hints: a step, with its words */
+        memcpy(v, g, 81);
+        for (int k = 0; k < 40 && sudoku_next_step(&b, v, sol, &st) && st.cell >= 0; k++) {
+            if (st.tech.kind == TECH_CAGE) {
+                char words[600];
+                uint8_t mark[81];
+                hint_explain(&b, &st, 2, false, words, sizeof(words), mark);
+                CHECKF(strstr(words, "a doubler counted twice") != NULL, "Doublers seed %u: hint words", seed);
+                hint_kinds |= strstr(words, "its doubler") ? 1 : 2;   /* (a cage with a known doubler, or not) */
+            }
+            v[st.cell] = sol[st.cell];
+        }
+        const uint64_t h = canon_hash_geom(&b, g);  /* turned with its cages: the same puzzle */
+        uint8_t cage_of[81], tr[81];
+        for (int t = 1; t < 8; t++) {
+            for (int c = 0; c < 81; c++) {
+                tr[c] = g[canon_cell(t, 9, c)];
+                cage_of[c] = b.cage_of[canon_cell(t, 9, c)];
+            }
+            uint8_t remap[CAGES_MAX], sums[CAGES_MAX], m = 0;     /* (cages renumbered in reading order) */
+            memset(remap, CAGE_NONE, sizeof(remap));
+            for (int c = 0; c < 81; c++) {
+                if (remap[cage_of[c]] == CAGE_NONE) {
+                    sums[m] = b.cage_sum[cage_of[c]];
+                    remap[cage_of[c]] = m++;
+                }
+                cage_of[c] = remap[cage_of[c]];
+            }
+            CHECK(gen_geom_doubler(cage_of, sums, m, &back) && canon_hash_geom(&back, tr) == h);
+        }
+    }
+    CHECKF(hint_kinds == 3, "Doublers: cage hints with a known doubler and without (%d)", hint_kinds);
 }
 
 /* Percent Sudoku: its units (the anti-diagonal, the two windows), tint and hint words; Clockface: the rule on four
@@ -6273,6 +6406,7 @@ int main(int argc, char **argv)
         {"Sequence Lines", test_seq}, {"Same Difference and Product Dots", test_samediff_pdot},
         {"Anti-XV, Jigsaw X and Ratio Dots", test_antixv_jigx_ratio},  {"Battenburg", test_batten},
         {"Percent Sudoku and Clockface", test_percent_clock},
+        {"Doublers", test_doublers},
         {"Jigsaw 6x6, 7x7, 8x8", test_jig7}, {"Calcudoku Killer", test_calc},     {"hint words", test_hint_words},
         {"share", test_share},               {"daily puzzle", test_daily},
         {"undo history", test_history},      {"import parsing", test_import_parse},

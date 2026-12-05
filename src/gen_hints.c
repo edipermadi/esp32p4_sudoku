@@ -87,8 +87,11 @@ bool sudoku_next_step(const sudoku_geom_t *G, const uint8_t vals[81], const uint
     if (!L.empty) {
         return false;    /* solved */
     }
+    if (G->doublers) {                                   /* Doublers: what the digits so far say of the doublers */
+        gen_dbl_known(&L);                               /* first, unexplained: the hint is about the next digit */
+    }
     gen_set_trace(&out->tech);
-    for (int round = 0; round < 64 && !L.broken; round++) {
+    for (int round = 0; round < (G->doublers ? 160 : 64) && !L.broken; round++) {
         int d, u, c = find_hidden_single(&L, &d, &u);
         if (c >= 0) {
             out->kind = STEP_HIDDEN_SINGLE;
@@ -106,7 +109,7 @@ bool sudoku_next_step(const sudoku_geom_t *G, const uint8_t vals[81], const uint
             gen_set_trace(NULL);
             return true;
         }
-        if (!(G->ncages && gen_cage_logic(&L)) && !(G->consec_on && gen_consec_logic(&L)) &&
+        if (!(G->doublers ? gen_dbl_logic(&L) : G->ncages && gen_cage_logic(&L)) && !(G->consec_on && gen_consec_logic(&L)) &&
                 !(G->nthermos && gen_thermo_logic(&L)) && !(G->sandwich && gen_sandwich_logic(&L)) &&
                 !(G->edge_kind && gen_edge_logic(&L)) && !(G->nquads && gen_quad_logic(&L)) &&
                 !(G->skyscraper && gen_sky_logic(&L)) && !(G->nlk && gen_lk_logic(&L)) && !(G->xsums && gen_xsum_logic(&L)) &&

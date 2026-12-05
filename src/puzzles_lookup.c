@@ -235,6 +235,9 @@ const sudoku_geom_t *puzzle_geom(uint16_t id, sudoku_geom_t *buf, int *variant)
     if (v == VAR_CALC && buf && sudoku_geom_calc_text(cages, buf)) {
         return buf;
     }
+    if (v == VAR_DOUBLER && buf && sudoku_geom_doubler_text(cages, buf)) {
+        return buf;
+    }
     if (v == VAR_REGIONS && buf && sudoku_geom_regions_text(cages, buf)) {
         return buf;
     }

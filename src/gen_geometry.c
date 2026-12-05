@@ -37,7 +37,8 @@ static const char *const VARIANT_NAMES[VAR_COUNT] = {"Classic", "X-Sudoku", "Min
                                                      "Kropki Lines", "Difference Dots", "High-Low",
                                                      "Toroidal Sudoku", "Local Min/Max", "Miracle",
                                                      "Same Difference Lines", "Product Dots", "Anti-XV",
-                                                     "Jigsaw X", "Ratio Dots", "Percent Sudoku", "Clockface"
+                                                     "Jigsaw X", "Ratio Dots", "Percent Sudoku", "Clockface",
+                                                     "Doublers"
                                                     };
 
 const char *gen_level_name(int level) { return GEN_LEVEL_NAMES[level]; }
@@ -468,7 +469,7 @@ void sudoku_geom_init(void)
                                   VAR_DIAGCONSEC, VAR_TEN, VAR_PRODUCT, VAR_REGIONS, VAR_PILL, VAR_PSKY,
                                   VAR_AVG, VAR_MATHRAX, VAR_B9, VAR_N9, VAR_CLONE, VAR_S9, VAR_BF, VAR_SEQ, VAR_BATTEN,
                                   VAR_CALC, VAR_PRIME, VAR_CIRCLES, VAR_KLINE, VAR_DIFF, VAR_HILO, VAR_MINMAX,
-                                  VAR_SAMEDIFF, VAR_PRODDOT, VAR_RATIO, VAR_CLOCK
+                                  VAR_SAMEDIFF, VAR_PRODDOT, VAR_RATIO, VAR_CLOCK, VAR_DOUBLER
                                  };
     for (size_t i = 0; i < sizeof(OWN); i++) {
         g[OWN[i]] = g[VAR_CLASSIC];
@@ -497,7 +498,8 @@ const sudoku_geom_t *sudoku_geom(int variant)
             variant == VAR_CLONE || variant == VAR_S9 || variant == VAR_BF || variant == VAR_SEQ ||
             variant == VAR_BATTEN || variant == VAR_CALC || variant == VAR_PRIME || variant == VAR_CIRCLES ||
             variant == VAR_KLINE || variant == VAR_DIFF || variant == VAR_HILO || variant == VAR_MINMAX ||
-            variant == VAR_SAMEDIFF || variant == VAR_PRODDOT || variant == VAR_RATIO || variant == VAR_CLOCK) {
+            variant == VAR_SAMEDIFF || variant == VAR_PRODDOT || variant == VAR_RATIO || variant == VAR_CLOCK ||
+            variant == VAR_DOUBLER) {
         variant = VAR_CLASSIC;
     }
     return &s_geom[variant];
@@ -1271,6 +1273,32 @@ bool gen_geom_killer(const uint8_t cage_of[81], const uint8_t *sums, int ncages,
         }
     }
     return true;
+}
+
+/* (documented in gen_internal.h) */
+bool gen_geom_doubler(const uint8_t cage_of[81], const uint8_t *sums, int ncages, sudoku_geom_t *out)
+{
+    static const uint8_t ZERO[CAGES_MAX];
+    if (ncages < 1 || !gen_geom_killer(cage_of, ZERO, ncages, out)) {   /* (the cages; sums checked here) */
+        return false;
+    }
+    out->variant = VAR_DOUBLER;
+    out->doublers = true;
+    int total = 0;
+    for (int k = 0; k < ncages; k++) {
+        const int n = out->cage_n[k];
+        /* at least its smallest digits once; at most its biggest, each doubled (a cage can hold a few doublers) */
+        if (sums[k] < n * (n + 1) / 2 || sums[k] > n * (19 - n)) {
+            return false;
+        }
+        out->cage_sum[k] = sums[k];
+        total += sums[k];
+    }
+    bool every = true;                              /* (every cell caged: the sums add up to 45 x 9 + 45) */
+    for (int c = 0; c < 81 && every; c++) {
+        every = cage_of[c] != CAGE_NONE;
+    }
+    return !every || total == 450;
 }
 
 /* (documented in gen_internal.h) */

@@ -497,6 +497,7 @@ static void layout_texts(const sudoku_geom_t *g, char regions[82], char *cages, 
     case VAR_SUMLESS:
     case VAR_PRODUCT:
     case VAR_CALC:
+    case VAR_DOUBLER:
     case VAR_REGIONS:
         sudoku_cages_text(g, cages, len);
         break;
@@ -1273,12 +1274,13 @@ int main(int argc, char **argv)
                 if (!sudoku_generate(var, (gen_level_t)lv, seed, giv, &board, &got) || (int)got != lv) {
                     continue;
                 }
-                single_t one;
-                int sc;
-                if (pick(var, &board, giv, &one, &sc) < 0 || sc >= best_score) {
+                single_t one = {0};
+                int sc = 0;
+                /* (Doublers: no walkthrough, its steps aren't singles by the digits alone: the first puzzle made) */
+                if (var != VAR_DOUBLER && (pick(var, &board, giv, &one, &sc) < 0 || sc >= best_score)) {
                     continue;
                 }
-                if (!singles_solve(&board, giv)) {
+                if (var != VAR_DOUBLER && !singles_solve(&board, giv)) {
                     continue;    /* (the walkthrough must reach the end) */
                 }
                 best_score = sc;
@@ -1325,7 +1327,7 @@ int main(int argc, char **argv)
         }
         memcpy(v, best_giv, 81);
         single_t s = first;
-        for (int i = 1; i <= STEPS; i++) {
+        for (int i = 1; var != VAR_DOUBLER && i <= STEPS; i++) {   /* (Doublers: no singles to show) */
             print_step(G, v, &s, i);
             v[s.cell] = (uint8_t)s.digit;
             int sc;

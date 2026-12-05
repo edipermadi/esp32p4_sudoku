@@ -669,8 +669,17 @@ const char *hint_explain(const sudoku_geom_t *geo, const sudoku_step_t *h, int s
         } else {
             snprintf(says, sizeof(says), "%s %d", prod ? "multiplies to" : "adds up to", num);
         }
-        snprintf(tech, sizeof(tech), "The cage at row %d, column %d %s: with what's in it and around "
-                 "it, its empty cells can only be %s. ", c0 / 9 + 1, c0 % 9 + 1, says, digs);
+        char dbl[64] = "";                          /* Doublers: its doublers known so far */
+        for (int i = 0, len2 = 0; geo->doublers && i < t->ncells && i < 2; i++) {
+            len2 += snprintf(dbl + len2, sizeof(dbl) - (size_t)len2, "%s row %d, column %d", i ? " and" : " (with",
+                             t->cells[i] / 9 + 1, t->cells[i] % 9 + 1);
+        }
+        if (dbl[0]) {
+            strncat(dbl, t->ncells > 1 ? " its doublers)" : " its doubler)", sizeof(dbl) - strlen(dbl) - 1);
+        }
+        snprintf(tech, sizeof(tech), "The cage at row %d, column %d %s%s%s: with what's in it and around "
+                 "it, its empty cells can only be %s. ", c0 / 9 + 1, c0 % 9 + 1, says,
+                 geo->doublers ? ", a doubler counted twice" : "", dbl, digs);
     } else if (t->kind == TECH_NAKED_TRIPLE || t->kind == TECH_X_WING || t->kind == TECH_SWORDFISH ||
                t->kind == TECH_XY_WING) {
         for (int i = 0; i < t->ncells; i++) {

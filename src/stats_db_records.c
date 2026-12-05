@@ -119,6 +119,7 @@ static const rec_fast_t REC_FAST[] = {
     {"Fastest Ratio Dots", OF_VARIANT(91)},
     {"Fastest Percent Sudoku", OF_VARIANT(92)},
     {"Fastest Clockface", OF_VARIANT(93)},
+    {"Fastest Doublers", OF_VARIANT(94)},
 };
 
 #define REC_OTHERS 5                    /**< the records after the fastest ones (a day, a run, a streak, solved, time) */

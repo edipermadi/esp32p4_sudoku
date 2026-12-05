@@ -757,7 +757,25 @@ int game_conflicts(const sudoku_geom_t *geo, const uint8_t *val, bool *out)
             sum += val[c];
             filled += val[c] != 0;
         }
-        if (sum > geo->cage_sum[k] || (filled == n && sum != geo->cage_sum[k])) {
+        bool short_ok = sum == geo->cage_sum[k];
+        for (unsigned m = 1; geo->doublers && !short_ok && filled == n && m < 1u << n; m++) {
+            /* Doublers: a full cage short of its sum is fine if some of its cells, doubled, make up the rest (no two
+             * of them in one row, column or box) */
+            int extra = 0;
+            uint32_t seen = 0;
+            bool apart = true;
+            for (int i = 0; i < n && apart; i++) {
+                const int c = geo->cage_cell[k][i];
+                const uint32_t ub = (1u << (c / 9)) | (1u << (9 + c % 9)) | (1u << (18 + geo->region[c]));
+                if (m >> i & 1) {
+                    apart = !(seen & ub);
+                    seen |= ub;
+                    extra += val[c];
+                }
+            }
+            short_ok = apart && sum + extra == geo->cage_sum[k];
+        }
+        if (sum > geo->cage_sum[k] || (filled == n && !short_ok)) {
             for (int i = 0; i < n; i++) {
                 int c = geo->cage_cell[k][i];
                 if (val[c]) {

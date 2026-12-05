@@ -143,6 +143,8 @@ bool sdx_geom(const sdx_puzzle_t *p, sudoku_geom_t *out)
         return sudoku_geom_product_text(p->cages, out);
     case VAR_CALC:
         return sudoku_geom_calc_text(p->cages, out);
+    case VAR_DOUBLER:
+        return sudoku_geom_doubler_text(p->cages, out);
     case VAR_REGIONS:
         return sudoku_geom_regions_text(p->cages, out);
     case VAR_QUAD:

@@ -110,6 +110,7 @@ static const learn_lesson_t LESSONS[] = {
     {"Killer cage", "A cage's sum allows only some sets of digits: with what's around it, its cells narrow down.", VAR_KILLER, TECH_CAGE, false},
     {"Sumless cage", "No digit repeats in a cage: its cells see each other, like a box's, across box borders.", VAR_SUMLESS, TECH_NONE, false},
     {"Product cage", "A cage's digits multiply to its number: only some sets of digits do, and each must divide it.", VAR_PRODUCT, TECH_CAGE, false},
+    {"Doublers", "One cell per row, column and box counts twice in its cage: a sum too big for plain digits needs one.", VAR_DOUBLER, TECH_CAGE, false},
     {"Calcudoku cage", "A cage's sign says how its digits make its number: added, multiplied, or a pair apart or divided.", VAR_CALC, TECH_CAGE, false},
     {"Sandwich clue", "The sum between a row's 1 and 9 leaves the 1 and the 9 only a few places in that row or column.", VAR_SANDWICH, TECH_SANDWICH, false},
     {"Skyscraper clue", "How many buildings are seen: a 1 means the 9 is first, a 9 that they rise 1 to 9.", VAR_SKY, TECH_SKY, false},
@@ -217,6 +218,7 @@ int learn_group(int k)
     case VAR_SUMLESS:
     case VAR_PRODUCT:
     case VAR_CALC:
+    case VAR_DOUBLER:
     case VAR_SANDWICH:
     case VAR_SKY:
     case VAR_LK:

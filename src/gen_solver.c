@@ -797,6 +797,10 @@ typedef struct {
     uint16_t cage_used[CAGES_MAX];      /**< Killer: each cage's digits */
     int8_t cage_left[CAGES_MAX];        /**< what's left of its sum */
     int8_t cage_empty[CAGES_MAX];       /**< its empty cells */
+    /* Doublers: which cells count twice (one per row, column and box, nine different digits) */
+    uint8_t dbl[81];                    /**< Doublers: a filled cell's DBL_NO, DBL_YES or DBL_OPEN (a given: not decided yet) */
+    uint32_t dbl_units;                 /**< Doublers: bit u (rows 0..8, columns 9..17, boxes 18..26): the unit has its doubler */
+    uint16_t dbl_digits;                /**< Doublers: the doublers' digits (bit d) */
     uint32_t rules;                     /**< the board's rules beyond its units, R_* (grid_load()): one word to
                                          *   test in grid_free(), not a dozen flags spread over the board (in
                                          *   PSRAM on the board: each a cache miss) */
@@ -835,6 +839,14 @@ typedef struct {
 #define R_BATTEN  (1u << 28)            /**< Battenburg */
 #define R_CIRCLES (1u << 29)            /**< Count Circles */
 #define R_CLOCK   (1u << 30)            /**< Clockface */
+#define R_DBL     (1u << 31)            /**< Doublers (its own search: search_dbl()) */
+/** @} */
+
+/** @name A Doublers cell's state (grid_t.dbl)
+ *  @{ */
+#define DBL_NO    0                     /**< its digit counts once */
+#define DBL_YES   1                     /**< it's a doubler: its digit counts twice */
+#define DBL_OPEN  2                     /**< filled, not decided yet (a given) */
 /** @} */
 
 /**
@@ -1714,6 +1726,156 @@ static uint16_t s9_allow(const grid_t *g, int i, uint16_t free)
 }
 
 /**
+ * @brief Doublers: the units (a bit each: rows 0..8, columns 9..17, boxes 18..26) of a cell
+ * @param[in] g  the search's board
+ * @param[in] i  the cell
+ * @return its row's, column's and box's bits
+ */
+static inline uint32_t dbl_unit_bits(const grid_t *g, int i)
+{
+    return (1u << g->units[i][0]) | (1u << g->units[i][1]) | (1u << g->units[i][2]);
+}
+
+/** @brief Doublers: the rest of a cage (all but one cell), for dbl_rest_range() */
+typedef struct {
+    uint16_t avail;                     /**< the digits not in the cage yet */
+    int empty;                          /**< its other empty cells */
+    int can;                            /**< those of them whose row, column and box have no doubler yet */
+    int extra;                          /**< what its open givens that can still double would add */
+} dbl_rest_t;
+
+/**
+ * @brief Doublers: looks at the rest of a cage (all but one cell): its empty cells, and the doublers it may still
+ *        get (an open given, or an empty cell whose row, column and box have none yet)
+ * @param[in] g  the search's board
+ * @param[in] c  the cage
+ * @param[in] skip  the cell left out
+ * @param[out] r  gets what's there
+ */
+static void dbl_rest(const grid_t *g, int c, int skip, dbl_rest_t *r)
+{
+    const sudoku_geom_t *G = g->G;
+    r->avail = (uint16_t)(G->all & ~g->cage_used[c]);
+    r->empty = r->can = r->extra = 0;
+    for (int k = 0; k < G->cage_n[c]; k++) {
+        const int o = G->cage_cell[c][k];
+        if (o == skip) {
+            continue;
+        }
+        const bool free_units = !(g->dbl_units & dbl_unit_bits(g, o));
+        if (!g->v[o]) {
+            r->empty++;
+            r->can += free_units;
+        } else if (g->dbl[o] == DBL_OPEN && free_units && !(g->dbl_digits >> g->v[o] & 1)) {
+            r->extra += g->v[o];
+        }
+    }
+}
+
+/**
+ * @brief Doublers: the smallest and largest the rest of a cage can add up to, with digit d taken by the cell left out
+ * @param[in] g  the search's board
+ * @param[in] r  the rest (dbl_rest())
+ * @param[in] d  the digit (0: none)
+ * @param[out] lo  gets the smallest: its empty cells' smallest different digits
+ * @param[out] hi  gets the largest: their biggest, the biggest of those that can double twice, and its open givens'
+ */
+static void dbl_rest_range(const grid_t *g, const dbl_rest_t *r, int d, int *lo, int *hi)
+{
+    const uint16_t avail = (uint16_t)(r->avail & ~(1u << d));
+    mask_k_range(avail, r->empty, lo, hi);
+    int extra = r->extra, can = r->can;
+    const uint16_t twice = (uint16_t)(avail & ~g->dbl_digits);
+    for (int x = 9; x >= 1 && can > 0; x--) {
+        if (twice >> x & 1) {
+            extra += x;
+            can--;
+        }
+    }
+    *hi += extra;
+}
+
+/**
+ * @brief Doublers: the digits an empty cell may take, counted once (plain) or as its units' doubler (twice)
+ * @param[in] g  the search's board
+ * @param[in] i  the cell
+ * @param[in] base  the digits its units leave
+ * @param[out] plain  gets those it may take as a plain cell
+ * @param[out] twice  gets those it may take as a doubler
+ */
+static void dbl_free(const grid_t *g, int i, uint16_t base, uint16_t *plain, uint16_t *twice)
+{
+    const int c = g->G->cage_of[i];
+    *plain = *twice = 0;
+    const bool can = !(g->dbl_units & dbl_unit_bits(g, i));
+    if (c == CAGE_NONE) {
+        *plain = base;
+        *twice = can ? (uint16_t)(base & ~g->dbl_digits) : 0;
+        return;
+    }
+    base &= (uint16_t)~g->cage_used[c];
+    const int left = g->cage_left[c];
+    dbl_rest_t r;
+    dbl_rest(g, c, i, &r);
+    for (int d = 1; d <= 9; d++) {
+        if (!(base >> d & 1) || d > left) {
+            continue;
+        }
+        int lo, hi;
+        dbl_rest_range(g, &r, d, &lo, &hi);
+        if (left - d >= lo && left - d <= hi) {
+            *plain |= (uint16_t)(1u << d);
+        }
+        if (can && !(g->dbl_digits >> d & 1) && left - 2 * d >= lo && left - 2 * d <= hi) {
+            *twice |= (uint16_t)(1u << d);
+        }
+    }
+}
+
+/**
+ * @brief Doublers: whether an open given can stay plain (bit 0) or be its units' doubler (bit 1)
+ * @param[in] g  the search's board
+ * @param[in] i  the cell (filled, DBL_OPEN)
+ * @return the ways it can go
+ */
+static int dbl_open_ways(const grid_t *g, int i)
+{
+    const int c = g->G->cage_of[i], d = g->v[i];
+    const bool can = !(g->dbl_units & dbl_unit_bits(g, i)) && !(g->dbl_digits >> d & 1);
+    if (c == CAGE_NONE) {
+        return 1 | (can ? 2 : 0);
+    }
+    int lo, hi;
+    dbl_rest_t r;
+    dbl_rest(g, c, i, &r);
+    dbl_rest_range(g, &r, 0, &lo, &hi);
+    const int left = g->cage_left[c];
+    return (left >= lo && left <= hi ? 1 : 0) | (can && left - d >= lo && left - d <= hi ? 2 : 0);
+}
+
+/**
+ * @brief Doublers: makes a filled cell its units' doubler (its digit counts once more), or takes that back
+ * @param[in,out] g  the search's board
+ * @param[in] i  the cell
+ * @param[in] on  true: make it one; false: undo
+ */
+static void dbl_mark(grid_t *g, int i, bool on)
+{
+    const int d = g->v[i], c = g->G->cage_of[i];
+    const uint32_t ub = dbl_unit_bits(g, i);
+    if (on) {
+        g->dbl_units |= ub;
+        g->dbl_digits |= (uint16_t)(1u << d);
+    } else {
+        g->dbl_units &= ~ub;
+        g->dbl_digits &= (uint16_t)~(1u << d);
+    }
+    if (c != CAGE_NONE) {
+        g->cage_left[c] = (int8_t)(g->cage_left[c] + (on ? -d : d));
+    }
+}
+
+/**
  * @brief The digits a cell may still take, by every rule of the board.
  * @param[in] g  the search's board
  * @param[in] i  the cell
@@ -1733,6 +1895,13 @@ static uint16_t grid_free(const grid_t *g, int i)
     const uint32_t rules = g->rules;
     if (!rules) {
         return free;                                /* (Classic, X-Sudoku, Hyper, Jigsaw, ...: the units are all) */
+    }
+    if (rules & R_DBL) {                            /* Doublers: its cages, each cell counted once or twice */
+        uint16_t plain, twice;
+        dbl_free(g, i, free, &plain, &twice);
+        free = (uint16_t)(plain | twice);
+        WHY(FIT_CAGE);
+        return free;
     }
     for (int k = 0; (rules & R_XPEER) && k < G->nxpeers[i]; k++) {   /* Anti-Knight, Anti-King */
         int v = g->v[G->xpeers[i][k]];
@@ -2269,7 +2438,7 @@ static bool grid_load(grid_t *g, const sudoku_geom_t *G, const uint8_t *cells)
                (G->psym ? R_PSYM : 0) | (G->b9 ? R_B9 : 0) | (G->quadro ? R_QUADRO : 0) | (G->aq9 ? R_AQ9 : 0) |
                (G->n9 ? R_N9 : 0) | (G->nclone ? R_CLONE : 0) | (G->s9 ? R_S9 : 0) |
                (G->bf ? R_BF : 0) | (G->batten ? R_BATTEN : 0) | (G->circles ? R_CIRCLES : 0) |
-               (G->clockface ? R_CLOCK : 0);
+               (G->clockface ? R_CLOCK : 0) | (G->doublers ? R_DBL : 0);
     for (int c = 0; c < G->ncages; c++) {
         g->cage_left[c] = (int8_t)G->cage_sum[c];
         g->cage_empty[c] = (int8_t)G->cage_n[c];
@@ -2286,8 +2455,127 @@ static bool grid_load(grid_t *g, const sudoku_geom_t *G, const uint8_t *cells)
             return false;
         }
         grid_set(g, i, d);
+        g->dbl[i] = DBL_OPEN;                       /* (Doublers: whether it counts twice is still open) */
     }
     return true;
+}
+
+/**
+ * @brief Doublers' search: counts the ways to fill the board and pick its doublers (one per row, column and box,
+ *        nine different digits) that make every cage's sum; with rng, leaves g filled with a random one
+ * @param[in,out] g  the search's board
+ * @param[in] limit  stop counting there
+ * @param[in,out] rng  a random state, or NULL
+ * @return the ways found, at most limit
+ */
+static int search_dbl(grid_t *g, int limit, uint32_t *rng)
+{
+    const sudoku_geom_t *G = g->G;
+    if (!(++s_yield_nodes & 4095)) {
+        sudoku_gen_yield();
+    }
+    if (g->node_limit && ++g->nodes > g->node_limit) {
+        g->aborted = true;
+        return limit;
+    }
+    const uint32_t ALL_UNITS = (1u << 27) - 1;
+    int best = -1, best_n = 99;
+    uint16_t best_plain = 0, best_twice = 0;
+    uint32_t can = 0;                               /* the units that can still get their doubler */
+    for (int k = 0; k < G->ncells; k++) {
+        const int i = G->cells[k];
+        uint16_t plain, twice;
+        if (g->v[i]) {
+            if (g->dbl[i] != DBL_OPEN) {
+                continue;
+            }
+            const int ways = dbl_open_ways(g, i);
+            plain = (ways & 1) ? (uint16_t)(1u << g->v[i]) : 0;
+            twice = (ways & 2) ? (uint16_t)(1u << g->v[i]) : 0;
+        } else {
+            uint16_t used = 0;
+            for (int u = 0; u < 3; u++) {
+                used |= g->um[g->units[i][u]];
+            }
+            dbl_free(g, i, (uint16_t)(G->allow[i] & ~used), &plain, &twice);
+        }
+        const int n = gen_popcount(plain) + gen_popcount(twice);
+        if (!n) {
+            return 0;
+        }
+        if (n < best_n) {
+            best = i;
+            best_n = n;
+            best_plain = plain;
+            best_twice = twice;
+            if (n == 1) {
+                break;
+            }
+        }
+    }
+    for (int k = 0; k < G->ncells; k++) {           /* (where a doubler could still go, roughly: units without one) */
+        const int i = G->cells[k];
+        const uint32_t ub = dbl_unit_bits(g, i);
+        if ((!g->v[i] || g->dbl[i] == DBL_OPEN) && !(g->dbl_units & ub)) {
+            can |= ub;
+        }
+    }
+    if (ALL_UNITS & ~g->dbl_units & ~can) {
+        return 0;                                   /* a row, column or box can't get its doubler any more */
+    }
+    if (best < 0) {
+        for (int c = 0; c < G->ncages; c++) {
+            if (g->cage_left[c]) {
+                return 0;
+            }
+        }
+        return 1;
+    }
+    uint8_t order[18];                              /* digit + 10 when it doubles; plain ones first */
+    int no = 0;
+    for (int d = 1; d <= 9; d++) {
+        if (best_plain >> d & 1) {
+            order[no++] = (uint8_t)d;
+        }
+    }
+    for (int d = 1; d <= 9; d++) {
+        if (best_twice >> d & 1) {
+            order[no++] = (uint8_t)(d + 10);
+        }
+    }
+    if (rng) {
+        for (int a = no - 1; a > 0; a--) {
+            int b = (int)(rnd(rng) % (uint32_t)(a + 1));
+            uint8_t t = order[a];
+            order[a] = order[b];
+            order[b] = t;
+        }
+    }
+    const bool open = g->v[best] != 0;
+    int count = 0;
+    for (int k = 0; k < no; k++) {
+        const int d = order[k] % 10;
+        const bool twice = order[k] > 10;
+        if (!open) {
+            grid_set(g, best, d);
+        }
+        g->dbl[best] = twice ? DBL_YES : DBL_NO;
+        if (twice) {
+            dbl_mark(g, best, true);
+        }
+        count += search_dbl(g, limit - count, rng);
+        if (count >= limit) {
+            return count;                           /* keeps g filled (the solution) */
+        }
+        if (twice) {
+            dbl_mark(g, best, false);
+        }
+        g->dbl[best] = open ? DBL_OPEN : DBL_NO;
+        if (!open) {
+            grid_clear(g, best, d);
+        }
+    }
+    return count;
 }
 
 /**
@@ -2299,6 +2587,9 @@ static bool grid_load(grid_t *g, const sudoku_geom_t *G, const uint8_t *cells)
  */
 static int search(grid_t *g, int limit, uint32_t *rng)
 {
+    if (g->rules & R_DBL) {
+        return search_dbl(g, limit, rng);
+    }
     const sudoku_geom_t *G = g->G;
     if (!(++s_yield_nodes & 4095)) {
         sudoku_gen_yield();
@@ -2410,6 +2701,24 @@ bool sudoku_solve(const sudoku_geom_t *G, const uint8_t cells[81], uint8_t out[8
         return false;
     }
     memcpy(out, g.v, 81);
+    return true;
+}
+
+/* (documented in generator.h) */
+bool sudoku_doublers(const sudoku_geom_t *G, const uint8_t solution[81], uint8_t dbl[81])
+{
+    static grid_t g;
+    memset(dbl, 0, 81);
+    if (!G->doublers || !grid_load(&g, G, solution)) {
+        return false;
+    }
+    g.node_limit = 200000;
+    if (search(&g, 1, NULL) < 1 || g.aborted) {
+        return false;
+    }
+    for (int c = 0; c < 81; c++) {
+        dbl[c] = g.dbl[c] == DBL_YES;
+    }
     return true;
 }
 

@@ -70,8 +70,9 @@ void cell_long_cb(lv_event_t *e)
         char sets[240];
         int n = cage_sets_text(k, sets, sizeof(sets));
         lv_obj_t *h = make_label(card, &lv_font_montserrat_16, C_MUTED);
-        lv_label_set_text_fmt(h, "Cage: %d in %d cells, %d way%s%s", game_geo()->cage_sum[k], game_geo()->cage_n[k], n,
-                              n == 1 ? "" : "s", n ? ":" : " (check the digits in it)");
+        lv_label_set_text_fmt(h, "Cage: %d in %d cells%s, %d way%s%s", game_geo()->cage_sum[k], game_geo()->cage_n[k],
+                              game_geo()->doublers ? " (a doubler written twice)" : "", n, n == 1 ? "" : "s",
+                              n ? ":" : " (check the digits in it)");
         if (n) {
             lv_obj_t *l = make_label(card, &lv_font_montserrat_20, C_TEXT);
             lv_obj_set_width(l, LV_PCT(100));
@@ -122,7 +123,8 @@ static void cm_color_cb(lv_event_t *e)
 
 /**
  * @brief the sets of different digits that make up a cage's sum and hold the digits
- * already in it, as text ("1+5+9   2+4+9 ..."); how many sets
+ * already in it, as text ("1+5+9   2+4+9 ..."); how many sets. Doublers: also with some of them doubled, written
+ * twice ("1+5+5"; that many doublers fit: no more than one per row, column and box of the cage's cells).
  * @param[in] k  the cage
  * @param[out] buf  gets the text
  * @param[in] n  its size
@@ -130,13 +132,24 @@ static void cm_color_cb(lv_event_t *e)
  */
 static int cage_sets_text(int k, char *buf, size_t n)
 {
-    int size = game_geo()->cage_n[k], sum = game_geo()->cage_sum[k], count = 0;
+    const sudoku_geom_t *G = game_geo();
+    int size = G->cage_n[k], sum = G->cage_sum[k], count = 0;
     uint16_t have = 0;
+    uint32_t rows = 0, cols = 0, boxes = 0;
     for (int j = 0; j < size; j++) {
-        int v = game_board()->val[game_geo()->cage_cell[k][j]];
+        const int c = G->cage_cell[k][j], v = game_board()->val[c];
         if (v) {
             have |= (uint16_t)(1u << v);
         }
+        rows |= 1u << (c / 9);
+        cols |= 1u << (c % 9);
+        boxes |= 1u << G->region[c];
+    }
+    int most = __builtin_popcount(rows);            /* (doublers in the cage at most: one per row, column, box) */
+    most = __builtin_popcount(cols) < most ? __builtin_popcount(cols) : most;
+    most = __builtin_popcount(boxes) < most ? __builtin_popcount(boxes) : most;
+    if (!G->doublers) {
+        most = 0;
     }
     size_t len = 0;
     buf[0] = 0;
@@ -148,21 +161,27 @@ static int cage_sets_text(int k, char *buf, size_t n)
         for (int d = 1; d <= 9; d++) {
             s += (m >> d & 1) * d;
         }
-        if (s != sum) {
-            continue;
-        }
-        count++;
-        if (len + 24 >= n) {
-            continue;    /* (the count still goes on) */
-        }
-        len += snprintf(buf + len, n - len, "%s", count > 1 ? "     " : "");
-        bool first = true;
-        for (int d = 1; d <= 9; d++) {
-            if (!(m >> d & 1)) {
-                continue;
+        for (uint16_t t = 0;; t = (uint16_t)((t - m) & m)) {   /* (Doublers: each subset of it doubled; else none) */
+            int s2 = s;
+            for (int d = 1; d <= 9; d++) {
+                s2 += (t >> d & 1) * d;
             }
-            len += snprintf(buf + len, n - len, first ? "%d" : "+%d", d);
-            first = false;
+            if (s2 == sum && __builtin_popcount(t) <= most) {
+                count++;
+                if (len + 30 < n) {                 /* (the count still goes on) */
+                    len += snprintf(buf + len, n - len, "%s", count > 1 ? "     " : "");
+                    bool first = true;
+                    for (int d = 1; d <= 9; d++) {
+                        for (int r = 0; r < (int)(m >> d & 1) + (int)(t >> d & 1); r++) {
+                            len += snprintf(buf + len, n - len, first ? "%d" : "+%d", d);
+                            first = false;
+                        }
+                    }
+                }
+            }
+            if (!G->doublers || ((t - m) & m) == 0) {
+                break;
+            }
         }
     }
     return count;

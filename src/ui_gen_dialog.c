@@ -53,7 +53,7 @@ static const uint8_t GEN_CAT_VARS[GEN_CATS][GEN_CAT_MAX + 1] = {
         VAR_REGIONSUM, VAR_ZIPPER, VAR_SEQ, VAR_SAMEDIFF, VAR_NABNER, VAR_BETWEEN, VAR_LOCKOUT, VAR_TEN, VAR_ENTROPIC, VAR_MODULAR, GEN_CAT_END
     },
     {
-        VAR_KILLER, VAR_FRAME, VAR_OUTSIDE, VAR_SKY, VAR_LK, VAR_PRODUCT, VAR_CALC, VAR_SANDWICH, VAR_ROSSINI, VAR_XSUM,
+        VAR_KILLER, VAR_DOUBLER, VAR_FRAME, VAR_OUTSIDE, VAR_SKY, VAR_LK, VAR_PRODUCT, VAR_CALC, VAR_SANDWICH, VAR_ROSSINI, VAR_XSUM,
         VAR_B9, VAR_N9, VAR_BF, VAR_PSKY, VAR_SKYSUM, VAR_NROOMS, VAR_SUMLESS, GEN_CAT_END
     },
 };
@@ -80,6 +80,7 @@ static const char *const GEN_VAR_LABEL[VAR_COUNT] = {
     [VAR_MATHRAX] = "Mathrax", [VAR_PSYM] = "Point Sym.", [VAR_B9] = "Before Nine",
     [VAR_QUADRO] = "Quadro", [VAR_AQ9] = "Anti-Queen 9", [VAR_N9] = "Next to Nine", [VAR_CLONE] = "Clone",
     [VAR_S9] = "Search Nine", [VAR_BF] = "Battlefield", [VAR_SEQ] = "Sequence", [VAR_BATTEN] = "Battenburg", [VAR_PERCENT] = "Percent", [VAR_CLOCK] = "Clockface",
+    [VAR_DOUBLER] = "Doublers",
 };
 /** @brief each tab's variant picked last (the one a tab opens on; kept until power-off) */
 static uint8_t gen_cat_pick[GEN_CATS] = {VAR_CLASSIC, VAR_KNIGHT, VAR_THERMO, VAR_KILLER};
@@ -180,6 +181,7 @@ static const char *const GEN_VAR_DESC[VAR_COUNT] = {
     [VAR_159] = "9x9: in each row, the digits in columns 1, 5 and 9 say where its 1, 5 and 9 are.",
     [VAR_PRODUCT] = "9x9 with cages (dashed): a cage's digits multiply to its number, none repeated. Up to Hard.",
     [VAR_CALC] = "9x9 with cages (dashed): a cage's digits make its number by its sign (plus, minus, times, divide).",
+    [VAR_DOUBLER] = "9x9 Killer: one cell per row, column and box counts twice in its cage's sum. Find them.",
     [VAR_REGIONS] = "9x9 with a few shaded regions: no digit repeats in a region.",
     [VAR_SLOW] = "9x9 with thermometers: the digits rise from the bulb, or stay the same where they may.",
     [VAR_FORTRESS] = "9x9: each grey cell holds a bigger digit than every white cell side by side with it.",

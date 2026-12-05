@@ -324,6 +324,69 @@ bool gen_sumless_cages(const uint8_t full[81], uint32_t *rng, sudoku_geom_t *out
     return m >= 4 && gen_geom_killer(cage_of, sums, m, out);
 }
 
+/**
+ * @brief Doublers: picks a cell in each row (from row r on), in a column and box not taken yet, with a digit not
+ *        taken yet; backtracks
+ * @param[in] full  the solution
+ * @param[in] r  the row to pick in
+ * @param[in] cols  the columns taken (bit c)
+ * @param[in] boxes  the boxes taken
+ * @param[in] digits  the digits taken (bit d)
+ * @param[in,out] rng  the random state
+ * @param[out] dbl  gets 1 at each cell picked
+ * @return true if all nine rows got one
+ */
+static bool doubler_pick(const uint8_t full[81], int r, unsigned cols, unsigned boxes, unsigned digits, uint32_t *rng,
+                         uint8_t dbl[81])
+{
+    if (r == 9) {
+        return true;
+    }
+    uint8_t order[9];
+    for (int c = 0; c < 9; c++) {
+        order[c] = (uint8_t)c;
+    }
+    for (int i = 8; i > 0; i--) {
+        int j = (int)(rnd(rng) % (uint32_t)(i + 1));
+        uint8_t t = order[i];
+        order[i] = order[j];
+        order[j] = t;
+    }
+    for (int k = 0; k < 9; k++) {
+        const int c = order[k], b = r / 3 * 3 + c / 3, d = full[r * 9 + c];
+        if ((cols >> c & 1) || (boxes >> b & 1) || (digits >> d & 1)) {
+            continue;
+        }
+        dbl[r * 9 + c] = 1;
+        if (doubler_pick(full, r + 1, cols | 1u << c, boxes | 1u << b, digits | 1u << d, rng, dbl)) {
+            return true;
+        }
+        dbl[r * 9 + c] = 0;
+    }
+    return false;
+}
+
+/* (documented in gen_internal.h) */
+bool gen_doubler_cages(const uint8_t full[81], int max_size, uint32_t *rng, uint8_t dbl[81], sudoku_geom_t *out)
+{
+    memset(dbl, 0, 81);
+    if (!doubler_pick(full, 0, 0, 0, 0, rng, dbl) || !gen_killer_cages(full, max_size, rng, out)) {
+        return false;
+    }
+    uint8_t cage_of[81], sums[CAGES_MAX];
+    memcpy(cage_of, out->cage_of, 81);
+    const int n = out->ncages;
+    for (int k = 0; k < n; k++) {
+        sums[k] = out->cage_sum[k];
+    }
+    for (int c = 0; c < 81; c++) {
+        if (dbl[c]) {
+            sums[cage_of[c]] = (uint8_t)(sums[cage_of[c]] + full[c]);   /* (its digit once more) */
+        }
+    }
+    return gen_geom_doubler(cage_of, sums, n, out);
+}
+
 /* (documented in gen_internal.h) */
 bool gen_product_cages(const uint8_t full[81], int max_size, uint32_t *rng, sudoku_geom_t *out)
 {

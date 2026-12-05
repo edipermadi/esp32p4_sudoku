@@ -47,6 +47,7 @@ bool share_text(const sudoku_geom_t *G, int variant, const uint8_t *givens, char
     case VAR_SUMLESS:
     case VAR_PRODUCT:
     case VAR_CALC:
+    case VAR_DOUBLER:
     case VAR_REGIONS:
         key = sudoku_cages_text(G, extra, sizeof(extra)) ? "cages" : NULL;
         break;
@@ -185,6 +186,7 @@ int share_pz_line(const sudoku_geom_t *G, int variant, int level, const uint8_t 
     case VAR_SUMLESS:
     case VAR_PRODUCT:
     case VAR_CALC:
+    case VAR_DOUBLER:
     case VAR_REGIONS:
         if (sudoku_cages_text(G, extra, sizeof(extra))) {
             cages = extra;

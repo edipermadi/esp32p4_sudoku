@@ -261,6 +261,7 @@ void sudoku_layout_texts(const sudoku_geom_t *g, char *cages, int cages_len, cha
     case VAR_PRODUCT:
     case VAR_REGIONS:
     case VAR_CALC:
+    case VAR_DOUBLER:
         sudoku_cages_text(g, cages, cages_len);
         break;
     case VAR_QUAD:
@@ -1363,6 +1364,21 @@ bool sudoku_geom_killer_text(const char *text, sudoku_geom_t *out)
         sums[k] = (uint8_t)nums[k];
     }
     return gen_geom_killer(cage_of, sums, n, out);
+}
+
+/* (documented in generator.h) */
+bool sudoku_geom_doubler_text(const char *text, sudoku_geom_t *out)
+{
+    uint8_t cage_of[81], sums[CAGES_MAX];
+    uint16_t nums[CAGES_MAX];
+    int n;
+    if (!read_cages(text, 90, cage_of, nums, NULL, &n)) {
+        return false;
+    }
+    for (int k = 0; k < n; k++) {
+        sums[k] = (uint8_t)nums[k];
+    }
+    return gen_geom_doubler(cage_of, sums, n, out);
 }
 
 /* (documented in generator.h) */
