@@ -7,6 +7,7 @@
 #include "ui_mancala.h"
 #include "ui_internal.h"
 #include "mancala_core.h"
+#include "ui_settings.h"
 #include "avatars.h"
 #include "avatar_store.h"
 #include "avatar_search_core.h"
@@ -22,6 +23,7 @@ static void mc_draw_cb(lv_event_t *e);
 static void mc_undo_tap_cb(lv_event_t *e);
 static void mc_new_tap_cb(lv_event_t *e);
 static void mc_mode_cb(lv_event_t *e);
+static void mc_rule_cb(lv_event_t *e);
 static void poll(lv_timer_t *t);
 static void refresh(void);
 static void pit_xy(int pit, int *x, int *y);
@@ -62,6 +64,7 @@ static const uint32_t SEED_COLOR[] = {0x4E9BE6, 0xE65A4E, 0x5BBF6A, 0xF2C14E, 0x
 static mancala_t s_g;                   /**< the game */
 static bool s_started;                  /**< s_g is set up */
 static int s_mode;                      /**< 0 two players, 1..3 against the board (Easy..Hard) */
+static mancala_rule_t s_rule;           /**< the rules (the dropdown) */
 static int s_first;                     /**< who began this game (alternates) */
 
 /* the sowing being shown: s_show is what's drawn, catching up with s_g one seed a step */
@@ -232,7 +235,7 @@ static void new_game(void)
 {
     s_first = s_started ? s_first ^ 1 : 0;
     s_started = true;
-    mancala_init(&s_g, s_first);
+    mancala_init(&s_g, s_first, s_rule);
     pick_faces();
     s_again = false;
     s_gen++;
@@ -396,16 +399,19 @@ static void sow_step(void)
         s_open = true;
         s_wait_us = (n > 12 ? 60 : 160) * 1000;
         sfx_play(SFX_TOUCH);
-        if (s_step == n && s_sow.capture < 0 && !s_sow.ended) {
+        if (s_step == n && !s_sow.took && !s_sow.ended) {
             s_step = n + 2;                 /* (nothing more: done at the next step) */
             s_wait_us = 250 * 1000;
         }
     } else if (s_step == n) {
         s_wait_us = 300 * 1000;
-        if (s_sow.capture >= 0) {           /* the capture: both pits lifted out, into the store */
-            const int last = 12 - s_sow.capture, store = s_sow.from < 7 ? 6 : 13;
-            s_show[s_sow.capture] = 0;
-            s_show[last] = 0;
+        if (s_sow.took) {                   /* the capture: its pits lifted out, into the store */
+            const int last = s_sow.path[n - 1], store = s_sow.from < 7 ? 6 : 13;
+            for (int p = 0; p < MANCALA_CELLS; p++) {
+                if (s_sow.took & (1u << p)) {
+                    s_show[p] = 0;
+                }
+            }
             s_carry = s_sow.captured;
             s_open = false;
             hand_move(last, LIFT, 0);
@@ -676,7 +682,12 @@ static void refresh(void)
         snprintf(text, sizeof(text), " ");
     } else if (r < 0) {
         const int who = mancala_turn(&s_g);
-        const char *again = s_again ? "Again! " : "";
+        bool feed = false;                      /* (Oware: the other row empty, a move must reach it) */
+        for (int p = who ? 0 : 7, k = 0; s_rule == MANCALA_OWARE && k < MANCALA_PITS; k++) {
+            feed |= s_g.pos.pit[p + k] != 0;
+        }
+        feed = s_rule == MANCALA_OWARE && !feed;
+        const char *again = feed ? "Feed the empty row! " : s_again ? "Again! " : "";
         if (vs_board()) {
             snprintf(text, sizeof(text), "%s%s", who ? "The board is thinking ..." : again,
                      who ? "" : "Your turn: tap a pit of your row");
@@ -817,6 +828,41 @@ static void mc_mode_cb(lv_event_t *e)
     think();
 }
 
+/** the rules' dropdown, in mancala_rule_t's order */
+static const char RULE_OPTIONS[] = "Kalah, 4 seeds\nKalah, 6 seeds\nKalah, empty capture\nOware";
+
+/** how each is played, under the board */
+static const char *const RULE_HOW[MANCALA_RULES] = {
+    "Sow a pit's seeds one by one, counter-clockwise. The last in your store: go again. The last in an empty pit of "
+    "yours: take it and the pit opposite. When a row is empty, each side's seeds go to its store; the most wins.",
+    "Kalah with six seeds a pit. Sow counter-clockwise; the last in your store: go again. The last in an empty pit "
+    "of yours: take it and the pit opposite. When a row is empty, each side's seeds go to its store; the most wins.",
+    "Sow counter-clockwise; the last in your store: go again. The last in an empty pit of yours: take it and the pit "
+    "opposite, even an empty one. When a row is empty, each side's seeds go to its store; the most wins.",
+    "Sow counter-clockwise, past the stores. The last seed making 2 or 3 in the other row takes it, and the pits "
+    "before it while they hold 2 or 3 (not all of them). Leave the other row something to play. More than 24 wins.",
+};
+static lv_obj_t *s_how;                 /**< the rules under the board */
+
+/**
+ * @brief The rules' dropdown: a new game under them, player 1 first.
+ * @param[in] e  the event
+ */
+static void mc_rule_cb(lv_event_t *e)
+{
+    const uint32_t sel = lv_dropdown_get_selected(lv_event_get_target_obj(e));
+    if (sel >= MANCALA_RULES || (mancala_rule_t)sel == s_rule) {
+        return;
+    }
+    s_rule = (mancala_rule_t)sel;
+    s_started = false;
+    new_game();
+    lv_label_set_text_static(s_how, RULE_HOW[s_rule]);
+    lv_obj_invalidate(s_board);
+    refresh();
+    think();
+}
+
 /**
  * @brief A player's row's name, over or under it: its emoji and its text, centred (refresh() fills them in).
  * @param[in] scr  the screen
@@ -893,13 +939,14 @@ void mancala_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb)
     lv_obj_add_event_cb(s_board, mc_board_cb, LV_EVENT_PRESSED, NULL);   /* (on the press: quick) */
     lv_obj_add_event_cb(s_board, mc_draw_cb, LV_EVENT_DRAW_MAIN_END, NULL);
 
-    lv_obj_t *how = make_wrap_text(scr, &lv_font_montserrat_16, C_MUTED,
-                                   "Sow a pit's seeds one by one, counter-clockwise. The last in your store: go again. "
-                                   "The last in an empty pit of yours: take it and the pit opposite. When a row is "
-                                   "empty, each side's seeds go to its store; the most seeds wins.");
-    lv_obj_set_width(how, SCR_W - 48);
-    lv_obj_set_style_text_align(how, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_pos(how, 24, BOARD_Y + BOARD_H + 52);
+    s_how = make_wrap_text(scr, &lv_font_montserrat_16, C_MUTED, RULE_HOW[s_rule]);
+    lv_obj_set_width(s_how, SCR_W - 48);
+    lv_obj_set_style_text_align(s_how, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(s_how, 24, BOARD_Y + BOARD_H + 52);
+
+    lv_obj_t *dd = settings_dropdown(scr, RULE_OPTIONS, (uint32_t)s_rule, 250, mc_rule_cb);   /* the rules */
+    lv_obj_set_align(dd, LV_ALIGN_TOP_LEFT);
+    lv_obj_set_pos(dd, 296, 10);
 
     s_timer = lv_timer_create(poll, POLL_MS, NULL);
     lv_timer_pause(s_timer);
@@ -930,8 +977,9 @@ bool is_mancala_in_progress(void)
 void mancala_ui_dump(games_dump_fn out)
 {
     const int r = mancala_result(&s_g);
-    out("MINI mancala mode=%s turn=%d result=%s store=%d:%d moves=%u last=%d again=%d busy=%d think=%d\n",
-        games_mode_name(s_mode), mancala_turn(&s_g) + 1, r < 0 ? "going" : r == 2 ? "draw" : r ? "2" : "1",
+    static const char *const RULE_NAME[MANCALA_RULES] = {"kalah4", "kalah6", "kalah_empty", "oware"};
+    out("MINI mancala rule=%s mode=%s turn=%d result=%s store=%d:%d moves=%u last=%d again=%d busy=%d think=%d\n",
+        RULE_NAME[s_rule], games_mode_name(s_mode), mancala_turn(&s_g) + 1, r < 0 ? "going" : r == 2 ? "draw" : r ? "2" : "1",
         s_g.pos.pit[6], s_g.pos.pit[13], (unsigned)s_g.moves, s_g.last, s_again, is_sowing() || s_busy || boards_turn(), s_think_ms);
     char line[48];
     int k = 0;

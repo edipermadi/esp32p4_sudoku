@@ -461,37 +461,42 @@ wait 800
 expect games
 swipe 360 600 360 200 400   # the list's end
 wait 800
-tap 537 570                 # Mancala, 2 players: twelve moves of an opening (each sown seed by seed)
+tap 537 570                 # Mancala, 2 players: twelve moves of an opening (each sown seed by seed: a
+                            # second and 0.4 s a seed)
 wait 800
 expect mancala
+tap 420 36                  # the rules: Kalah, 4 seeds (the dropdown's first)
+wait 500
+tap 420 92
+wait 300
 tap Hard                    # (the tabs start a new game, player 1 first)
 wait 300
 tap 2 players
 wait 300
 tap 320 404                 # player 1: pit 3, the last seed in the store: again
-wait 2500
+wait 2600
 tap 160 404
-wait 2500
+wait 2600
 tap 160 288                 # player 2
-wait 2500
+wait 2600
 tap 480 404
-wait 2500
+wait 3400
 tap 480 288
-wait 2500
+wait 3000
 tap 160 288
-wait 2500
+wait 1400
 tap 400 288
-wait 2500
+wait 3400
 tap 160 404
-wait 2500
+wait 1800
 tap 160 288
-wait 2500
+wait 1400
 tap 560 288
-wait 2500
+wait 3000
 tap 240 404
-wait 2500
+wait 4200
 tap 480 288
-wait 2500
+wait 1800
 shot docs/screenshots/mancala.png
 tap 72 36                   # Back to Games
 wait 800

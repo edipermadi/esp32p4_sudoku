@@ -15,16 +15,16 @@ extern "C" {
 /**
  * @defgroup ui_mancala Mancala screen
  * @ingroup topic_games
- * @brief The board (drawn by hand in one object): player 1's row along the bottom with its store on the right,
- *        player 2's (the board's) along the top with its store on the left, the seeds as marbles in shaded hollows and each
- *        pit's count (on a blue pill for player 1's, red for player 2's). Each row is named with its player's emoji (the board's a robot, a person's a random face),
- *        the player to move's bright. Tapping a pit of your row sows it; a hand (drawn: a person's, or a metal one for the board) grabs its
- *        seeds in a fist and goes round opening over each pit to drop one,
- *        then a capture or the end's sweep. Tabs pick the opponent: 2 players on the one board, or the board
- *        itself at Easy, Medium or Hard (its search runs in a task on core 0, so the screen keeps going).
- *        Undo takes back the last move (against the board: back to your turn); New game starts again, the
- *        other player beginning. Nothing is kept: the game stays in RAM only. The rules and the board's
- *        player: @ref mancala_core.
+ * @brief The board (drawn by hand in one object): player 1's row along the bottom with its store on the right, player
+ *        2's (the board's) along the top with its store on the left, the seeds as marbles in shaded hollows and each
+ *        pit's count (on a blue pill for player 1's, red for player 2's). Each row is named with its player's emoji
+ *        (the board's a robot, a person's a random face), the player to move's bright. Tapping a pit of your row sows
+ *        it; a hand (drawn: a person's, or a metal one for the board) grabs its seeds in a fist and goes round opening
+ *        over each pit to drop one, then a capture or the end's sweep. A dropdown picks the rules (Kalah with 4 or 6
+ *        seeds, or the empty capture; Oware). Tabs pick the opponent: 2 players on the one board, or the board itself
+ *        at Easy, Medium or Hard (its search runs in a task on core 0, so the screen keeps going). Undo takes back the
+ *        last move (against the board: back to your turn); New game starts again, the other player beginning. Nothing
+ *        is kept: the game stays in RAM only. The rules and the board's player: @ref mancala_core.
  * @{
  */
 

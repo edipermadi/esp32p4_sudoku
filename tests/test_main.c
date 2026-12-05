@@ -5144,6 +5144,7 @@ static int mancala_total(const mancala_t *g)
 
 /**
  * @brief One Mancala game between two of the board's levels.
+ * @param[in] rule  the rules
  * @param[in] l0  player 0's level
  * @param[in] l1  player 1's level
  * @param[in] first  who begins
@@ -5151,16 +5152,17 @@ static int mancala_total(const mancala_t *g)
  * @param[out] max_nodes  gets the most positions a move took (may be NULL)
  * @return mancala_result() at the end, -2 if a move was refused or the seeds didn't add up
  */
-static int mancala_match(mancala_level_t l0, mancala_level_t l1, int first, uint32_t seed, uint32_t *max_nodes)
+static int mancala_match(mancala_rule_t rule, mancala_level_t l0, mancala_level_t l1, int first, uint32_t seed,
+                         uint32_t *max_nodes)
 {
     mancala_t g;
-    mancala_init(&g, first);
+    mancala_init(&g, first, rule);
     uint32_t most = 0;
     while (mancala_result(&g) < 0) {
         uint32_t nodes;
         const int m = mancala_best_move(&g, mancala_turn(&g) ? l1 : l0, seed + g.moves * 7919u, &nodes);
         most = nodes > most ? nodes : most;
-        if (!mancala_play(&g, m, NULL) || mancala_total(&g) != MANCALA_ALL) {
+        if (!mancala_play(&g, m, NULL) || mancala_total(&g) != mancala_seeds(&g)) {
             return -2;
         }
     }
@@ -5179,7 +5181,7 @@ static void test_mancala(void)
 {
     mancala_t g;
     mancala_sow_t sow;
-    mancala_init(&g, 0);
+    mancala_init(&g, 0, MANCALA_KALAH4);
     CHECK(mancala_turn(&g) == 0 && mancala_result(&g) == -1 && mancala_total(&g) == 48 && g.pos.pit[6] == 0);
     CHECK(!is_mancala_playable(&g, 7) && !is_mancala_playable(&g, 6) && !mancala_play(&g, 13, NULL));
     /* pit 2's four seeds: 3, 4, 5 and the store: another turn */
@@ -5190,7 +5192,7 @@ static void test_mancala(void)
     CHECK(mancala_undo(&g) && mancala_turn(&g) == 0 && g.pos.pit[5] == 5 && mancala_undo(&g) && g.pos.pit[2] == 4);
     CHECK(!mancala_undo(&g) && g.moves == 0);
     /* a big pit goes round, skipping the other store */
-    mancala_init(&g, 0);
+    mancala_init(&g, 0, MANCALA_KALAH4);
     memset(g.pos.pit, 0, sizeof(g.pos.pit));
     g.pos.pit[0] = 20;
     g.pos.pit[9] = 28;
@@ -5200,7 +5202,7 @@ static void test_mancala(void)
     }
     CHECK(g.pos.pit[13] == 0 && g.pos.pit[0] == 1);         /* (13 pits a round: 20 seeds reach pit 0 again) */
     /* a capture: the last seed in empty pit 3, pit 9 opposite holds 5 */
-    mancala_init(&g, 0);
+    mancala_init(&g, 0, MANCALA_KALAH4);
     memset(g.pos.pit, 0, sizeof(g.pos.pit));
     g.pos.pit[1] = 2;
     g.pos.pit[0] = 1;
@@ -5208,10 +5210,10 @@ static void test_mancala(void)
     g.pos.pit[11] = 3;
     g.pos.pit[6] = 10;
     g.pos.pit[13] = 27;
-    CHECK(mancala_total(&g) == 48 && mancala_play(&g, 1, &sow) && sow.capture == 9 && sow.captured == 6);
+    CHECK(mancala_total(&g) == 48 && mancala_play(&g, 1, &sow) && sow.took == (1u << 9 | 1u << 3) && sow.captured == 6);
     CHECK(g.pos.pit[3] == 0 && g.pos.pit[9] == 0 && g.pos.pit[6] == 16 && mancala_turn(&g) == 1 && !sow.ended);
     /* the end: player 1's last seeds sown, its row empty: player 0's row swept into its store */
-    mancala_init(&g, 1);
+    mancala_init(&g, 1, MANCALA_KALAH4);
     memset(g.pos.pit, 0, sizeof(g.pos.pit));
     g.pos.pit[12] = 1;
     g.pos.pit[2] = 3;
@@ -5221,10 +5223,10 @@ static void test_mancala(void)
     CHECK(mancala_result(&g) == 1 && !is_mancala_playable(&g, 2) && mancala_best_move(&g, MANCALA_HARD, 1, NULL) == -1);
     /* the board's player: takes another turn at the start (pit 2), and a capture worth more than anything else */
     for (int lv = MANCALA_MEDIUM; lv <= MANCALA_HARD; lv++) {
-        mancala_init(&g, 0);
+        mancala_init(&g, 0, MANCALA_KALAH4);
         const int m = mancala_best_move(&g, (mancala_level_t)lv, 5, NULL);
         CHECK(m == 2 || m == 5 || m == 4);                /* (2 plays again; strong players often open 2 or 5) */
-        mancala_init(&g, 0);
+        mancala_init(&g, 0, MANCALA_KALAH4);
         memset(g.pos.pit, 0, sizeof(g.pos.pit));
         g.pos.pit[0] = 1;
         g.pos.pit[4] = 1;
@@ -5239,11 +5241,11 @@ static void test_mancala(void)
     uint32_t most = 0;
     for (uint32_t s = 1; s <= 10; s++) {
         for (int first = 0; first < 2; first++) {
-            int r = mancala_match(MANCALA_MEDIUM, MANCALA_EASY, first, s, NULL);
+            int r = mancala_match(MANCALA_KALAH4, MANCALA_MEDIUM, MANCALA_EASY, first, s, NULL);
             med += r == 0;
             bad += r == -2;
             uint32_t n = 0;
-            r = mancala_match(MANCALA_HARD, MANCALA_MEDIUM, first, s, &n);
+            r = mancala_match(MANCALA_KALAH4, MANCALA_HARD, MANCALA_MEDIUM, first, s, &n);
             hard += r == 0;
             bad += r == -2;
             most = n > most ? n : most;
@@ -5253,6 +5255,103 @@ static void test_mancala(void)
     printf("      mancala: Medium beat Easy %d of %d, Hard beat Medium %d of %d, most positions a move %u\n", med,
            games, hard, games, (unsigned)most);
     CHECK(bad == 0 && med * 4 >= games * 3 && hard * 3 >= games * 2);
+    /* Kalah 6: 72 seeds */
+    mancala_init(&g, 0, MANCALA_KALAH6);
+    CHECK(mancala_seeds(&g) == 72 && mancala_total(&g) == 72 && g.pos.pit[0] == 6);
+    CHECK(mancala_play(&g, 0, &sow) && sow.n == 6 && sow.path[5] == 6 && sow.again);
+    /* the empty capture: the last seed in an empty pit of yours, nothing opposite: it alone goes to the store */
+    for (int rule = MANCALA_KALAH4; rule <= MANCALA_KALAH_EMPTY; rule += 2) {
+        mancala_init(&g, 0, (mancala_rule_t)rule);
+        memset(g.pos.pit, 0, sizeof(g.pos.pit));
+        g.pos.pit[1] = 2;
+        g.pos.pit[0] = 1;
+        g.pos.pit[11] = 3;
+        g.pos.pit[6] = 20;
+        g.pos.pit[13] = 22;
+        CHECK(mancala_play(&g, 1, &sow));
+        if (rule == MANCALA_KALAH_EMPTY) {
+            CHECK(sow.took == (1u << 3 | 1u << 9) && sow.captured == 1 && g.pos.pit[3] == 0 && g.pos.pit[6] == 21);
+        } else {
+            CHECK(sow.took == 0 && g.pos.pit[3] == 1 && g.pos.pit[6] == 20);
+        }
+    }
+    /* Oware: no store sown into, nobody plays again */
+    mancala_init(&g, 0, MANCALA_OWARE);
+    CHECK(mancala_play(&g, 2, &sow) && sow.path[3] == 7 && !sow.again && mancala_turn(&g) == 1 && g.pos.pit[6] == 0);
+    /* a capture: the last seed makes 2 in pit 9, pit 8 holds 3 and pit 7 holds 2 after the sowing: all three */
+    mancala_init(&g, 0, MANCALA_OWARE);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[4] = 4;                           /* sows 5, 7, 8, 9 */
+    g.pos.pit[7] = 1;
+    g.pos.pit[8] = 2;
+    g.pos.pit[9] = 1;
+    g.pos.pit[11] = 5;
+    g.pos.pit[0] = 34;
+    CHECK(mancala_total(&g) == 47 && mancala_play(&g, 4, &sow));
+    CHECK(sow.took == (1u << 7 | 1u << 8 | 1u << 9) && sow.captured == 7 && g.pos.pit[6] == 7 && g.pos.pit[11] == 5);
+    /* a grand slam takes nothing: the same, pit 11 empty */
+    mancala_init(&g, 0, MANCALA_OWARE);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[4] = 4;
+    g.pos.pit[7] = 1;
+    g.pos.pit[8] = 2;
+    g.pos.pit[9] = 1;
+    g.pos.pit[0] = 39;
+    CHECK(mancala_play(&g, 4, &sow) && sow.took == 0 && g.pos.pit[6] == 0 && g.pos.pit[9] == 2);
+    /* 12 or more skip the pit sown from */
+    mancala_init(&g, 0, MANCALA_OWARE);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[0] = 12;
+    g.pos.pit[10] = 36;
+    CHECK(mancala_play(&g, 0, &sow) && g.pos.pit[0] == 0 && g.pos.pit[1] == 2 && sow.path[11] == 1);
+    for (int i = 0; i < sow.n; i++) {
+        CHECK(sow.path[i] != 0 && sow.path[i] != 6 && sow.path[i] != 13);
+    }
+    /* the other row empty: only a move that feeds it */
+    mancala_init(&g, 0, MANCALA_OWARE);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[0] = 2;
+    g.pos.pit[4] = 2;
+    g.pos.pit[6] = 20;
+    g.pos.pit[13] = 24;
+    CHECK(!is_mancala_playable(&g, 0) && is_mancala_playable(&g, 4) && mancala_result(&g) == -1);
+    /* ... and none feeds it: the game ends, the mover takes its row */
+    g.pos.pit[4] = 1;
+    CHECK(mancala_result(&g) >= 0 && !is_mancala_playable(&g, 4) && mancala_best_move(&g, MANCALA_HARD, 1, NULL) == -1);
+    mancala_init(&g, 1, MANCALA_OWARE);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[12] = 1;                          /* player 2 sows its last seed into player 1's row */
+    g.pos.pit[1] = 1;
+    g.pos.pit[6] = 20;
+    g.pos.pit[13] = 22;
+    g.pos.pit[2] = 4;
+    CHECK(mancala_play(&g, 12, &sow) && !sow.ended && mancala_turn(&g) == 0 && is_mancala_playable(&g, 2) &&
+          !is_mancala_playable(&g, 0) && !is_mancala_playable(&g, 1));
+    /* more than half captured ends it */
+    mancala_init(&g, 0, MANCALA_OWARE);
+    memset(g.pos.pit, 0, sizeof(g.pos.pit));
+    g.pos.pit[5] = 1;
+    g.pos.pit[7] = 1;
+    g.pos.pit[8] = 3;
+    g.pos.pit[6] = 24;
+    g.pos.pit[13] = 19;
+    CHECK(mancala_total(&g) == 48 && mancala_play(&g, 5, &sow) && sow.captured == 2 && sow.ended && mancala_result(&g) == 0);
+    /* the other rules: the board's levels in order, the seeds adding up */
+    for (int rule = MANCALA_KALAH6; rule < MANCALA_RULES; rule++) {
+        int m = 0, h = 0, bad2 = 0;
+        for (uint32_t sd = 1; sd <= 3; sd++) {
+            for (int first = 0; first < 2; first++) {
+                int r = mancala_match((mancala_rule_t)rule, MANCALA_MEDIUM, MANCALA_EASY, first, sd, NULL);
+                m += r == 0;
+                bad2 += r == -2;
+                r = mancala_match((mancala_rule_t)rule, MANCALA_HARD, MANCALA_MEDIUM, first, sd, NULL);
+                h += r == 0;
+                bad2 += r == -2;
+            }
+        }
+        printf("      mancala rule %d: Medium beat Easy %d of 6, Hard beat Medium %d of 6\n", rule, m, h);
+        CHECK(bad2 == 0 && m >= 4 && h >= 4);
+    }
 }
 
 /**
