@@ -257,6 +257,9 @@ src/ui_saver_hourglass.c the hourglass screen saver: the grains as 4 px squares 
                         the clock's next minute begins
 src/ui_saver_galton.c   the Galton board screen saver: shaded ball and peg sprites, the board and settled balls
                         in a background picture, the moving balls' boxes put back from it and drawn again
+src/ui_saver_viz.c      the music visualizer screen saver: a task reads the microphones into a ring (Gibberlink
+                        and the Spectrum analyzer paused meanwhile); the painter takes the latest sound for each
+                        picture, and the PPA scales it up three times into the screen's
 src/ui_saver_mandel.c   the Mandelbrot screen saver: a worker task makes the next level while the shown one is
                         scaled up frame by frame; the zoom keeps the worker's pace; fades between dives
 src/ui_saver_automata.c the cellular automata screen savers (Game of Life, Brian's Brain, Langton's ant and the
@@ -293,6 +296,9 @@ src/saver_hourglass_core.c an hourglass without LVGL: a falling sand automaton (
                         over by mirroring the rows; the cells each step changes
 src/saver_galton_core.c a Galton board without LVGL: balls under gravity, a coin toss and a hop at each row's
                         first peg, steered into packed places in their bins; held, emptied, again; the bell curve
+src/saver_viz_core.c    a music visualizer without LVGL: the sound's waveform (from a zero crossing, its scale
+                        following the music), spectrum bands and beats; a feedback picture (240x240) warped
+                        through a mesh, dimmed, the sound drawn over it; four looks blending into each other
 src/saver_mandel_core.c a Mandelbrot zoom without LVGL: levels (keys) each twice as deep, a quarter of each from
                         the one before, inside spots skipped; the autopilot; a frame scaled from a key; past
                         level 10, perturbation: the middle in 128-bit fixed point (Q5.123), its orbit worked

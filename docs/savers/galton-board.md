@@ -14,4 +14,4 @@ The board is in `src/saver_galton_core.c`, the drawing in `src/ui_saver_galton.c
 
 Choose it under **Settings → Display → Screen saver** ("Galton board"). It is number 33 in `sudoku.db` (`saver_clock`), and devctl's `saver 33` shows it at once.
 
-[← Hourglass](hourglass.md) · [Life →](life.md)
+[← Hourglass](hourglass.md) · [Music visualizer →](music-visualizer.md)

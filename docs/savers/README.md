@@ -27,6 +27,7 @@ Each screen saver has a page of its own, in the order Settings lists them:
 - [Snake](snake.md): a snake eating fruit and vegetables until it fills the screen
 - [Hourglass](hourglass.md): falling sand, the glass turned over each minute
 - [Galton board](galton-board.md): balls through pegs filling a bell curve
+- [Music visualizer](music-visualizer.md): what the microphones hear, as streaming, swirling trails
 - [Life](life.md): Conway's Game of Life
 - [Brian's Brain](brians-brain.md): a cellular automaton of streaming spaceships
 - [Langton's ant](langtons-ant.md): an ant that builds a highway out of chaos
@@ -64,5 +65,5 @@ Each screen saver has a page of its own, in the order Settings lists them:
 | ![The galaxy collision screen saver](../screenshots/saver-galaxy.png) | ![The Ising magnet screen saver](../screenshots/saver-ising.png) | ![The cloth screen saver](../screenshots/saver-cloth.png) |
 | **[3D maze](3d-maze.md)** | **[Snake](snake.md)** | **[Hourglass](hourglass.md)** |
 | ![The 3D maze screen saver](../screenshots/saver-maze3d.png) | ![The snake screen saver](../screenshots/saver-snake.png) | ![The hourglass screen saver](../screenshots/saver-hourglass.png) |
-| **[Galton board](galton-board.md)** | | |
-| ![The Galton board screen saver](../screenshots/saver-galton.png) | | |
+| **[Galton board](galton-board.md)** | **[Music visualizer](music-visualizer.md)** | |
+| ![The Galton board screen saver](../screenshots/saver-galton.png) | ![The music visualizer screen saver](../screenshots/saver-viz.png) | |

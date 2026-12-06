@@ -51,6 +51,7 @@
 #include "saver_snake_core.h"
 #include "saver_hourglass_core.h"
 #include "saver_galton_core.h"
+#include "saver_viz_core.h"
 #include "saver_galaxy_core.h"
 #include "four_core.h"
 #include "reversi_core.h"
@@ -6330,6 +6331,127 @@ static void test_hourglass(void)
     CHECK(hourglass_grains() == 0 && hourglass_cell(0, 0) == HG_GLASS && hourglass_step() == 0);
 }
 
+static int16_t viz_pcm[VIZ_FFT];            /**< viz_feed()'s latest samples */
+
+/**
+ * @brief Sound into the music visualizer: a sine (or a burst of bass, or silence), fed and stepped a 40 ms frame
+ *        at a time at 24 kHz.
+ * @param[in] amp  the sine's amplitude
+ * @param[in] hz  its frequency, Hz
+ * @param[in] frames  frames fed
+ * @param[in] burst_every  frames: the sine sounds only the first 3 of each this many (0: always)
+ * @param[in,out] ph  the sine's phase, kept between calls
+ * @return the beats found
+ */
+static int viz_feed(float amp, float hz, int frames, int burst_every, double *ph)
+{
+    int16_t *pcm = viz_pcm;
+    int beats = 0;
+    for (int f = 0; f < frames; f++) {
+        const bool on = !burst_every || f % burst_every < 3;
+        memmove(pcm, pcm + 960, (VIZ_FFT - 960) * sizeof(int16_t));
+        for (int i = VIZ_FFT - 960; i < VIZ_FFT; i++) {
+            pcm[i] = (int16_t)(on ? amp * sin(*ph) : 0);
+            *ph += 2 * M_PI * hz / 24000.0;
+        }
+        viz_sound(pcm, 24000.0f, 40);
+        beats += is_viz_beat();
+        viz_step(40);
+    }
+    return beats;
+}
+
+/**
+ * @brief The music visualizer (the screen saver, saver_viz_core.c): it starts black; silence draws a calm shape
+ *        and finds no beats; the waveform's scale follows the music (loud and quiet sines both fill it), but not
+ *        silence's hiss; a bass burst each half second is a beat each time, a steady bass only once; a tone shows
+ *        in its band; every look draws something and fades when the sound stops being drawn; the frame is the
+ *        picture scaled up; the same seed and sound, the same picture.
+ */
+static void test_viz(void)
+{
+    static const uint32_t COLOURS[VIZ_COLOURS] = {0x58C4DD, 0x5CD0B3, 0x83C167, 0xE8C11C, 0xF0AC5F, 0xFC6255, 0xD147BD};
+    CHECK(viz_start(5, COLOURS));
+    bool black = true;
+    for (int y = 0; y < VIZ_W; y += 7) {
+        for (int x = 0; x < VIZ_W; x += 7) {
+            black &= viz_pixel(x, y) == 0;
+        }
+    }
+    CHECK(black);
+    double ph = 0;
+    CHECK(viz_feed(0, 100, 50, 0, &ph) == 0);       /* silence: no beats, a flat shape drawn */
+    int lit = 0;
+    for (int y = 0; y < VIZ_W; y++) {
+        for (int x = 0; x < VIZ_W; x++) {
+            lit += viz_pixel(x, y) != 0;
+        }
+    }
+    CHECKF(lit > 500, "viz: %d pixels lit in silence", lit);
+    CHECK(viz_wave_peak() == 0);
+    viz_feed(20000, 300, 20, 0, &ph);               /* loud */
+    CHECKF(viz_wave_peak() > 0.9f, "viz: loud sine's peak %.2f", viz_wave_peak());
+    viz_feed(1500, 300, 120, 0, &ph);               /* quieter, after a while: filling it again */
+    CHECKF(viz_wave_peak() > 0.85f, "viz: quiet sine's peak %.2f", viz_wave_peak());
+    viz_feed(40, 300, 120, 0, &ph);                 /* hiss: small */
+    CHECKF(viz_wave_peak() < 0.15f, "viz: hiss's peak %.2f", viz_wave_peak());
+
+    CHECK(viz_start(5, COLOURS));                   /* beats: a bass burst each 0.48 s, 10 s */
+    int beats = viz_feed(12000, 90, 250, 12, &ph);
+    CHECKF(beats >= 19 && beats <= 21, "viz: %d beats of 21 bursts", beats);
+    CHECK(viz_start(5, COLOURS));
+    beats = viz_feed(12000, 90, 250, 0, &ph);       /* a steady bass: its start only */
+    CHECKF(beats == 1, "viz: %d beats in a steady bass", beats);
+    viz_feed(12000, 1000, 10, 0, &ph);              /* a 1 kHz tone: its band tops the rest */
+    int top = 0;
+    for (int b = 1; b < VIZ_BANDS; b++) {
+        top = viz_band(b) > viz_band(top) ? b : top;
+    }
+    const float b_hz = 60.0f * powf(8000.0f / 60.0f, (top + 0.5f) / VIZ_BANDS);
+    CHECKF(b_hz > 800 && b_hz < 1250 && viz_band(top) > 0.9f, "viz: 1 kHz in the band at %.0f Hz", b_hz);
+
+    for (int p = 0; p < VIZ_PRESETS; p++) {         /* each look draws, and its trails fade */
+        CHECK(viz_start(9, COLOURS));
+        viz_preset_set(p);
+        viz_feed(8000, 220, 25, 0, &ph);
+        uint32_t lit_sum = 0;
+        for (int y = 0; y < VIZ_W; y += 2) {
+            for (int x = 0; x < VIZ_W; x += 2) {
+                lit_sum += (viz_pixel(x, y) >> 8) & 0xFF;
+            }
+        }
+        viz_feed(0, 220, 0, 0, &ph);
+        CHECKF(lit_sum > 20000 && viz_preset() == p, "viz: look %d lit %u", p, (unsigned)lit_sum);
+    }
+    static uint16_t frame[VIZ_SCREEN * VIZ_SCREEN];
+    viz_frame(frame);
+    bool scaled = true;
+    for (int y = 0; y < VIZ_W; y += 3) {
+        for (int x = 0; x < VIZ_W; x += 5) {
+            const uint32_t p = viz_pixel(x, y);
+            const uint16_t c = (uint16_t)(((p >> 8) & 0xF800) | ((p >> 5) & 0x07E0) | ((p >> 3) & 0x1F));
+            scaled &= frame[VIZ_SCALE * y * VIZ_SCREEN + VIZ_SCALE * x] == c &&
+                      frame[(VIZ_SCALE * y + VIZ_SCALE - 1) * VIZ_SCREEN + VIZ_SCALE * x + VIZ_SCALE - 1] == c;
+        }
+    }
+    CHECK(scaled);
+    uint32_t sig[2];                                /* the same seed and sound, the same picture */
+    for (int k = 0; k < 2; k++) {
+        CHECK(viz_start(77, COLOURS));
+        memset(viz_pcm, 0, sizeof(viz_pcm));
+        ph = 0;
+        viz_feed(9000, 140, 60, 8, &ph);
+        sig[k] = 0;
+        for (int y = 0; y < VIZ_W; y++) {
+            for (int x = 0; x < VIZ_W; x++) {
+                sig[k] = sig[k] * 31 + viz_pixel(x, y);
+            }
+        }
+    }
+    CHECK(sig[0] == sig[1]);
+    viz_free();
+}
+
 /**
  * @brief The Galton board (the screen saver, saver_galton_core.c): the bins fill as a binomial would (over 20
  *        runs: mean the middle bin, variance near GT_ROWS / 4), every ball stays between the walls and settles
@@ -6750,6 +6872,7 @@ int main(int argc, char **argv)
         {"snake (screen saver)", test_snake},
         {"hourglass (screen saver)", test_hourglass},
         {"Galton board (screen saver)", test_galton},
+        {"music visualizer (screen saver)", test_viz},
         {"four in a row", test_four},
         {"reversi", test_reversi},
         {"mines", test_mines},

@@ -395,6 +395,7 @@ typedef enum {
     SAVER_MODE_SNAKE = 31,                  /**< a snake eating emoji fruit until it fills the screen */
     SAVER_MODE_HOURGLASS = 32,              /**< an hourglass of falling sand, turned over each minute */
     SAVER_MODE_GALTON = 33,                 /**< a Galton board: balls through pegs filling a bell curve */
+    SAVER_MODE_VIZ = 34,                    /**< a music visualizer of what the microphones hear */
     SAVER_MODE_COUNT                        /**< how many */
 } store_saver_t;
 /**

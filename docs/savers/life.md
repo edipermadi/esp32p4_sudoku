@@ -8,4 +8,4 @@ Conway's Game of Life on a 120 × 120 board of 6-pixel round dots whose edges wr
 
 Choose it under **Settings → Display → Screen saver** ("Life"). It is number 2 in `sudoku.db` (`saver_clock`), and devctl's `saver 2` shows it at once.
 
-[← Galton board](galton-board.md) · [Brian's Brain →](brians-brain.md)
+[← Music visualizer](music-visualizer.md) · [Brian's Brain →](brians-brain.md)
