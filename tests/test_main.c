@@ -5752,6 +5752,99 @@ static bool peg_brute(uint64_t pegs)
 }
 
 /**
+ * @brief A sine (or several) at notes into a note analysis, for long enough that every note's window is full.
+ * @param[out] nt  the analysis
+ * @param[in] fs  its rate, Hz
+ * @param[in] lo  its lowest note
+ * @param[in] hi  its highest
+ * @param[in] notes  the notes
+ * @param[in] k  how many
+ * @param[in] amp  each one's amplitude
+ * @param[out] db  the notes' levels afterwards
+ */
+static void notes_feed(notes_t *nt, float fs, int lo, int hi, const int *notes, int k, float amp, float *db)
+{
+    notes_init(nt, fs, lo, hi);
+    static float x[4800];
+    double ph[8] = {0};
+    for (int blk = 0; blk < 120; blk++) {               /* 12 to 24 s (C-1's window is about 4 s at 48 kHz) */
+        for (int i = 0; i < 4800; i++) {
+            double v = 0;
+            for (int j = 0; j < k; j++) {
+                v += amp * sin(ph[j]);
+                ph[j] += 2 * M_PI * note_hz(notes[j]) / fs;
+            }
+            x[i] = (float)v;
+        }
+        notes_push(nt, x, 4800);
+    }
+    notes_levels(nt, db);
+}
+
+/**
+ * @brief Tools > Note spectrum's sums: a sine at a note reads its level there (across A2 to C8 at 24 kHz, as the
+ *        screen reads them, and at the bottom, middle and top of the whole MIDI range at 48 kHz) with the
+ *        semitones either side far under it, notes outside the range reading nothing, a C major chord's three notes
+ *        found as the notes sounding, the names and frequencies, and silence reading nothing.
+ */
+static void test_notes(void)
+{
+    char nm[8];
+    note_name(60, nm);
+    CHECK(strcmp(nm, "C4") == 0);
+    note_name(61, nm);
+    CHECK(strcmp(nm, "C#4") == 0);
+    note_name(0, nm);
+    CHECK(strcmp(nm, "C-1") == 0);
+    note_name(127, nm);
+    CHECK(strcmp(nm, "G9") == 0);
+    CHECK(fabsf(note_hz(69) - 440.0f) < 0.01f && fabsf(note_hz(127) - 12543.85f) < 0.5f && fabsf(note_hz(0) - 8.176f) < 0.01f);
+
+    notes_t *nt = malloc(sizeof(notes_t));
+    static float db[NOTE_COUNT];
+    /* Note spectrum's range at the speaker's rate (A2 to C8 at 24 kHz), and the whole MIDI range at 48 kHz */
+    static const struct { float fs; int lo, hi, n; } ONE[] = {
+        {24000, 45, 108, 45}, {24000, 45, 108, 46}, {24000, 45, 108, 57}, {24000, 45, 108, 60}, {24000, 45, 108, 69},
+        {24000, 45, 108, 81}, {24000, 45, 108, 100}, {24000, 45, 108, 107}, {24000, 45, 108, 108},
+        {48000, 0, 127, 0}, {48000, 0, 127, 69}, {48000, 0, 127, 127},
+    };
+    for (size_t t = 0; t < sizeof(ONE) / sizeof(ONE[0]); t++) {
+        int n = ONE[t].n;
+        notes_feed(nt, ONE[t].fs, ONE[t].lo, ONE[t].hi, &n, 1, 16384.0f, db);   /* half scale: -6 dB */
+        float lo = n > ONE[t].lo ? db[n - 1] : -200.0f, hi = n < ONE[t].hi ? db[n + 1] : -200.0f;
+        CHECKF(fabsf(db[n] + 6.0f) < 1.0f && lo < db[n] - 25.0f && hi < db[n] - 25.0f,
+               "note %d: %.1f dB, %.1f below, %.1f above", n, db[n], lo, hi);
+        int loud = 0;                                   /* nothing else near it */
+        for (int m = 0; m < NOTE_COUNT; m++) {
+            loud += m != n && db[m] > db[n] - 20.0f;
+        }
+        CHECKF(loud == 0, "note %d: %d others within 20 dB", n, loud);
+    }
+
+    static const int C4[] = {60};                       /* outside the range: nothing */
+    notes_feed(nt, 24000.0f, 45, 108, C4, 1, 16384.0f, db);
+    CHECK(db[44] == -200.0f && db[109] == -200.0f);
+    static const int CHORD[] = {60, 64, 67};            /* C major: C4 E4 G4 */
+    notes_feed(nt, 24000.0f, 45, 108, CHORD, 3, 8000.0f, db);
+    int got[8], k = notes_peaks(db, -100.0f, 30.0f, 6.0f, got, 8);
+    CHECKF(k == 3 && got[0] == 60 && got[1] == 64 && got[2] == 67, "chord: %d notes, %d %d %d", k, got[0], got[1],
+           got[2]);
+    k = notes_peaks(db, -100.0f, 30.0f, 6.0f, got, 2);  /* room for two: the loudest two, by pitch */
+    CHECK(k == 2 && got[0] < got[1]);
+    for (int n = 0; n < NOTE_COUNT; n++) {              /* noise: bumps of 3 dB aren't notes */
+        db[n] = -75.0f + (float)((n * 7) % 3) * 1.5f;
+    }
+    CHECK(notes_peaks(db, -100.0f, 30.0f, 6.0f, got, 8) == 0);
+
+    notes_init(nt, 24000.0f, 45, 108);                  /* silence: nothing sounding */
+    static float zero[24000];
+    notes_push(nt, zero, 24000);
+    notes_levels(nt, db);
+    CHECK(notes_peaks(db, -100.0f, 30.0f, 6.0f, got, 8) == 0 && db[0] == -200.0f);
+    free(nt);
+}
+
+/**
  * @brief Tools > Spectrum analyzer's sums: the FFT against a plain DFT, a full-scale sine reading 0 dB at its
  *        frequency (and the peak found within a few Hz between bins), silence at the floor, the log axis both
  *        ways, the columns taking the loudest bin, the levels and the colour map's ends.
@@ -6672,6 +6765,7 @@ int main(int argc, char **argv)
         {"morris", test_morris},
         {"peg solitaire", test_peg},
         {"spectrum analyzer", test_spectrum},
+        {"note spectrum", test_notes},
     };
     sudoku_geom_init();
     int failed_tests = 0;

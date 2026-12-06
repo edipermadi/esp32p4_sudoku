@@ -370,7 +370,7 @@ void build_home(void)
     lv_obj_t *tools_sub = NULL;
     lv_obj_t *tlb = home_btn(menu, SYMBOL_WRENCH "  Tools", tools_open_cb, &tools_sub);   /* ui_tools.c */
     lv_obj_set_style_text_font(lv_obj_get_child(tlb, 0), &font_icons_24, 0);
-    lv_label_set_text(tools_sub, "Spectrum analyzer");
+    lv_label_set_text(tools_sub, "Spectrum analyzer, note spectrum");
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
@@ -567,6 +567,15 @@ void tools_open_cb(lv_event_t *e)
 /* (documented in ui_internal.h) */
 void spectrum_open_cb(lv_event_t *e)
 {
+    spectrum_ui_set_notes(false);
+    lv_screen_load(screen_spectrum());
+    spectrum_ui_set_shown(true);
+}
+
+/* (documented in ui_internal.h) */
+void notes_open_cb(lv_event_t *e)
+{
+    spectrum_ui_set_notes(true);
     lv_screen_load(screen_spectrum());
     spectrum_ui_set_shown(true);
 }

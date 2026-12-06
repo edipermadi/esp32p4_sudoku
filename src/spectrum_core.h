@@ -19,6 +19,8 @@ extern "C" {
  *        under full scale (a full-scale sine reads 0 dB in its bin); the bins spread over a log frequency axis
  *        (a column wider than a bin takes its loudest, a narrower one is read between the two nearest); a
  *        level in a dB range as 0..255; and the colour map (black, blue, purple, red, orange, yellow, white).
+ *        And the notes: each MIDI note's level by a constant-Q analysis (notes_t), the notes' names and
+ *        frequencies, and the notes sounding (a chord's).
  * @{
  */
 
@@ -139,6 +141,93 @@ float spec_peak(const float *db, float rate, float f_min, float *hz);
  * @return the colour, RGB888 (0xRRGGBB)
  */
 uint32_t spec_heat(uint8_t u);
+
+/* ---------------------------------------------------------------- the notes (a constant-Q analysis) */
+
+#define NOTE_COUNT  128                 /**< MIDI notes 0 (C-1, 8.18 Hz) to 127 (G9, 12544 Hz): the levels' array */
+#define NT_LEVELS   11                  /**< the rates: the input's, then each half the one before */
+#define NT_TAPS     19                  /**< the half-band filter's taps (between two rates) */
+#define NT_RING     256                 /**< each rate's latest samples kept (a note's window fits) */
+
+/**
+ * @brief The note analysis: the input halved in rate again and again (a half-band filter, then every other
+ *        sample), and each note read at the lowest rate that still holds it (at least 3.6 samples a cycle)
+ *        through a Hann-windowed kernel 33.6 of its cycles long, so the semitones either side fall on the
+ *        window's first zeros. Notes an octave apart are read at rates an octave apart: twelve kernels serve
+ *        all 128. About 37 KB: the caller allocates it, then notes_init().
+ */
+typedef struct {
+    float fs;                           /**< the input's rate, Hz */
+    int lo;                             /**< the lowest note read */
+    int hi;                             /**< the highest */
+    float taps[NT_TAPS];                /**< the half-band filter */
+    float hist[NT_LEVELS][2 * NT_TAPS]; /**< each rate's last NT_TAPS samples, for the filter to the next (each
+                                             twice, NT_TAPS apart: the filter reads them in one run) */
+    uint8_t hist_pos[NT_LEVELS];        /**< where the next goes */
+    uint8_t odd[NT_LEVELS];             /**< every other sample makes one at the next rate */
+    float ring[NT_LEVELS][NT_RING];     /**< each rate's latest samples */
+    uint32_t count[NT_LEVELS];          /**< samples there have been at each rate */
+    int8_t level[NOTE_COUNT];           /**< the rate each note is read at */
+    int16_t len[12];                    /**< each pitch class' kernel's length, samples */
+    float norm[12];                     /**< and the scale making a full-scale sine 0 dB */
+    float kre[12][NT_RING];             /**< the kernels: window x cosine */
+    float kim[12][NT_RING];             /**< window x -sine */
+} notes_t;
+
+/**
+ * @brief Sets the analysis up for an input rate and a range of notes (and empties it).
+ * @param[out] nt  the analysis
+ * @param[in] fs  the input's rate, Hz: at least 3.6 x the top note's frequency (24000: up to E8, note 112;
+ *                48000: all 128)
+ * @param[in] lo  the lowest note read, 0..127
+ * @param[in] hi  the highest, lo..127
+ */
+void notes_init(notes_t *nt, float fs, int lo, int hi);
+
+/**
+ * @brief Samples in (through every rate).
+ * @param[in,out] nt  the analysis
+ * @param[in] x  the samples, full scale +-32768
+ * @param[in] n  how many
+ */
+void notes_push(notes_t *nt, const float *x, int n);
+
+/**
+ * @brief Each note's level now: the latest window at its rate, dB under full scale (a full-scale sine at the
+ *        note reads 0 dB). A note whose window isn't filled yet (the lowest take longest), or outside the
+ *        range, reads -200.
+ * @param[in] nt  the analysis
+ * @param[out] db  NOTE_COUNT levels
+ */
+void notes_levels(const notes_t *nt, float *db);
+
+/**
+ * @brief A note's frequency (A4, note 69, at 440 Hz; equal temperament).
+ * @param[in] note  0..127
+ * @return Hz
+ */
+float note_hz(int note);
+
+/**
+ * @brief A note's name: "C4" (note 60), "C#4", "C-1" (note 0), "G9" (note 127).
+ * @param[in] note  0..127
+ * @param[out] out  gets the name (at least 5 bytes)
+ */
+void note_name(int note, char *out);
+
+/**
+ * @brief The notes sounding: each a peak standing at least rise_db over the notes either side (a tone's
+ *        neighbours are far under it; noise's bumps aren't), at least floor_db, and within within_db of the
+ *        loudest; the loudest max of them, in order of pitch.
+ * @param[in] db  NOTE_COUNT levels, dB
+ * @param[in] floor_db  quieter isn't a note
+ * @param[in] within_db  nor more than this under the loudest
+ * @param[in] rise_db  nor less than this over both neighbours
+ * @param[out] out  gets the notes, low to high
+ * @param[in] max  out's room
+ * @return how many
+ */
+int notes_peaks(const float *db, float floor_db, float within_db, float rise_db, int *out, int max);
 
 /** @} */
 

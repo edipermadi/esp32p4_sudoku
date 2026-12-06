@@ -1,7 +1,7 @@
 /**
  * @file ui_spectrum.h
  * @ingroup ui_spectrum
- * @brief The Spectrum analyzer screen (Home > Tools > Spectrum analyzer).
+ * @brief The Spectrum analyzer and Note spectrum screen (Home > Tools > Spectrum analyzer, Note spectrum).
  */
 #pragma once
 #include <stdbool.h>
@@ -21,6 +21,11 @@ extern "C" {
  *        microphones (MIC1 and MIC2 averaged) and makes a 1024-point spectrum each 512 samples
  *        (@ref spectrum_core); it runs only while the screen is shown. Gibberlink, which listens to the same
  *        microphones, pauses meanwhile and comes back on when the screen is left.
+ *
+ *        Note spectrum is the same screen by note: a column for each note from A2 (110 Hz) to C8 (4186 Hz),
+ *        64 of them, a grid line at each C, a strip of piano keys under the graph lighting the notes sounding,
+ *        and their names under it (a chord's notes, low to high). The notes are read by a constant-Q analysis
+ *        (notes_t, @ref spectrum_core): about 34 cycles of each note, so the lowest, A2, takes 0.3 s.
  * @{
  */
 
@@ -37,6 +42,17 @@ void spectrum_ui_create(lv_obj_t *scr, lv_event_cb_t back_cb);
  * @param[in] shown  true: loaded
  */
 void spectrum_ui_set_shown(bool shown);
+/**
+ * @brief Which kind the screen shows next time it's loaded: by note (Note spectrum) or by frequency (Spectrum
+ *        analyzer). Ignored while it is shown.
+ * @param[in] notes  true: by note
+ */
+void spectrum_ui_set_notes(bool notes);
+/**
+ * @brief The screen is the Note spectrum (by note).
+ * @return true if so
+ */
+bool is_spectrum_notes(void);
 /**
  * @brief The waterfall is the view shown (else the bars).
  * @return true if so

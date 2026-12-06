@@ -398,7 +398,7 @@ static void tools_back_cb(lv_event_t *e)
 void build_tools(void)
 {
     scr_tools = make_screen();
-    static const tools_ui_cbs_t CBS = {spectrum_open_cb};
+    static const tools_ui_cbs_t CBS = {spectrum_open_cb, notes_open_cb};
     tools_ui_create(scr_tools, tools_back_cb, &CBS);
 }
 

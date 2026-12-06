@@ -34,7 +34,8 @@
  *   against the board; Sliding tiles; Lights Out, with a hint from the fewest presses; Five in a row, Mancala and
  *   Checkers, each for two players or against the board; Sea battle, against the board; Morris (Nine Men's
  *   Morris), for two players or against the board; Peg solitaire, with a hint from a solver.
- * - **Tools**: a spectrum analyzer of what the microphones hear, as bars or a waterfall (a tap switches).
+ * - **Tools**: a spectrum analyzer of what the microphones hear, and a note spectrum (A2 to C8, piano keys
+ *   lighting a chord's notes), each as bars or a waterfall (a tap switches).
  * - **Sounds**: ambient sounds to mix while solving or to fall asleep to (rain, waves, a fireplace ...: Blanket's
  *   loops, as Opus in their own flash partition, decoded on the board), installed from the card if missing.
  * - **System**: a Wi-Fi clock with time zones, light and dark themes, sound effects, a lock screen,

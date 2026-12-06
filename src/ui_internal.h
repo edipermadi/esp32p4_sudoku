@@ -1601,6 +1601,11 @@ void tools_open_cb(lv_event_t *e);
  */
 void spectrum_open_cb(lv_event_t *e);
 /**
+ * @brief Tools > Note spectrum (the Spectrum analyzer's screen, by note).
+ * @param[in] e  the event
+ */
+void notes_open_cb(lv_event_t *e);
+/**
  * @brief Wakes the screen from the screen saver or dark, as a tap on it would (the BOOT button).
  * @return false: it wasn't off
  */

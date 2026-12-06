@@ -13,13 +13,15 @@ extern "C" {
 /**
  * @defgroup ui_tools Tools screen
  * @ingroup topic_tools
- * @brief A card per tool, two across, in a list that scrolls (Spectrum analyzer: @ref ui_spectrum).
+ * @brief A card per tool, two across, in a list that scrolls (Spectrum analyzer and Note spectrum:
+ *        @ref ui_spectrum).
  * @{
  */
 
 /** @brief What each tool's card runs when tapped. */
 typedef struct {
     lv_event_cb_t spectrum;             /**< Spectrum analyzer's */
+    lv_event_cb_t notes;                /**< Note spectrum's */
 } tools_ui_cbs_t;
 
 /**

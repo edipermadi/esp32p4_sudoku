@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Features](features.md) · [How to play](how-to-play.md) · [Data & storage](data.md) · [Building](building.md) · [Development](development.md) · [Remote control](devctl.md)
 
-The tools on the home screen: Files (with the puzzle file preview and the picture and video viewer), the system monitor and the Tools page (the spectrum analyzer); the ambient sound player has a page of its own, [Sounds](features-sounds.md). The home screen itself is in [Home](features-home.md), Settings in [Settings](features-settings.md); the mini games in [Games](games/README.md).
+The tools on the home screen: Files (with the puzzle file preview and the picture and video viewer), the system monitor and the Tools page (the spectrum analyzer and the note spectrum); the ambient sound player has a page of its own, [Sounds](features-sounds.md). The home screen itself is in [Home](features-home.md), Settings in [Settings](features-settings.md); the mini games in [Games](games/README.md).
 
 ## Tools
 
@@ -19,6 +19,8 @@ The tools on the home screen: Files (with the puzzle file preview and the pictur
 | **Tools** | **Spectrum analyzer** (bars) | **Spectrum analyzer** (waterfall) |
 |---|---|---|
 | ![Tools](screenshots/tools.png) | ![Spectrum analyzer, bars](screenshots/spectrum.png) | ![Spectrum analyzer, waterfall](screenshots/spectrum-waterfall.png) |
+| | **Note spectrum** (bars) | **Note spectrum** (waterfall) |
+| | ![Note spectrum, bars](screenshots/notes.png) | ![Note spectrum, waterfall](screenshots/notes-waterfall.png) |
 
 - **Tools**: **Tools** on the home screen (its second page) lists the tools as cards, two across, as **Games** lists the games.
 - **Spectrum analyzer**: what the board's two microphones hear, live, by frequency: 40 Hz on the left to half the sample rate on the right (12 kHz at the speaker's 24 kHz), on a log axis marked 50, 100, 200, 500 Hz, 1, 2, 5 and 10 kHz. Two views; **tap the graph** to switch between them:
@@ -26,6 +28,7 @@ The tools on the home screen: Files (with the puzzle file preview and the pictur
   - **Waterfall**: each spectrum a row of colour (black for quiet, through blue, purple, red and orange to yellow and white for loud), the newest at the top, the older ones moving down: about 11 seconds on screen.
   
   Under the graph, the loudest frequency (above 40 Hz) and its level, or "Quiet". A spectrum is made about 47 times a second (1024 samples, a Hann window, each 512 new samples; MIC1 and MIC2 averaged) by a worker on core 0 (about 1.3 ms of sums each), and only while the screen is open: leaving it lets the microphones go. **Gibberlink** listens to the same microphones, so while the analyzer is open it is paused (a notice says so) and comes back on as you leave; its setting isn't changed. Sounds and sound effects keep playing, and the analyzer hears them.
+- **Note spectrum**: the same, by musical note: a column for each of the 64 notes from **A2** (110 Hz) to **C8** (4186 Hz, a piano's top key), a grid line at each C (marked C3 to C8), and under the graph a strip of piano keys that lights the notes sounding, their names under it, low to high (up to six: a chord's notes, `C4  E4  G4`), or "Quiet". **Tap the graph** for the waterfall and back, as above. A note counts as sounding when it reaches -70 dB, stands at least 6 dB over the notes either side (a held note's neighbours are 30 dB or more under it; the room's noise isn't) and is within 30 dB of the loudest. An instrument's overtones are notes too: a single low note also lights its octave, the fifth above that and so on, more faintly. Each note is measured over about 34 of its own cycles (a constant-Q analysis: the sound halved in rate again and again, each note read at the rate that suits it, through a window that puts the semitones either side on its zeros), so the neighbouring semitones stay apart all the way down; the lowest note, A2, takes 0.3 s to show, the high ones a few milliseconds. 50 readings a second, about 2.5 ms of sums each on core 0.
 
 ## System monitor
 

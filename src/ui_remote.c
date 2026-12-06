@@ -171,6 +171,9 @@ void sudoku_ui_screen_name(char *buf, size_t n)
             name = S[i].name;
         }
     }
+    if (act == screen_spectrum() && is_spectrum_notes()) {
+        name = "notes";                                   /* (the same screen, by note) */
+    }
     int len = snprintf(buf, n, "%s", name);
     if (act == screen_home() && home_menu()) {                /* which page of the menu: home1, home2 */
         int page = (int)((lv_obj_get_scroll_x(home_menu()) + HOME_GRID_W / 2) / HOME_GRID_W) + 1;

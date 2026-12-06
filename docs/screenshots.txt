@@ -715,6 +715,22 @@ shot docs/screenshots/spectrum-waterfall.png
 tap 72 36                   # Back to Tools
 wait 800
 expect tools
+tap 538 143                 # Note spectrum: the bars (the room's sound, by note)
+wait 3000
+expect notes
+shot docs/screenshots/notes.png
+tap 360 330                 # the waterfall, filled for 11 s
+wait 2000
+wait 2000
+wait 2000
+wait 2000
+wait 2000
+wait 1500
+expect notes
+shot docs/screenshots/notes-waterfall.png
+tap 72 36                   # Back to Tools
+wait 800
+expect tools
 tap 72 36                   # Home
 wait 800
 expect home2

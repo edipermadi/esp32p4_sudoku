@@ -5,6 +5,7 @@
  */
 #include "spectrum_core.h"
 #include <math.h>
+#include <string.h>
 
 #define SPEC_PI 3.14159265358979f       /**< pi, single precision */
 
@@ -206,4 +207,185 @@ uint32_t spec_heat(uint8_t u)
         out |= (uint32_t)(a + (b - a) * t / 255) << sh;
     }
     return out;
+}
+
+/* ================================================================ the notes */
+
+#define NT_R0       3.6f                /**< a note is read where its rate gives it 3.6 to 7.2 samples a cycle */
+#define NT_CYCLES   33.63f              /**< its window: 2 / (2^(1/12) - 1) cycles (the next semitone 2 bins off) */
+
+/* (documented in spectrum_core.h) */
+float note_hz(int note)
+{
+    return 440.0f * powf(2.0f, (float)(note - 69) / 12.0f);
+}
+
+/* (documented in spectrum_core.h) */
+void note_name(int note, char *out)
+{
+    static const char *const NAME[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    const char *p = NAME[note % 12];
+    int oct = note / 12 - 1;
+    int i = 0;
+    while (*p) {
+        out[i++] = *p++;
+    }
+    if (oct < 0) {
+        out[i++] = '-';
+        oct = -oct;
+    }
+    out[i++] = (char)('0' + oct);
+    out[i] = 0;
+}
+
+/**
+ * @brief The rate a note is read at: the lowest that still gives it NT_R0 samples a cycle.
+ * @param[in] fs  the input's rate, Hz
+ * @param[in] note  0..127
+ * @return 0 (the input's) .. NT_LEVELS - 1
+ */
+static int note_level(float fs, int note)
+{
+    float f = note_hz(note);
+    int d = 0;
+    while (d < NT_LEVELS - 1 && fs / (float)(2 << d) >= f * NT_R0) {
+        d++;
+    }
+    return d;
+}
+
+/* (documented in spectrum_core.h) */
+void notes_init(notes_t *nt, float fs, int lo, int hi)
+{
+    memset(nt, 0, sizeof(*nt));
+    nt->fs = fs;
+    nt->lo = lo;
+    nt->hi = hi;
+    float sum = 0.0f;
+    const int mid = NT_TAPS / 2;
+    for (int i = 0; i < NT_TAPS; i++) {                 /* a windowed sinc cutting at a quarter of the rate */
+        int k = i - mid;
+        float h = k == 0 ? 0.5f : sinf(SPEC_PI * (float)k / 2.0f) / (SPEC_PI * (float)k);
+        h *= 0.54f + 0.46f * cosf(SPEC_PI * (float)k / (float)(mid + 1));   /* (Hamming) */
+        nt->taps[i] = h;
+        sum += h;
+    }
+    for (int i = 0; i < NT_TAPS; i++) {
+        nt->taps[i] /= sum;                             /* unity at 0 Hz */
+    }
+    for (int n = 0; n < NOTE_COUNT; n++) {
+        nt->level[n] = (int8_t)note_level(fs, n);
+    }
+    for (int pc = 0; pc < 12; pc++) {                  /* the kernels, from the range's top octave */
+        int n = hi - (hi % 12 - pc + 12) % 12;          /* (the highest note of the pitch class in range) */
+        n = n < 0 ? n + 12 : n;
+        float r = fs / (float)(1 << nt->level[n]) / note_hz(n);   /* samples a cycle */
+        int len = (int)lroundf(NT_CYCLES * r);
+        len = len > NT_RING ? NT_RING : len;
+        float wsum = 0.0f;
+        for (int k = 0; k < len; k++) {
+            float w = 0.5f - 0.5f * cosf(2.0f * SPEC_PI * ((float)k + 0.5f) / (float)len);
+            float a = 2.0f * SPEC_PI * (float)k / r;
+            nt->kre[pc][k] = w * cosf(a);
+            nt->kim[pc][k] = -w * sinf(a);
+            wsum += w;
+        }
+        nt->len[pc] = (int16_t)len;
+        nt->norm[pc] = 1.0f / (32768.0f * wsum / 2.0f);   /* a sine of amplitude A reads A * wsum / 2 */
+    }
+}
+
+/**
+ * @brief A sample into a rate: kept, and every other one filtered down into the next rate.
+ * @param[in,out] nt  the analysis
+ * @param[in] d  the rate
+ * @param[in] x  the sample
+ */
+static void notes_put(notes_t *nt, int d, float x)
+{
+    for (;;) {
+        nt->ring[d][nt->count[d] % NT_RING] = x;
+        nt->count[d]++;
+        if (d == NT_LEVELS - 1) {
+            return;
+        }
+        int p = nt->hist_pos[d];
+        nt->hist[d][p] = nt->hist[d][p + NT_TAPS] = x;
+        nt->hist_pos[d] = (uint8_t)(p + 1 == NT_TAPS ? 0 : p + 1);
+        nt->odd[d] ^= 1;
+        if (nt->odd[d]) {
+            return;                                     /* (the other half of the samples: dropped) */
+        }
+        const float *h = &nt->hist[d][p + 1];           /* the last NT_TAPS, oldest first */
+        float y = 0.0f;
+        for (int i = 0; i < NT_TAPS; i++) {
+            y += nt->taps[i] * h[i];
+        }
+        x = y;
+        d++;                                            /* (into the next rate: a loop, not recursion) */
+    }
+}
+
+/* (documented in spectrum_core.h) */
+void notes_push(notes_t *nt, const float *x, int n)
+{
+    for (int i = 0; i < n; i++) {
+        notes_put(nt, 0, x[i]);
+    }
+}
+
+/* (documented in spectrum_core.h) */
+void notes_levels(const notes_t *nt, float *db)
+{
+    for (int n = 0; n < NOTE_COUNT; n++) {
+        int d = nt->level[n], pc = n % 12, len = nt->len[pc];
+        if (n < nt->lo || n > nt->hi || nt->count[d] < (uint32_t)len) {
+            db[n] = -200.0f;                            /* (not heard for long enough yet) */
+            continue;
+        }
+        const float *ring = nt->ring[d];
+        int at = (int)((nt->count[d] - (uint32_t)len) % NT_RING);   /* the window's oldest */
+        float re = 0.0f, im = 0.0f;
+        for (int k = 0; k < len; k++) {
+            float v = ring[at];
+            re += v * nt->kre[pc][k];
+            im += v * nt->kim[pc][k];
+            at = at + 1 == NT_RING ? 0 : at + 1;
+        }
+        float a = (re * re + im * im) * nt->norm[pc] * nt->norm[pc];
+        db[n] = a > 1e-20f ? 10.0f * log10f(a) : -200.0f;
+    }
+}
+
+/* (documented in spectrum_core.h) */
+int notes_peaks(const float *db, float floor_db, float within_db, float rise_db, int *out, int max)
+{
+    float top = -1000.0f;
+    for (int n = 0; n < NOTE_COUNT; n++) {
+        top = db[n] > top ? db[n] : top;
+    }
+    float cut = top - within_db > floor_db ? top - within_db : floor_db;
+    int got = 0;
+    for (int n = 0; n < NOTE_COUNT; n++) {
+        bool is_peak = db[n] >= cut && (n == 0 || db[n] >= db[n - 1] + rise_db) &&
+                       (n == NOTE_COUNT - 1 || db[n] >= db[n + 1] + rise_db);
+        if (!is_peak) {
+            continue;
+        }
+        if (got < max) {
+            out[got++] = n;
+            continue;
+        }
+        int q = 0;                                      /* full: in place of the quietest, if louder */
+        for (int i = 1; i < got; i++) {
+            q = db[out[i]] < db[out[q]] ? i : q;
+        }
+        if (db[n] > db[out[q]]) {
+            for (int i = q; i + 1 < got; i++) {         /* (kept in order of pitch) */
+                out[i] = out[i + 1];
+            }
+            out[got - 1] = n;
+        }
+    }
+    return got;
 }
