@@ -14,7 +14,7 @@
  */
 
 static int h_menu_grid;                   /**< layout signature (home_layout), -1 = not laid out */
-static lv_obj_t *h_items[16];             /**< the menu buttons, in order */
+static lv_obj_t *h_items[HOME_ITEMS_MAX];             /**< the menu buttons, in order */
 static int h_nitems;                      /**< how many */
 static int h_npages;                      /**< pages of the menu */
 
@@ -48,7 +48,7 @@ void home_scroll_cb(lv_event_t *e)
 /** @brief Lays the menu out (again only when what's shown changed). */
 void home_layout(void)
 {
-    lv_obj_t *vis[16];
+    lv_obj_t *vis[HOME_ITEMS_MAX];
     int n = 0;
     for (int i = 0; i < h_nitems; i++) {
         if (!lv_obj_is_hidden(h_items[i])) {

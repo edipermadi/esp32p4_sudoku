@@ -230,7 +230,12 @@ static void worker(void *arg)
             s_reply_ready = false;
         }
         size_t got = 0;
-        if (bsp_mic_read(raw, SPF, &got, 200) != ESP_OK || got < SPF) {
+        esp_err_t rd = bsp_mic_read(raw, SPF, &got, 200);
+        if (rd == ESP_ERR_INVALID_STATE) {
+            mic = false;                                /* stopped under us (the spectrum analyzer): start again */
+            continue;
+        }
+        if (rd != ESP_OK || got < SPF) {
             continue;
         }
         int64_t now = esp_timer_get_time();

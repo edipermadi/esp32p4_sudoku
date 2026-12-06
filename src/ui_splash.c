@@ -50,6 +50,8 @@ static const struct {
     {"sea battle", 3},
     {"morris", 3},
     {"peg solitaire", 3},
+    {"tools", 2},
+    {"spectrum analyzer", 3},
     {"screens' contents", 59},          /* (the refreshes after them) */
 };
 #define SPLASH_BUILD_N ((int)(sizeof(SPLASH_BUILD) / sizeof(SPLASH_BUILD[0])))   /**< the steps */

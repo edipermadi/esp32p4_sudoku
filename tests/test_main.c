@@ -66,6 +66,7 @@
 #include "sea_core.h"
 #include "morris_core.h"
 #include "peg_core.h"
+#include "spectrum_core.h"
 
 static int s_checks, s_failed;
 
@@ -5751,6 +5752,92 @@ static bool peg_brute(uint64_t pegs)
 }
 
 /**
+ * @brief Tools > Spectrum analyzer's sums: the FFT against a plain DFT, a full-scale sine reading 0 dB at its
+ *        frequency (and the peak found within a few Hz between bins), silence at the floor, the log axis both
+ *        ways, the columns taking the loudest bin, the levels and the colour map's ends.
+ */
+static void test_spectrum(void)
+{
+    static spec_t s;
+    spec_init(&s);
+    double maxerr = 0;
+    for (int i = 0; i < SPEC_N; i++) {                 /* an odd signal: the FFT against the plain sum */
+        s.re[i] = (float)((i * 37 % 101) - 50);
+        s.im[i] = (float)((i * 13 % 29) - 14);
+    }
+    static float r0[SPEC_N], i0[SPEC_N];
+    memcpy(r0, s.re, sizeof(r0));
+    memcpy(i0, s.im, sizeof(i0));
+    spec_fft(&s);
+    for (int k = 0; k < SPEC_N; k += 37) {
+        double sr = 0, si = 0;
+        for (int n = 0; n < SPEC_N; n++) {
+            double a = -2 * M_PI * (double)k * n / SPEC_N;
+            sr += r0[n] * cos(a) - i0[n] * sin(a);
+            si += r0[n] * sin(a) + i0[n] * cos(a);
+        }
+        double e = fabs(sr - s.re[k]) + fabs(si - s.im[k]);
+        maxerr = e > maxerr ? e : maxerr;
+    }
+    CHECKF(maxerr < 0.5, "FFT off the DFT by %.3f", maxerr);
+
+    const float rate = 24000.0f;
+    static int16_t pcm[SPEC_N];
+    static float db[SPEC_BINS];
+    for (int n = 0; n < SPEC_N; n++) {                 /* bin 100 exactly, full scale */
+        pcm[n] = (int16_t)lrintf(32767.0f * sinf(2.0f * (float)M_PI * 100.0f * (float)n / SPEC_N));
+    }
+    spec_run(&s, pcm, db);
+    CHECKF(fabsf(db[100]) < 0.1f && db[90] < -60.0f && db[300] < -60.0f, "sine: %.2f dB, %.1f, %.1f", db[100], db[90],
+           db[300]);
+    float hz;
+    float pk = spec_peak(db, rate, 40.0f, &hz);
+    CHECKF(fabsf(hz - 100.0f * rate / SPEC_N) < 1.0f && fabsf(pk) < 0.2f, "peak %.1f Hz %.2f dB", hz, pk);
+    float f = 1000.0f;                                  /* between bins: the peak still near 1 kHz */
+    for (int n = 0; n < SPEC_N; n++) {
+        pcm[n] = (int16_t)lrintf(8000.0f * sinf(2.0f * (float)M_PI * f * (float)n / rate));
+    }
+    spec_run(&s, pcm, db);
+    pk = spec_peak(db, rate, 40.0f, &hz);
+    CHECKF(fabsf(hz - f) < 3.0f && pk < -10.0f && pk > -14.5f, "1 kHz read as %.1f Hz %.2f dB", hz, pk);
+
+    memset(pcm, 0, sizeof(pcm));                        /* silence */
+    spec_run(&s, pcm, db);
+    CHECK(db[0] == -200.0f && db[SPEC_BINS - 1] == -200.0f);
+
+    CHECK(fabsf(spec_col_hz(0, 700, 40, 12000) - 40) < 0.01f && fabsf(spec_col_hz(699, 700, 40, 12000) - 12000) < 1);
+    CHECK(fabsf(spec_hz_col(spec_col_hz(321.5f, 700, 40, 12000), 700, 40, 12000) - 321.5f) < 0.01f);
+
+    for (int i = 0; i < SPEC_BINS; i++) {               /* one loud bin: the columns over it show it */
+        db[i] = -90.0f;
+    }
+    db[400] = -10.0f;                                   /* 9375 Hz */
+    static float col[700];
+    spec_columns(db, rate, 40.0f, 12000.0f, 700, col);
+    int c = (int)lrintf(spec_hz_col(400 * rate / SPEC_N, 700, 40, 12000));
+    CHECKF(col[c] == -10.0f && col[c - 4] == -90.0f && col[0] == -90.0f, "column %d: %.1f", c, col[c]);
+    for (int i = 0; i < SPEC_BINS; i++) {               /* the plan reads the same as working it out each time */
+        db[i] = (float)((i * 53) % 97) - 100.0f;
+    }
+    static spec_col_t plan[700];
+    static float col2[700];
+    spec_columns(db, rate, 40.0f, 11760.0f, 700, col);
+    spec_plan(rate, 40.0f, 11760.0f, 700, plan);
+    spec_apply(db, plan, 700, col2);
+    CHECK(memcmp(col, col2, sizeof(col)) == 0);
+
+    CHECK(spec_level(-120, -100, -20) == 0 && spec_level(0, -100, -20) == 255 && spec_level(-60, -100, -20) == 128);
+    CHECK(spec_heat(0) == 0x000000 && spec_heat(255) == 0xFFFFFF);
+    int up = 1;                                         /* brighter all the way up (by the sum of the channels) */
+    for (int u = 1; u < 256; u++) {
+        uint32_t a = spec_heat((uint8_t)(u - 1)), b = spec_heat((uint8_t)u);
+        int sa = (a >> 16) + (a >> 8 & 255) + (a & 255), sb = (b >> 16) + (b >> 8 & 255) + (b & 255);
+        up &= sb + 8 >= sa;
+    }
+    CHECK(up);
+}
+
+/**
  * @brief Peg solitaire: the board, the jumps, Undo, the ends, every pattern finishing in the centre by its hints,
  *        and the solver (its symmetries and pagoda cuts) agreeing with a plain search on small positions.
  */
@@ -6584,6 +6671,7 @@ int main(int argc, char **argv)
         {"sea battle", test_sea},
         {"morris", test_morris},
         {"peg solitaire", test_peg},
+        {"spectrum analyzer", test_spectrum},
     };
     sudoku_geom_init();
     int failed_tests = 0;

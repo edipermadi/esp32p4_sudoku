@@ -695,5 +695,28 @@ wait 300
 tap 80 36                   # Home
 wait 500
 expect home2
+tap 513 448                 # Tools
+wait 800
+expect tools
+shot docs/screenshots/tools.png
+tap 182 143                 # Spectrum analyzer: the bars (what the room sounds like)
+wait 3000
+expect spectrum
+shot docs/screenshots/spectrum.png
+tap 360 330                 # a tap on the graph: the waterfall, filled for 12 s
+wait 2000
+wait 2000
+wait 2000
+wait 2000
+wait 2000
+wait 2000
+expect spectrum
+shot docs/screenshots/spectrum-waterfall.png
+tap 72 36                   # Back to Tools
+wait 800
+expect tools
+tap 72 36                   # Home
+wait 800
+expect home2
 swipe 120 450 600 450 300   # back to the menu's first page
 wait 500

@@ -226,7 +226,7 @@ void clock_cb(lv_timer_t *t)
 static lv_obj_t *home_btn(lv_obj_t *parent, const char *text, lv_event_cb_t cb, lv_obj_t **sub)
 {
     lv_obj_t *b = make_btn(parent, 0, 0, HOME_COL_W, HOME_BTN_H, NULL, NULL, cb, NULL);
-    if (home_nitems() < (int)(sizeof(lv_obj_t *[16]) / sizeof(home_items()[0]))) {   /* (the menu's order) */
+    if (home_nitems() < HOME_ITEMS_MAX) {   /* (the menu's order) */
         home_set_items_at(home_nitems(), b);
         home_set_nitems(home_nitems() + 1);
     }
@@ -367,6 +367,10 @@ void build_home(void)
     lv_obj_t *gb = home_btn(menu, SYMBOL_GAMEPAD "  Games", games_open_cb, &games_sub);   /* ui_games.c */
     lv_obj_set_style_text_font(lv_obj_get_child(gb, 0), &font_icons_24, 0);
     lv_label_set_text(games_sub, "Reversi, Mines, Pairs and more");
+    lv_obj_t *tools_sub = NULL;
+    lv_obj_t *tlb = home_btn(menu, SYMBOL_WRENCH "  Tools", tools_open_cb, &tools_sub);   /* ui_tools.c */
+    lv_obj_set_style_text_font(lv_obj_get_child(tlb, 0), &font_icons_24, 0);
+    lv_label_set_text(tools_sub, "Spectrum analyzer");
 
     h_dots = lv_obj_create(screen_home());                    /* page dots (home_dots) */
     lv_obj_remove_style_all(h_dots);
@@ -552,6 +556,19 @@ void games_open_cb(lv_event_t *e)
 {
     games_ui_refresh();
     lv_screen_load(screen_games());
+}
+
+/* (documented in ui_internal.h) */
+void tools_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_tools());
+}
+
+/* (documented in ui_internal.h) */
+void spectrum_open_cb(lv_event_t *e)
+{
+    lv_screen_load(screen_spectrum());
+    spectrum_ui_set_shown(true);
 }
 
 /* (documented in ui_internal.h) */

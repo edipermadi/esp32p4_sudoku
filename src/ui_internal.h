@@ -33,6 +33,8 @@
 #include "ui_ambient.h"
 #include "ui_four.h"
 #include "ui_games.h"
+#include "ui_tools.h"
+#include "ui_spectrum.h"
 #include "ui_reversi.h"
 #include "ui_mines.h"
 #include "ui_pairs.h"
@@ -115,6 +117,7 @@ LV_FONT_DECLARE(font_icons_20)    /**< the same at 20 px + Montserrat 20 */
 #define SYMBOL_SEARCH   "\xEF\x80\x82"   /**< FontAwesome U+F002 (search, a magnifying glass): Puzzles' search (font_icons_24 only) */
 #define SYMBOL_MIC      "\xEF\x84\xB0"   /**< FontAwesome U+F130 (microphone): Gibberlink listening (font_icons_24 only) */
 #define SYMBOL_GAMEPAD  "\xEF\x84\x9B"   /**< FontAwesome U+F11B (gamepad): Home's Games (font_icons_24 only) */
+#define SYMBOL_WRENCH   "\xEF\x82\xAD"   /**< FontAwesome U+F0AD (wrench): Home's Tools (font_icons_24 only) */
 #define SYMBOL_FLAG     "\xEF\x80\xA4"   /**< FontAwesome U+F024 (flag): Mines' flags (font_icons_24 only) */
 #define SYMBOL_BOMB     "\xEF\x87\xA2"   /**< FontAwesome U+F1E2 (bomb): Mines' mines (font_icons_24 only) */
 #define P ui_palette()                  /**< the active palette, short */
@@ -157,6 +160,7 @@ LV_FONT_DECLARE(font_icons_20)    /**< the same at 20 px + Montserrat 20 */
 #define HOME_GAP        14              /**< the gap between menu buttons */
 #define HOME_MENU_MAX_H 470      /**< room under the clock, title and count */
 #define HOME_PAGES_MAX 3                /**< the menu's pages at most */
+#define HOME_ITEMS_MAX 20               /**< the menu's buttons at most */
 
 /** @brief statistics screen: row 0 of the left column is "All levels" */
 #define X_ROWS (PUZZLE_COLLECTION_COUNT + 1 + KIND_COUNT)   /**< all, collections, kinds made on the board */
@@ -1035,6 +1039,8 @@ lv_obj_t *screen_checkers(void);
 lv_obj_t *screen_sea(void);
 lv_obj_t *screen_morris(void);
 lv_obj_t *screen_peg(void);
+lv_obj_t *screen_tools(void);
+lv_obj_t *screen_spectrum(void);
 lv_obj_t *screen_wifi(void);
 lv_obj_t *settings_lock_dd(void);
 lv_obj_t *settings_pin_btn(void);
@@ -1585,6 +1591,16 @@ void morris_open_cb(lv_event_t *e);
  */
 void peg_open_cb(lv_event_t *e);
 /**
+ * @brief Home > Tools (and the tools' Back).
+ * @param[in] e  the event
+ */
+void tools_open_cb(lv_event_t *e);
+/**
+ * @brief Tools > Spectrum analyzer.
+ * @param[in] e  the event
+ */
+void spectrum_open_cb(lv_event_t *e);
+/**
  * @brief Wakes the screen from the screen saver or dark, as a tap on it would (the BOOT button).
  * @return false: it wasn't off
  */
@@ -1627,6 +1643,8 @@ void build_checkers(void);
 void build_sea(void);
 void build_morris(void);
 void build_peg(void);
+void build_tools(void);
+void build_spectrum(void);
 void build_files(void);
 void notice_del_cb(lv_timer_t *t);
 /** @brief Shows the lock screen (under the screen saver's cover; ui_lock.c). @param[in] force the lock button on Home: even with the lock Off, as Swipe */

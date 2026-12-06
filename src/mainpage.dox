@@ -34,6 +34,7 @@
  *   against the board; Sliding tiles; Lights Out, with a hint from the fewest presses; Five in a row, Mancala and
  *   Checkers, each for two players or against the board; Sea battle, against the board; Morris (Nine Men's
  *   Morris), for two players or against the board; Peg solitaire, with a hint from a solver.
+ * - **Tools**: a spectrum analyzer of what the microphones hear, as bars or a waterfall (a tap switches).
  * - **Sounds**: ambient sounds to mix while solving or to fall asleep to (rain, waves, a fireplace ...: Blanket's
  *   loops, as Opus in their own flash partition, decoded on the board), installed from the card if missing.
  * - **System**: a Wi-Fi clock with time zones, light and dark themes, sound effects, a lock screen,
@@ -58,6 +59,7 @@
  * | @ref topic_players | players, colours, the avatar picker; the list, switching, adding, renaming, deleting |
  * | @ref topic_files | the card's folders and files; reading a folder, rename, the Recycle bin, a puzzle file's preview |
  * | @ref topic_games | the Games list, Four in a row's, Reversi's, Mines', Pairs', Nonogram's, Dots and Boxes', Sliding tiles', Lights Out's, Five in a row's, Mancala's, Checkers', Sea battle's, Morris' and Peg solitaire's screens; their rules, the board's player and the deal (@ref four_core, @ref reversi_core, @ref mines_core, @ref pairs_core, @ref nono_core, @ref dots_core, @ref slide_core, @ref lights_core, @ref five_core, @ref mancala_core) |
+ * | @ref topic_tools | the Tools list; the spectrum analyzer's screen, its worker on the microphones and its sums (@ref spectrum_core) |
  * | @ref topic_sounds | the Sounds screen's tiles, volumes and Play / Pause; the loops read from flash, decoded (libopus) and mixed (@ref ambient_core), installed from the card (@ref ambient_install_core) |
  * | @ref topic_settings | the five Settings tabs; firmware update (@ref fw_update), the microSD card (@ref sd_card), factory reset (@ref device_ops), the USB drive (@ref usb_drive) |
  * | @ref topic_sysmon | the system monitor's tabs; the chip, CPU load, memory, storage, tasks, the last hour |

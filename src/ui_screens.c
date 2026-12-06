@@ -1,6 +1,6 @@
 /**
  * @file ui_screens.c
- * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games, Four in a row, Reversi, Mines, Pairs, Nonogram, Dots and Boxes, Sliding tiles).
+ * @brief The screens: their registry (screen_home() and the others), the dark or light look applied by rebuilding them all, and the screens other modules draw (Wi-Fi, System monitor, Files, Sounds, Games and the mini games, Tools, Spectrum analyzer).
  */
 #include "ui_settings.h"
 
@@ -23,6 +23,8 @@ static void checkers_back_cb(lv_event_t *e);
 static void sea_back_cb(lv_event_t *e);
 static void morris_back_cb(lv_event_t *e);
 static void peg_back_cb(lv_event_t *e);
+static void tools_back_cb(lv_event_t *e);
+static void spectrum_back_cb(lv_event_t *e);
 
 static bool s_dark = true;                          /**< the dark look is on (dark mode, or night mode now) */
 static lv_obj_t *scr_home;                          /**< the Home screen */
@@ -51,6 +53,8 @@ static lv_obj_t *scr_checkers;                    /**< the Checkers screen */
 static lv_obj_t *scr_sea;                         /**< the Sea battle screen */
 static lv_obj_t *scr_morris;                      /**< the Morris screen */
 static lv_obj_t *scr_peg;                         /**< the Peg solitaire screen */
+static lv_obj_t *scr_tools;                       /**< the Tools screen */
+static lv_obj_t *scr_spectrum;                    /**< the Spectrum analyzer screen */
 
 /**
  * @brief The system monitor's back button: Home.
@@ -380,6 +384,44 @@ void build_peg(void)
 }
 
 /**
+ * @brief The Tools screen's back button: Home.
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void tools_back_cb(lv_event_t *e)
+{
+    show_home();
+}
+
+/**
+ * @brief Builds the Tools screen (ui_tools.c).
+ */
+void build_tools(void)
+{
+    scr_tools = make_screen();
+    static const tools_ui_cbs_t CBS = {spectrum_open_cb};
+    tools_ui_create(scr_tools, tools_back_cb, &CBS);
+}
+
+/**
+ * @brief The Spectrum analyzer's back button: the Tools screen (the microphones let go).
+ * @param[in] e  the LVGL event (its target is the control)
+ */
+static void spectrum_back_cb(lv_event_t *e)
+{
+    spectrum_ui_set_shown(false);
+    tools_open_cb(e);
+}
+
+/**
+ * @brief Builds the Spectrum analyzer screen (ui_spectrum.c).
+ */
+void build_spectrum(void)
+{
+    scr_spectrum = make_screen();
+    spectrum_ui_create(scr_spectrum, spectrum_back_cb);
+}
+
+/**
  * @brief Builds the Wi-Fi screen (ui_wifi.c).
  */
 void build_wifi(void)
@@ -429,6 +471,7 @@ void apply_theme(bool dark)
     lv_obj_t *old_nono = scr_nono, *old_dots = scr_dots, *old_slide = scr_slide;
     lv_obj_t *old_lights = scr_lights, *old_five = scr_five, *old_mancala = scr_mancala;
     lv_obj_t *old_checkers = scr_checkers, *old_sea = scr_sea, *old_morris = scr_morris, *old_peg = scr_peg;
+    lv_obj_t *old_tools = scr_tools, *old_spectrum = scr_spectrum;
     lv_obj_t *act = lv_screen_active();
 
     build_game();
@@ -487,6 +530,10 @@ void apply_theme(bool dark)
     splash_built(27);
     build_peg();
     splash_built(28);
+    build_tools();
+    splash_built(29);
+    build_spectrum();
+    splash_built(30);
     if (game_id() != STORE_NO_GAME) {
         lv_obj_set_state(game_notes_btn(), LV_STATE_CHECKED, is_game_notes_mode());
         lv_obj_set_hidden(game_pause_ovl(), !is_game_paused());
@@ -497,7 +544,7 @@ void apply_theme(bool dark)
     refresh_list();
     refresh_home();
     refresh_stats();
-    splash_built(29);
+    splash_built(31);
     lv_obj_t *to = act && act == old_game     ? scr_game
                    : act && act == old_stats    ? scr_stats
                    : act && act == old_wifi     ? scr_wifi
@@ -519,6 +566,8 @@ void apply_theme(bool dark)
                    : act && act == old_sea      ? scr_sea
                    : act && act == old_morris   ? scr_morris
                    : act && act == old_peg      ? scr_peg
+                   : act && act == old_tools    ? scr_tools
+                   : act && act == old_spectrum ? scr_spectrum
                    : act && act == old_profile  ? scr_profile
                    : act && act == old_history  ? scr_history
                    : act && act == old_plays    ? screen_plays()
@@ -574,6 +623,9 @@ void apply_theme(bool dark)
     }
     if (to == scr_peg) {
         peg_ui_set_shown(true);
+    }
+    if (to == scr_spectrum) {
+        spectrum_ui_set_shown(true);                /* (its timer; the worker runs on) */
     }
 
     /* the old screens may be running this very event: delete them later */
@@ -645,6 +697,12 @@ void apply_theme(bool dark)
     }
     if (old_peg) {
         lv_obj_delete_async(old_peg);
+    }
+    if (old_tools) {
+        lv_obj_delete_async(old_tools);
+    }
+    if (old_spectrum) {
+        lv_obj_delete_async(old_spectrum);
     }
     if (old_profile) {
         lv_obj_delete_async(old_profile);
@@ -760,5 +818,9 @@ lv_obj_t *screen_sea(void) { return scr_sea; }
 lv_obj_t *screen_morris(void) { return scr_morris; }
 /** @return the Peg solitaire screen */
 lv_obj_t *screen_peg(void) { return scr_peg; }
+/** @return the Tools screen */
+lv_obj_t *screen_tools(void) { return scr_tools; }
+/** @return the Spectrum analyzer screen */
+lv_obj_t *screen_spectrum(void) { return scr_spectrum; }
 /* (documented in ui_settings.h) */
 void screen_set_settings(lv_obj_t *v) { scr_settings = v; }
